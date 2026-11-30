@@ -1105,7 +1105,7 @@ public final class PlaceModel {
     /// what Plus opens is open: with Plus, in the demo room (so everything can be tried), and while it can't be bought
     public var plusOpen: Bool { hasPlus || isDemo || !plusForSale }
 
-    public func canPlay(_ k: GameKind) -> Bool { plusOpen || PlusRules.freeGames.contains(k) }
+    public func canPlay(_ k: GameKind) -> Bool { plusOpen || PlusRules.freeGames.contains(k) || PlusRules.partlyFree.contains(k) }
     public func canEscape(_ room: RoomId) -> Bool { plusOpen || PlusRules.freeRooms.contains(room) }
 
     /// tonight, as a Netflix / Prime Video night

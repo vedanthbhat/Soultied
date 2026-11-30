@@ -2,28 +2,62 @@ import SwiftUI
 import SoultiedCore
 
 /*
- * The app's two looks. Cozy: paper cards and terracotta around the room's warm dark, like the website.
+ * The app's three looks. Cozy: paper cards and terracotta around the room's warm dark, like the website.
  * Starlight: the dusk-by-the-sea sky from Soultied's videos and store art, deep purple with pixel stars and a
- * moon, lavender moon-paper cards and violet buttons. The room itself is the same in both. Each phone keeps its
- * own look; Us > The app's look switches it. At Christmas (1 December to 6 January) the room's decorated and the
- * Cozy look goes red and green; the same card has a switch to take it down.
+ * moon, lavender moon-paper cards and violet buttons. Christmas: a snowy pine night, snow-white cards, cranberry
+ * and pine buttons with snow on top, and holly by every title. The room itself is the same in all three (the
+ * Christmas look decorates it). Each phone keeps its own look; Us > The app's look switches it.
+ *
+ * From 1 December to 6 January the Christmas look is on by itself, unless someone picks a look that season;
+ * after the 6th, a phone that never picked goes back to its own look. In the season the other looks get a switch
+ * for the room's tree, lights and snow.
  */
 
 enum AppLook: String, CaseIterable, Identifiable {
-    case cozy, starlight
+    case cozy, starlight, christmas
     var id: String { rawValue }
 
     /// the look a phone starts with until it picks one (change this line to change the default)
     static let standard: AppLook = .cozy
 
-    var name: String { self == .cozy ? "Cozy" : "Starlight" }
-    var line: String { self == .cozy ? "Paper and terracotta, by the fire" : "Dusk purple, under the stars" }
-    var palette: Palette { self == .cozy ? .cozy : .starlight }
+    var name: String {
+        switch self {
+        case .cozy: return "Cozy"
+        case .starlight: return "Starlight"
+        case .christmas: return "Christmas"
+        }
+    }
+    var line: String {
+        switch self {
+        case .cozy: return "Paper and terracotta, by the fire"
+        case .starlight: return "Dusk purple, under the stars"
+        case .christmas: return "Pine, cranberry and snow"
+        }
+    }
+    var palette: Palette {
+        switch self {
+        case .cozy: return .cozy
+        case .starlight: return .starlight
+        case .christmas: return .christmas
+        }
+    }
 
     fileprivate static let key = "soultied_look"
-    /// this phone's look (-theme starlight picks one for the screenshots)
+    /// the day (YYYY-MM-DD) the look was picked
+    fileprivate static let dayKey = "soultied_look_day"
+    /// this phone's look (-theme starlight picks one for the screenshots): at Christmas, the Christmas look unless
+    /// one was picked since the season began
     static func saved() -> AppLook {
-        Launch.theme.flatMap(AppLook.init) ?? UserDefaults.standard.string(forKey: key).flatMap(AppLook.init) ?? standard
+        if let t = Launch.theme.flatMap(AppLook.init) { return t }
+        let d = UserDefaults.standard
+        let picked = d.string(forKey: key).flatMap(AppLook.init)
+        let today = Day.today()
+        if Looks.christmasSeason() {
+            let start = Launch.christmas ? "" : (Season.christmasStart(today) ?? "")
+            if let p = picked, let day = d.string(forKey: dayKey), day >= start { return p }
+            return .christmas
+        }
+        return picked ?? standard
     }
 }
 
@@ -58,19 +92,7 @@ struct Palette {
     let bar: Color
 
     /// the look that's on
-    static var now: Palette = Looks.palette(AppLook.saved(), christmas: Looks.christmasAtLaunch())
-
-    /// the Cozy look at Christmas (Season.swift): terracotta and sage turn Christmas red and pine, like the
-    /// website's [data-festive]
-    func christmas() -> Palette {
-        Palette(
-            ink: ink, inkSoft: inkSoft, inkDeep: inkDeep, muted: muted, paper: paper, paper2: paper2, paperShade: paperShade,
-            paperHi: paperHi, paperInput: paperInput,
-            terracotta: Color(hex: "#b8433a"), terracottaD: Color(hex: "#8e2f28"), sage: Color(hex: "#5f8a5a"), sageD: Color(hex: "#46704a"),
-            thread: Color(hex: "#b23a32"), butter: butter, cream: cream, room: room, roomBrown: roomBrown, night: night,
-            disabled: disabled, disabledD: disabledD, bubbleMine: bubbleMine, bar: bar
-        )
-    }
+    static var now: Palette = AppLook.saved().palette
 
     static let cozy = Palette(
         ink: Color(hex: "#2b1e1c"), inkSoft: Color(hex: "#3a2a26"), inkDeep: Color(hex: "#241816"), muted: Color(hex: "#7a5a48"),
@@ -92,6 +114,18 @@ struct Palette {
         room: Color(hex: "#13132a"), roomBrown: Color(hex: "#15142b"), night: Color(hex: "#1c1f3a"),
         disabled: Color(hex: "#a9a0ba"), disabledD: Color(hex: "#8a809e"), bubbleMine: Color(hex: "#e1d5ee"), bar: Color(hex: "#1e1c36")
     )
+
+    /// a snowy pine night: pine-black ink, snow-white paper, cranberry for the main buttons, pine for the go
+    /// buttons, gold for the little lights (the website's [data-festive] red and pine, on snow)
+    static let christmas = Palette(
+        ink: Color(hex: "#1f2a24"), inkSoft: Color(hex: "#2b3830"), inkDeep: Color(hex: "#141c17"), muted: Color(hex: "#5d7062"),
+        paper: Color(hex: "#f5f0e6"), paper2: Color(hex: "#e7dfcf"), paperShade: Color(hex: "#cbbfa6"),
+        paperHi: Color(hex: "#fffdf8"), paperInput: Color(hex: "#fbf8f1"),
+        terracotta: Color(hex: "#b8343b"), terracottaD: Color(hex: "#8a252b"), sage: Color(hex: "#3e7a50"), sageD: Color(hex: "#2c5b3a"),
+        thread: Color(hex: "#c0392f"), butter: Color(hex: "#e5b64a"), cream: Color(hex: "#fff9f0"),
+        room: Color(hex: "#0e1a17"), roomBrown: Color(hex: "#101a18"), night: Color(hex: "#132622"),
+        disabled: Color(hex: "#b0a999"), disabledD: Color(hex: "#928b7b"), bubbleMine: Color(hex: "#efe4d2"), bar: Color(hex: "#15211c")
+    )
 }
 
 /// the look that's on, for views to follow (switching it draws the app again, in the new colours)
@@ -99,7 +133,7 @@ struct Palette {
 final class Looks {
     static let shared = Looks()
     private(set) var look = AppLook.saved()
-    /// Christmas taken down on this phone
+    /// the room's Christmas taken down on this phone (in the Cozy and Starlight looks)
     private(set) var christmasOff = UserDefaults.standard.bool(forKey: Looks.christmasKey)
     private init() {}
 
@@ -107,18 +141,18 @@ final class Looks {
 
     /// 1 December to 6 January (-christmas for the screenshots)
     static func christmasSeason() -> Bool { Launch.christmas || Season.christmas(Day.today()) }
-    static func christmasAtLaunch() -> Bool { christmasSeason() && !UserDefaults.standard.bool(forKey: christmasKey) }
-    static func palette(_ l: AppLook, christmas: Bool) -> Palette { christmas && l == .cozy ? l.palette.christmas() : l.palette }
 
-    /// Christmas in the room (and, in the Cozy look, the app's red and green)
-    var christmas: Bool { Looks.christmasSeason() && !christmasOff }
+    /// Christmas in the room: always in the Christmas look, and in the season unless it's been taken down
+    var christmas: Bool { look == .christmas || (Looks.christmasSeason() && !christmasOff) }
     /// what the app's drawn in: a change draws it all again (SoultiedApp)
-    var drawnIn: String { look.rawValue + (christmas && look == .cozy ? "-christmas" : "") }
+    var drawnIn: String { look.rawValue }
 
     func choose(_ l: AppLook) {
+        let d = UserDefaults.standard
+        d.set(l.rawValue, forKey: AppLook.key)
+        d.set(Day.today(), forKey: AppLook.dayKey)
         guard l != look else { return }
-        UserDefaults.standard.set(l.rawValue, forKey: AppLook.key)
-        Palette.now = Looks.palette(l, christmas: christmas)
+        Palette.now = l.palette
         look = l
     }
 
@@ -126,7 +160,6 @@ final class Looks {
         guard on == christmasOff else { return }
         UserDefaults.standard.set(!on, forKey: Looks.christmasKey)
         christmasOff = !on
-        Palette.now = Looks.palette(look, christmas: christmas)
     }
 }
 
@@ -236,6 +269,159 @@ struct PixelMoon: View {
     }
 }
 
+/* ---------- Christmas's night ---------- */
+
+/// a snowy pine night: dark bands getting greener towards the bottom, a line of pine trees on a snowy hill, and
+/// snowflakes (the same ones on every screen). Drawn once for the screen's size; nothing in it moves.
+struct SnowSky: View {
+    private static let bands: [(at: CGFloat, color: Color)] = [
+        (0, Color(hex: "#0c1719")), (0.45, Color(hex: "#0f1e1d")), (0.65, Color(hex: "#132621")),
+        (0.8, Color(hex: "#172e26")), (0.9, Color(hex: "#1b352b")),
+    ]
+    fileprivate static let snow = Color(hex: "#f2f5f4")
+    private static let pine = Color(hex: "#0a1411")
+    private static let drift = Color(hex: "#dfe6e6")
+    private static let driftShade = Color(hex: "#b9c6c8")
+
+    var body: some View {
+        Canvas(opaque: true) { ctx, size in
+            let px: CGFloat = 3
+            let w = size.width, h = size.height
+            func snap(_ v: CGFloat) -> CGFloat { (v / px).rounded() * px }
+
+            for (i, b) in Self.bands.enumerated() {
+                let y0 = snap(b.at * h)
+                let y1 = i + 1 < Self.bands.count ? snap(Self.bands[i + 1].at * h) : h
+                ctx.fill(Path(CGRect(x: 0, y: y0, width: w, height: y1 - y0)), with: .color(b.color))
+                guard i > 0 else { continue }
+                var edge = Path()
+                var x: CGFloat = 0
+                while x < w {
+                    edge.addRect(CGRect(x: x, y: y0 - px, width: px, height: px))
+                    if Int(x / px) % 4 == 1 { edge.addRect(CGRect(x: x, y: y0 - px * 2, width: px, height: px)) }
+                    x += px * 2
+                }
+                ctx.fill(edge, with: .color(b.color))
+            }
+
+            var seed: UInt32 = 0x5E_A5_0E
+            func next() -> CGFloat {
+                seed = seed &* 1_664_525 &+ 1_013_904_223
+                return CGFloat(seed >> 8) / CGFloat(1 << 24)
+            }
+
+            // the hill: snow along the bottom, with drifts
+            let hill = snap(h * 0.94)
+            var trees = Path()
+            var x: CGFloat = -px * 4
+            while x < w + px * 8 {
+                // a pine: rows of pixels getting wider towards the ground
+                let rows = Int(10 + next() * 12)
+                let top = hill - CGFloat(rows) * px
+                for r in 0..<rows {
+                    let half = CGFloat(1 + r / 2 - (r % 4 == 3 ? 1 : 0))
+                    trees.addRect(CGRect(x: snap(x) - half * px, y: top + CGFloat(r) * px, width: (half * 2 + 1) * px, height: px))
+                }
+                x += px * CGFloat(7 + Int(next() * 9))
+            }
+            ctx.fill(trees, with: .color(Self.pine))
+            var ground = Path(CGRect(x: 0, y: hill, width: w, height: h - hill))
+            var dx: CGFloat = 0
+            while dx < w {
+                let lump = CGFloat(Int(next() * 3))
+                ground.addRect(CGRect(x: dx, y: hill - lump * px, width: px * 4, height: lump * px))
+                dx += px * 4
+            }
+            ctx.fill(ground, with: .color(Self.drift))
+            ctx.fill(Path(CGRect(x: 0, y: hill + px * 3, width: w, height: px)), with: .color(Self.driftShade))
+
+            // the snowflakes
+            let count = Int(w * h / 1900)
+            for i in 0..<count {
+                let fx = snap(next() * w)
+                let fy = snap(next() * hill)
+                let bright = 0.3 + 0.6 * next()
+                ctx.fill(Path(CGRect(x: fx, y: fy, width: px, height: px)), with: .color(Self.snow.opacity(Double(bright))))
+                // one in nine is a bigger flake: a little cross
+                if i % 9 == 0 {
+                    var cross = Path()
+                    for (cx, cy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                        cross.addRect(CGRect(x: fx + CGFloat(cx) * px, y: fy + CGFloat(cy) * px, width: px, height: px))
+                    }
+                    ctx.fill(cross, with: .color(Self.snow.opacity(Double(bright) * 0.5)))
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// a sprig of holly in pixels: two spiky leaves and three berries (beside a screen's title, in the Christmas look)
+struct PixelHolly: View {
+    var px: CGFloat = 3
+
+    private static let art = [
+        "G..............G",
+        "GG............GG",
+        ".GGG........GGG.",
+        "GGgGG......GGgGG",
+        ".GGgGGG..GGGgGG.",
+        "GGGGgGGRRGGgGGGG",
+        "..GGGGRrRRGGGG..",
+        "....GRRRRRRG....",
+        "......RRrR......",
+        ".......RR.......",
+    ]
+    private static let colors: [Character: Color] = [
+        "G": Color(hex: "#4a8a5a"), "g": Color(hex: "#2c5b3a"), "R": Color(hex: "#c8373a"), "r": Color(hex: "#f29a8a"),
+    ]
+
+    var body: some View {
+        Canvas { ctx, _ in
+            for (y, row) in Self.art.enumerated() {
+                for (x, ch) in row.enumerated() {
+                    guard let c = Self.colors[ch] else { continue }
+                    ctx.fill(Path(CGRect(x: CGFloat(x) * px, y: CGFloat(y) * px, width: px, height: px)), with: .color(c))
+                }
+            }
+        }
+        .frame(width: 16 * px, height: 10 * px)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// snow lying along the top of a button, with a lump or two and a drip down the front (the Christmas look)
+struct SnowCap: View {
+    var body: some View {
+        Canvas { ctx, size in
+            // (the canvas starts two pixels above the button, for the lumps)
+            let px = PX, w = size.width, top = PX * 2
+            func snap(_ v: CGFloat) -> CGFloat { (v / px).rounded() * px }
+            guard w > px * 8 else { return }
+            var snow = Path()
+            // along the top edge
+            snow.addRect(CGRect(x: px, y: top, width: w - px * 2, height: px))
+            // lumps
+            for (a, b) in [(0.08, 0.34), (0.58, 0.8)] {
+                snow.addRect(CGRect(x: snap(w * a), y: top - px, width: snap(w * (b - a)), height: px))
+            }
+            snow.addRect(CGRect(x: snap(w * 0.16), y: top - px * 2, width: px * 3, height: px))
+            // drips
+            for (a, n) in [(0.2, 2), (0.47, 1), (0.86, 2)] {
+                snow.addRect(CGRect(x: snap(w * a), y: top + px, width: px, height: px * CGFloat(n)))
+            }
+            ctx.fill(snow, with: .color(SnowSky.snow))
+        }
+        .frame(height: PX * 6)
+        .padding(.top, -PX * 2)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /* ---------- picking one (Us) ---------- */
 
 struct LookPicker: View {
@@ -248,8 +434,8 @@ struct LookPicker: View {
             HStack(spacing: 10) {
                 ForEach(AppLook.allCases) { swatch($0) }
             }
-            // in December: Christmas in the room, and in the Cozy look the app's red and green
-            if Looks.christmasSeason() {
+            // in the season, for the other looks: Christmas in the room (the Christmas look always has it)
+            if Looks.christmasSeason() && looks.look != .christmas {
                 Toggle(isOn: Binding(get: { looks.christmas }, set: { on in
                     Haptics.select()
                     MainView.resume = .us
@@ -257,7 +443,7 @@ struct LookPicker: View {
                     withAnimation(.easeInOut(duration: 0.35)) { looks.setChristmas(on) }
                 })) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Christmas").font(.pxBodyBold).foregroundStyle(Color.inkSoft)
+                        Text("Christmas in the room").font(.pxBodyBold).foregroundStyle(Color.inkSoft)
                         Text("A tree, fairy lights and stockings in the room, snow outside. Just for this phone.").font(.pxTiny).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -284,12 +470,15 @@ struct LookPicker: View {
                 ZStack(alignment: .bottomLeading) {
                     if l == .starlight {
                         StarSky()
+                    } else if l == .christmas {
+                        SnowSky()
                     } else {
                         LinearGradient(colors: [Color(hex: "#3a2620"), p.room], startPoint: .top, endPoint: .bottom)
                     }
                     VStack(alignment: .leading, spacing: 5) {
                         Rectangle().fill(p.paper).frame(height: 16).overlay(Rectangle().strokeBorder(p.ink, lineWidth: 2))
                         Rectangle().fill(p.terracotta).frame(width: 42, height: 12).overlay(Rectangle().strokeBorder(p.ink, lineWidth: 2))
+                            .overlay(alignment: .top) { if l == .christmas { Rectangle().fill(SnowSky.snow).frame(height: 3).padding(.horizontal, 2) } }
                     }
                     .padding(8)
                 }
@@ -299,6 +488,8 @@ struct LookPicker: View {
                 .overlay(alignment: .topTrailing) {
                     if l == .starlight {
                         Rectangle().fill(Color(hex: "#f4e7c9")).frame(width: 9, height: 9).padding(10)
+                    } else if l == .christmas {
+                        PixelHolly(px: 2).padding(6)
                     } else {
                         Rectangle().fill(p.butter).frame(width: 7, height: 7).padding(11)
                     }

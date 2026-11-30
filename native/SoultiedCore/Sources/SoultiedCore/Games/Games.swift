@@ -14,7 +14,7 @@ public enum Side: String, Sendable, Hashable, CaseIterable {
 }
 
 public enum GameKind: String, CaseIterable, Sendable, Identifiable {
-    case fireflies, boats, doodle, noughts, fence, lanterns, tug, quickdraw, rps, coasters, kitchen, ludo, chess, carrom
+    case fireflies, boats, doodle, noughts, fence, lanterns, tug, quickdraw, rps, coasters, kitchen, ludo, chess, carrom, tied
     public var id: String { rawValue }
     public var info: GameInfo { GAMES[self]! }
     public var docName: String { "game-\(rawValue)" }
@@ -46,6 +46,7 @@ public let GAMES: [GameKind: GameInfo] = {
         GameInfo(kind: .kitchen, name: "Kitchen Rush", tagline: "One of you chops, the other cooks, and the orders keep coming. Ninety seconds, on the same side.", style: "Together, live", mode: .live),
         GameInfo(kind: .ludo, name: "Ludo", tagline: "Roll the die and race your tokens round the board and home. Land on one of theirs and it goes back to the start.", style: "Take turns", mode: .turns),
         GameInfo(kind: .chess, name: "Chess", tagline: "Proper chess, a move whenever you’re here. Whoever starts plays white; offer a draw, or play it out to checkmate.", style: "Take turns", mode: .turns),
+        GameInfo(kind: .tied, name: "Tied", tagline: "Climb a tower together, tied by a red thread. Slip off a ledge and your person holds you; reach the door together.", style: "Together, live", mode: .live),
         GameInfo(kind: .carrom, name: "Carrom", tagline: "Flick the striker and sink your nine before they sink theirs. Sink one and you go again; the red queen needs covering.", style: "Take turns", mode: .turns),
     ]
     return Dictionary(uniqueKeysWithValues: all.map { ($0.kind, $0) })
@@ -54,7 +55,7 @@ public let GAMES: [GameKind: GameInfo] = {
 /// the games you take turns at, in the order the shelf shows them
 public let TURN_GAMES: [GameKind] = [.fireflies, .boats, .noughts, .fence, .lanterns, .ludo, .chess, .carrom]
 /// the games you play at the same moment
-public let LIVE_GAMES: [GameKind] = [.tug, .quickdraw, .rps, .doodle, .coasters, .kitchen]
+public let LIVE_GAMES: [GameKind] = [.tied, .tug, .quickdraw, .rps, .doodle, .coasters, .kitchen]
 
 public enum MatchStatus: String, Sendable { case setup, playing, over }
 
@@ -437,6 +438,10 @@ public enum Play {
                 return needsMe(l, me, now: now) ? ("\(partner) wants to play!", true) : ("Waiting for \(partner) to join", false)
             }
             if let l = m, !stale(l, now: now), l.status == .playing { return ("Playing now", false) }
+            // the tower: how high you got last time
+            if kind == .tied, let l = m, l.status == .over, let n = liveResult(l)?.score?[me] {
+                return (n >= Tied.floorCount ? "You reached the top" : "Last climb: floor \(n)", false)
+            }
             guard let l = m, l.status == .over, let w = l.winner else { return ("Invite \(partner)", false) }
             return (w == "draw" ? "Last game: a draw" : "\(name(Side(rawValue: w) ?? .a)) won last time", false)
         }
@@ -452,7 +457,7 @@ public enum Play {
     public static func endLine(_ m: Match, name: (Side) -> String) -> String {
         let game = m.kind.info.name
         if isLiveInvite(m.kind) && m.winner == nil { return "" }
-        if m.kind == .kitchen {
+        if m.kind == .kitchen || m.kind == .tied {
             guard let line = m.state.map("result").str("line"), let first = line.first else { return "" }
             return "\(first.uppercased())\(line.dropFirst()) at \(game)."
         }

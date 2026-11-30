@@ -77,6 +77,15 @@ final class RoomSceneTests: XCTestCase {
         for d in days { XCTAssertEqual(Season.christmas(d[0] as! String), d[1] as? Bool, d[0] as! String) }
     }
 
+    /// the day a Christmas began (the iPhone's Christmas look stays on until someone picks a look that season)
+    func testChristmasStart() {
+        XCTAssertEqual(Season.christmasStart("2026-12-01"), "2026-12-01")
+        XCTAssertEqual(Season.christmasStart("2026-12-31"), "2026-12-01")
+        XCTAssertEqual(Season.christmasStart("2027-01-06"), "2026-12-01")
+        XCTAssertNil(Season.christmasStart("2027-01-07"))
+        XCTAssertNil(Season.christmasStart("2026-11-30"))
+    }
+
     func testTheFire() throws {
         let (fx, _) = try fixtures()
         let fires = fx["fires"] as! [Doc]

@@ -194,6 +194,11 @@ jobs:
           shot doodle -demo -game doodle -invite
           shot coasters -demo -game coasters -invite
           shot kitchen -demo -game kitchen -invite
+          # Tied: before the climb, then the first floor, the hatch and the roof, live with the demo room's partner
+          shot tied-poster -demo -game tied
+          shot tied -demo -game tied -invite
+          shot tied-hatch -demo -game tied -invite -tiedFloor 3
+          shot tied-roof -demo -game tied -invite -tiedFloor 9
           shot escape -demo -escape
           shot escape-attic -demo -escape attic -escapeStep 1 -escapeOpen trunk
           shot escape-music -demo -escape attic -escapeStep 3 -escapeOpen musicbox
@@ -210,9 +215,16 @@ jobs:
           shot pet -demo -open pet
           # the pet you both raise, on Home: Rohan's been by, so it's your turn
           shot home-pet -demo -tab home -scrollHome pet
-          # Christmas (1 December to 6 January): the room decorated, red and green, and the switch to take it down
+          # Christmas (1 December to 6 January): the Christmas look comes on by itself, and the room's decorated
           shot christmas -demo -tab home -christmas
           shot christmas-looks -demo -tab us -looks -christmas
+          # the Christmas look on every tab, and the room switch in the other looks at Christmas
+          shot xmas-welcome -theme christmas
+          shot xmas-letters -demo -tab letters -theme christmas
+          shot xmas-watch -demo -tab watch -theme christmas
+          shot xmas-play -demo -tab play -theme christmas
+          shot xmas-us -demo -tab us -theme christmas
+          shot xmas-cozy-looks -demo -tab us -looks -christmas -theme cozy
           # Continue watching: the latest tape on Home (the shelf's at the top of the watch shot)
           shot home-continue -demo -tab home -scrollHome continue
           # on a call: every tab under the band, with the empty frame where FaceTime's little window fits

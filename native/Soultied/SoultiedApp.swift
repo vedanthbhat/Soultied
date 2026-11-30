@@ -65,8 +65,10 @@ enum Launch {
     /// -service netflix   Watch together starts on Netflix (or prime, youtube); -stream netflix also opens its browser
     static var service: String? { value("-service") }
     static var stream: String? { value("-stream") }
-    /// -theme starlight   the app's look (cozy or starlight), for the screenshots
+    /// -theme starlight   the app's look (cozy, starlight or christmas), for the screenshots
     static var theme: String? { value("-theme") }
+    /// -tiedFloor 3   Tied starts on that floor (the screenshots)
+    static var tiedFloor: Int? { value("-tiedFloor").flatMap { Int($0) } }
     /// -christmas   Christmas in the room out of season (the screenshots)
     static var christmas: Bool { args.contains("-christmas") }
     /// -onCall   as if on FaceTime: the top corner kept clear, with the frame showing where the video fits

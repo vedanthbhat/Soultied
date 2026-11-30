@@ -124,6 +124,8 @@ struct GameTune {
         case .chess: return GameTune(bpm: 66, root: 196, minor: true, chords: [0, 3, 4, 0], line: [0, nil, 2, nil, 1, nil, nil, nil])
         // an afternoon on the verandah
         case .carrom: return GameTune(bpm: 100, root: 220, chords: [0, 5, 3, 4], line: [0, 2, nil, 3, 2, nil, 1, nil])
+        // climbing, step by step, up a tower
+        case .tied: return GameTune(bpm: 112, root: 220, chords: [0, 5, 3, 4], line: [0, 2, 4, 2, 5, 4, 2, nil], lead: .triangle, ticks: true)
         }
     }
 

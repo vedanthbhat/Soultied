@@ -6,7 +6,7 @@ import SoultiedCore
 /*
  * Soultied's look, the same as the website's pixel kit (src/index.css): paper cards with a hard ink edge
  * and notched corners, terracotta and sage buttons, Pixelify Sans everywhere, the dark room around it all.
- * (The colours come from the look that's on: Cozy, or Starlight's purple night. See Looks.swift.)
+ * (The colours come from the look that's on: Cozy, Starlight's purple night or Christmas. See Looks.swift.)
  */
 
 extension Color {
@@ -15,7 +15,7 @@ extension Color {
         self.init(.sRGB, red: Double(c.r) / 255, green: Double(c.g) / 255, blue: Double(c.b) / 255, opacity: 1)
     }
 
-    // (the look that's on: Cozy or Starlight, Looks.swift)
+    // (the look that's on: Cozy, Starlight or Christmas, Looks.swift)
     static var ink: Color { Palette.now.ink }
     static var inkSoft: Color { Palette.now.inkSoft }
     static var muted: Color { Palette.now.muted }
@@ -228,6 +228,10 @@ struct PixelButtonStyle: ButtonStyle {
                 }
             )
             .padding(PX)
+            // the Christmas look: snow on top of the coloured buttons
+            .overlay(alignment: .top) {
+                if enabled, tone != .paper, Looks.shared.look == .christmas { SnowCap() }
+            }
             .offset(y: pressed ? 2 : 0)
             // (a little squash under your finger, and a springy bounce back)
             .scaleEffect(pressed ? 0.96 : 1)

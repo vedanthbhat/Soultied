@@ -72,6 +72,7 @@ enum GameColors {
         case .ludo: return Color(hex: "#6e3d52")
         case .chess: return Color(hex: "#4a3a2c")
         case .carrom: return Color(hex: "#8a5a2c")
+        case .tied: return Color(hex: "#7a2f36")
         }
     }
     static let escape = Color(hex: "#2a1d18")
@@ -79,7 +80,7 @@ enum GameColors {
     static func glow(_ k: GameKind) -> Color {
         switch k {
         case .fireflies, .lanterns, .quickdraw, .rps: return Color.butter
-        case .noughts, .tug, .kitchen: return Color(hex: "#f39a5a")
+        case .noughts, .tug, .kitchen, .tied: return Color(hex: "#f39a5a")
         default: return Color(hex: "#c4dcef")
         }
     }
@@ -227,7 +228,7 @@ struct GameGrid: View {
         let tag: String? = !ready || !line.hot ? nil : Play.isLiveInvite(k) || k == .doodle ? "JOIN" : "YOUR MOVE"
         // (a game that's in Plus says so, when the place doesn't have it)
         let at = Double(GameKind.allCases.firstIndex(of: k) ?? 0)
-        return GameTile(title: k.info.name, glyph: GameArt.icon(k), color: GameColors.of(k), tag: tag, plus: !place.hasPlus && !PlusRules.freeGames.contains(k), phase: at * 0.13) { open(k) }
+        return GameTile(title: k.info.name, glyph: GameArt.icon(k), color: GameColors.of(k), tag: tag, plus: !place.hasPlus && !PlusRules.freeGames.contains(k) && !PlusRules.partlyFree.contains(k), phase: at * 0.13) { open(k) }
             // (a game that's waiting on you wiggles now and then)
             .nudge(tag != nil, every: 4.5, phase: at * 0.21, angle: 3)
             .disabled(!ready)

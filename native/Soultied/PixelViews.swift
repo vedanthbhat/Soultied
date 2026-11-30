@@ -192,11 +192,13 @@ struct DataImage: View {
 
 /* ---------- the dark room around everything ---------- */
 
-/// what's behind every screen: the room's warm dark, or Starlight's sky
+/// what's behind every screen: the room's warm dark, Starlight's sky, or Christmas's snowy night
 struct RoomBackground: View {
     var body: some View {
         if Looks.shared.look == .starlight {
             StarSky()
+        } else if Looks.shared.look == .christmas {
+            SnowSky()
         } else {
             LinearGradient(colors: [Color(hex: "#24181a"), Color.room], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
         }
@@ -213,9 +215,10 @@ struct DarkHeading: View {
             if let sub { Text(sub).font(.pxSmall).foregroundStyle(Color.paper.opacity(0.7)) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // Starlight: the moon, up beside the title
+        // Starlight: the moon, up beside the title; Christmas: a sprig of holly
         .overlay(alignment: .topTrailing) {
             if Looks.shared.look == .starlight { PixelMoon().offset(x: 14, y: -22) }
+            if Looks.shared.look == .christmas { PixelHolly().offset(x: -2, y: 4) }
         }
     }
 }

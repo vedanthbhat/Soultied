@@ -8,13 +8,54 @@ Shared between Claude and Codex. Update it at every checkpoint.
 
 ## Current goal
 
-Get Soultied ready for the App Store:
+Soultied 2.0 is live on the App Store (submitted 25 Nov). Now the first update, **iPhone first** (Vedanth, 30 Nov:
+the website catches up later):
 
-1. Try this build on two iPhones.
-2. Do a final review: checks, security, privacy.
-3. Submit to the App Store.
+1. The Christmas look, as a third look beside Cozy and Starlight. **Done (30 Nov).**
+2. Tied, the main new game (two climbers tied by a thread, up a tower). **First version done (30 Nov).** Next: Trust
+   Fall and Trap Swap on the same engine (see the plan below).
 
 ## What changed
+
+Claude, 30 Nov (the Christmas look and Tied, iPhone):
+
+- **The Christmas look** (`Looks.swift`): a third look in Us › The app's look. A snowy pine night behind every
+  screen (`SnowSky`: dark bands, a line of pine trees on a snowy hill, snowflakes; drawn once, nothing moves),
+  snow-white cards, cranberry and pine buttons with snow lying on top (`SnowCap`, on every coloured
+  `PixelButtonStyle` button), gold for the little lights, and a sprig of holly by every screen's title
+  (`PixelHolly`, where Starlight has its moon).
+  - From 1 December to 6 January it's on by itself, unless someone picks a look that season
+    (`AppLook.saved()`, using `soultied_look_day` and `Season.christmasStart`); after the 6th a phone that never
+    picked goes back to its own look. The Christmas look always decorates the room; in the other looks, in the
+    season, the switch is now "Christmas in the room" (tree, lights, stockings, snow outside).
+  - The old December recolouring of the Cozy look (`Palette.christmas()`) is gone on iPhone; the website still
+    recolours (`[data-festive]`).
+  - CI screenshots: `christmas`, `christmas-looks`, `xmas-*` (welcome, letters, watch, play, us) and
+    `xmas-cozy-looks` (the room switch in the Cozy look).
+- **Tied** (new game, iPhone; `GameKind.tied`, first in the live games):
+  - Rules: `native/SoultiedCore/Sources/SoultiedCore/Games/Tied.swift`, with the same arithmetic in
+    `src/games/tied.ts` (not on the website yet: nothing there imports it). Nine floors (`FLOORS` /
+    `floorDefs`, a grid of tiles 20 wide); the first three are free (`freeFloors`), the rest Plus.
+    `PlusRules.partlyFree` lets anyone open it.
+  - Each phone runs its own climber 120 steps a second and says where it is about 15 times a second (`act .pos`,
+    fast); the thread (56 units) pulls you back when it's stretched: whoever's in the air hangs from whoever's
+    standing, both in the air share it. Hanging, JUMP climbs the thread (`reel`). Spikes or falling out of the
+    bottom: `.fall`, and the host starts the floor again for both (`tries` + 1). Both at the door: the floor's
+    done; the next starts by itself after 4 s, or "Rest here" ends the climb. Without Plus, the climb ends after
+    floor 3 (`locked`).
+  - The next climb starts from the highest floor reached (the last result's score, or this phone's best,
+    `soultied_tied_best_<sid>`); from the top it starts again at floor 1.
+  - The demo room's partner follows your path a moment behind (`trail`, `bot`).
+  - Screen: `TiedViews.swift` (the tower drawn in pixels, a camera that follows you, ◀ ▶ and JUMP pads).
+  - Checks: `npx tsx scripts/tied-check.ts` tries jumps from every ledge with the game's own arithmetic and says
+    whether each floor's door can be reached (and that plates matter where there are gates). All nine pass.
+    `scripts/native-fixtures.ts` writes floors, 37 climber runs (including hanging and climbing back up) and four
+    climbs as the host keeps them; `TiedTests.swift` checks the Swift side against them.
+  - CI screenshots: `tied-poster`, `tied`, `tied-hatch` (floor 3), `tied-roof` (floor 9). `-tiedFloor N` starts
+    on a floor.
+- **Not tested:** none of the Swift was built here (no Mac); CI is its first build. Not played on a real iPhone,
+  and not between two phones.
+
 
 Claude, 24 Nov (live games over the cloud, smoother):
 
@@ -192,22 +233,22 @@ Claude, 23 Nov, first checkpoint (`95ee153`): PR #1 went onto `main` with these 
 3. **Trust Fall:** a co-op platformer full of unfair traps, in the spirit of Unfair Mario but our own name,
    characters and levels. 10 levels; the first 3 are free, the rest are Plus.
 4. **Trap Swap** (you build traps on each other's level, then race through) and **Tied** (two characters tied by a
-   thread, climbing a tower). Both Plus. All three share one platformer engine, on web and iPhone.
+   thread, climbing a tower). All three share one platformer engine, on web and iPhone. **Tied came first (30 Nov,
+   iPhone):** the first three floors free, the rest Plus.
 
 The new games ship as an update after the App Store submission.
 
 ## Next unfinished step
 
-1. Check this push: the site workflow made all 15 shelf songs (its summary says "Record shelf songs: 15 made"), the
-   iPhone build and tests pass, and the frosted menus look right in the CI screenshots. Then start step 2 of the
-   plan.
-2. Vedanth: tick MusicKit under Identifiers › `app.soultied.ios` › App Services.
-3. Vedanth: try the TestFlight build. Run the two-phone Our song checklist below, go through onboarding as a new
+1. Check the 30 Nov push: the iPhone build and tests pass (TiedTests, the Christmas start test), and the CI
+   screenshots of the Christmas look (`xmas-*`) and Tied (`tied*`) look right. Then send a TestFlight build and
+   play Tied on two iPhones.
+2. Later: Tied on the website (`src/games/tied.ts` has the rules; it needs a screen and `'tied'` in `GameKind`).
+3. Vedanth: tick MusicKit under Identifiers › `app.soultied.ios` › App Services.
+4. Vedanth: try the TestFlight build. Run the two-phone Our song checklist below, go through onboarding as a new
    person, and add both new widgets.
-4. Final review before the App Store (Claude): checks, security and privacy (Firestore rules, keys, what's
-   collected), App Store metadata and screenshots, then submit. Vedanth asked on 24 Nov to submit after the
-   Coasters fix.
-5. Later: a direct line for live games on iPhone (WebRTC), so air hockey between two iPhones skips the cloud.
+5. Done: 2.0 (build 1090) with both Plus plans was submitted on 25 Nov and is live on the App Store.
+6. Later: a direct line for live games on iPhone (WebRTC), so air hockey between two iPhones skips the cloud.
 
 ### Two-iPhone checklist for Our song
 

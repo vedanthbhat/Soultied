@@ -23,6 +23,7 @@ import { COUNTDOWN_MS, type LiveDef, seeded } from '../src/games/live/lobby';
 import { DH, DW, OLD_DH, OLD_DW, WORDS, brushLine, brushSize, fillCells, fullCanvas, fullOps, judge, packCells, pickChoices } from '../src/games/doodle';
 import { COASTERS } from '../src/games/coasters';
 import { KITCHEN } from '../src/games/kitchen';
+import { CH, CW, CLEAR_MS, FLOORS, STEP, floorAt, gatesOpen, spawnOf, stepClimber, tiedRules, type Climber, type Other, type TiedAct, type TiedOptions, type TiedState } from '../src/games/tied';
 import { ROOMS } from '../src/escape/rooms';
 import { Scene } from '../src/escape/scene';
 import { RECORD_MS, shelf, startFor, whereAt } from '../src/music/records';
@@ -1009,6 +1010,138 @@ const ranks = {
   today: rankToday,
 };
 
+// Tied: every floor as the game reads it; climbers run and jump with made-up inputs (with and without someone
+// on the other end of the thread), written down every few steps; and climbs as the host keeps them
+const tiedFloors = FLOORS.map((_, i) => {
+  const f = floorAt(i);
+  return { name: f.name, rows: f.rows, spawn: f.spawn, door: f.door, plates: f.plates.map((p) => [p.c, p.r]), gates: f.gates.map((g) => [g.c, g.r]) };
+});
+const tiedRuns: Array<{ floor: number; seat: Seat; other: Other | null; inputs: string; marks: Array<Record<string, unknown>>; start?: Climber }> = [];
+for (let run = 0; run < 36; run++) {
+  const fi = run % FLOORS.length;
+  const f = floorAt(fi);
+  const seat: Seat = run % 2 ? 'b' : 'a';
+  const sp = f.spawn[seat === 'a' ? 'b' : 'a'];
+  // your person: nowhere, standing at their start, or up on a ledge above you
+  const k = run % 3;
+  const other: Other | null = k === 0 ? null : k === 1 ? { x: sp.x, y: sp.y, g: true } : { x: sp.x + 8 * (int(5) - 2), y: sp.y - 8 * (3 + int(4)), g: int(2) === 0 };
+  let inputs = '';
+  while (inputs.length < 900) {
+    const len = 10 + int(50);
+    const dir = int(3) - 1;
+    for (let i = 0; i < len; i++) {
+      const jump = r() < 0.05;
+      inputs += jump ? (dir < 0 ? 'L' : dir > 0 ? 'R' : 'J') : dir < 0 ? 'l' : dir > 0 ? 'r' : '.';
+    }
+  }
+  inputs = inputs.slice(0, 900);
+  let c: Climber = spawnOf(f, seat);
+  const marks: Array<Record<string, unknown>> = [];
+  for (let i = 0; i < inputs.length; i++) {
+    const ch = inputs[i];
+    const dir = ch === 'l' || ch === 'L' ? -1 : ch === 'r' || ch === 'R' ? 1 : 0;
+    const jump = ch === 'L' || ch === 'R' || ch === 'J';
+    const open = gatesOpen(f, c, other);
+    const o = stepClimber(f, c, { dir, jump }, other, open);
+    c = o.c;
+    const ev = o.hurt || o.door || o.jumped || o.landed || o.sprang;
+    if (i % 15 === 14 || ev) marks.push({ i, c: { ...c }, hurt: o.hurt, door: o.door, jumped: o.jumped, landed: o.landed, sprang: o.sprang, open });
+    if (o.hurt) c = spawnOf(f, seat);
+  }
+  tiedRuns.push({ floor: fi, seat, other, inputs, marks });
+}
+// slipping off a ledge while your person stands on it: you hang from the thread, swing, and climb back up
+{
+  const f = floorAt(1);
+  const other: Other = { x: 10 * 8 + 1, y: 14 * 8 - CH, g: true };
+  let c: Climber = { ...spawnOf(f, 'b'), x: 11 * 8 + 1, y: 14 * 8 - CH };
+  const inputs = 'r'.repeat(90) + '.'.repeat(60) + 'l'.repeat(80) + ('J' + 'l'.repeat(23)).repeat(10) + '.'.repeat(60);
+  const marks: Array<Record<string, unknown>> = [];
+  const start = { ...c };
+  for (let i = 0; i < inputs.length; i++) {
+    const ch = inputs[i];
+    const o = stepClimber(f, c, { dir: ch === 'l' ? -1 : ch === 'r' ? 1 : 0, jump: ch === 'J' }, other, false);
+    c = o.c;
+    if (i % 10 === 9 || o.jumped || o.landed || o.hurt) marks.push({ i, c: { ...c }, hurt: o.hurt, door: o.door, jumped: o.jumped, landed: o.landed, sprang: o.sprang, open: false });
+  }
+  tiedRuns.push({ floor: 1, seat: 'b', other, inputs, marks, start } as (typeof tiedRuns)[number]);
+}
+// climbs, as the host keeps them: the moves, the clock, and the game after each
+type TiedOp = { op: 'init' | 'act' | 'tick' | 'bot'; t: number; seat?: Seat; a?: TiedAct | null; s: TiedState };
+const tiedGames: Array<{ opts: TiedOptions; ops: TiedOp[]; result: unknown }> = [];
+const doorPos = (fi: number, tries: number, dx = 0) => {
+  const d = floorAt(fi).door;
+  return { x: (d.x0 + d.x1) / 2 - CW / 2 + dx, y: (d.y0 + d.y1) / 2 - CH / 2, vx: 0, vy: 0, g: true, f: 1, tries };
+};
+const tiedScript = (opts: TiedOptions, script: (go: (op: 'act' | 'tick' | 'bot', seat?: Seat, a?: TiedAct, dt?: number) => TiedState) => void) => {
+  const def = tiedRules(opts);
+  let t = 1_790_000_000_000;
+  let s = def.init(() => 0.5, t);
+  const ops: TiedOp[] = [{ op: 'init', t, s }];
+  script((op, seat, a, dt = 100) => {
+    t += dt;
+    if (op === 'tick') s = def.tick!(s, t);
+    else if (op === 'bot') {
+      const b = def.bot!(s, seat!, t);
+      ops.push({ op: 'bot', t, seat, a: b, s });
+      if (b) s = def.act(s, seat!, b, t);
+      return s;
+    } else s = def.act(s, seat!, a!, t);
+    ops.push({ op, t, seat, a, s });
+    return s;
+  });
+  tiedGames.push({ opts, ops: JSON.parse(JSON.stringify(ops)), result: def.result(s) });
+};
+// the free floors, then the Plus ones locked
+tiedScript({ plus: false, from: 0, demo: false }, (go) => {
+  let s = go('act', 'a', { k: 'pos', p: { ...doorPos(0, 0), y: 150 } });
+  s = go('act', 'b', { k: 'pos', p: { ...doorPos(0, 0), x: 30, y: 180 } });
+  go('tick');
+  go('act', 'a', { k: 'pos', p: doorPos(0, 0) });
+  go('tick');
+  go('act', 'b', { k: 'pos', p: doorPos(0, 0, 3) });
+  s = go('tick');
+  go('act', 'a', { k: 'pos', p: doorPos(0, 0) });
+  go('tick', undefined, undefined, CLEAR_MS - 200);
+  s = go('tick', undefined, undefined, 300);
+  go('act', 'a', { k: 'pos', p: doorPos(1, s.tries - 1) });
+  go('act', 'b', { k: 'fall', tries: s.tries });
+  s = go('act', 'a', { k: 'fall', tries: s.tries - 1 });
+  go('act', 'a', { k: 'pos', p: doorPos(1, s.tries) });
+  go('act', 'b', { k: 'pos', p: doorPos(1, s.tries, -2) });
+  go('act', 'a', { k: 'on' });
+  s = go('tick');
+  s = go('act', 'b', { k: 'on' });
+  go('act', 'a', { k: 'pos', p: doorPos(2, s.tries) });
+  go('act', 'b', { k: 'pos', p: doorPos(2, s.tries) });
+  go('tick');
+  go('tick', undefined, undefined, CLEAR_MS);
+});
+// resting partway up
+tiedScript({ plus: true, from: 4, demo: false }, (go) => {
+  go('act', 'a', { k: 'pos', p: doorPos(4, 0) });
+  go('act', 'b', { k: 'pos', p: doorPos(4, 0) });
+  go('tick');
+  go('act', 'b', { k: 'rest' });
+});
+// the last floor: the top of the tower
+tiedScript({ plus: true, from: FLOORS.length - 1, demo: false }, (go) => {
+  go('act', 'a', { k: 'pos', p: doorPos(FLOORS.length - 1, 0) });
+  go('act', 'b', { k: 'pos', p: doorPos(FLOORS.length - 1, 0) });
+  go('tick');
+});
+// the demo room: the pretend partner follows you, a moment behind
+tiedScript({ plus: true, from: 0, demo: true }, (go) => {
+  go('bot', 'b');
+  for (let i = 0; i < 16; i++) {
+    go('act', 'a', { k: 'pos', p: { ...doorPos(0, 0), x: 20 + i * 3, y: 196 - i, g: i % 3 !== 0, f: i % 2 ? 1 : -1 } }, 66);
+    go('bot', 'b', undefined, 0);
+  }
+  go('act', 'a', { k: 'fall', tries: 0 });
+  go('bot', 'b');
+});
+const tied = { step: STEP, floors: tiedFloors, runs: tiedRuns, games: tiedGames };
+
 const out = process.argv[2] || 'native-fixtures.json';
-writeFileSync(out, JSON.stringify({ houseRules, cards, days, hashes, rngSeq, streaks, demo, same, chapters, games, live, doodle: { judges, brushes, fills, choices, games: doodles, olds, sizes }, coasters: coasterSteps, escape, record, watch: { looks, ...watch }, wall: { doodles: wallDoodles }, room: { scenes: roomScenes, fires, visits, seasons }, snaps, recaps: { cases: recaps, months: recapMonths }, wheres, buckets, voices, carromFrames, ranks, pet: { docs: pets, ...petWords }, tapes }));
+writeFileSync(out, JSON.stringify({ houseRules, cards, days, hashes, rngSeq, streaks, demo, same, chapters, games, live, doodle: { judges, brushes, fills, choices, games: doodles, olds, sizes }, coasters: coasterSteps, escape, record, watch: { looks, ...watch }, wall: { doodles: wallDoodles }, room: { scenes: roomScenes, fires, visits, seasons }, snaps, recaps: { cases: recaps, months: recapMonths }, wheres, buckets, voices, carromFrames, ranks, pet: { docs: pets, ...petWords }, tapes, tied }));
 console.log(`wrote ${cards.length} card days, ${streaks.length} streaks, ${demo.length} demo rooms, ${games.length} game moves, ${live.length} live games, ${doodles.length} doodle moves to ${out}`);
