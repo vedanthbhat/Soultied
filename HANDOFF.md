@@ -185,6 +185,11 @@ Claude, 23 Nov, first checkpoint (`95ee153`): PR #1 went onto `main` with these 
     onto two lines in the look picker (the "On" tag now sits on the picture), and the slack thread sagged through
     the floor when you stand close (it now lies on the floor, `TiedArt.thread`). In the demo room the pretend
     partner stands just behind you (2 units), so standing still the two of you overlap; left as it is.
+- **`501ce2f` (the fixture fix), iPhone CI run #93:** all 107 core tests passed and the build succeeded; the
+  screenshots show "Christmas" on one line in the look picker and no thread through the floor. Sending to
+  TestFlight failed: App Store Connect refused version 2.0 ("must contain a higher version than that of the
+  previously approved version [2.0]"; "the train version '2.0' is closed"). The first update is now 2.1
+  (`MARKETING_VERSION` in `native/project.yml`); every later App Store update needs the next number.
 - **`95ee153`, iPhone CI:** the build succeeded and 100 core tests passed. The `record-sheet` screenshot matches the
   design. The website went live and its shelf was checked on soultied.app.
 - **This checkpoint, website:**
@@ -250,9 +255,8 @@ The new games ship as an update after the App Store submission.
 
 ## Next unfinished step
 
-1. Check the fixture-fix push: all 107 core tests pass and the build reaches TestFlight; the `xmas-cozy-looks`
-   screenshot shows "Christmas" on one line and `tied` shows the thread on the floor. Then play Tied on two
-   iPhones.
+1. Check the 2.1 push: the build reaches TestFlight. Then play Tied on two iPhones, and submit 2.1 for review in
+   App Store Connect (a new version, 2.1, with "What's new": the Christmas look and Tied).
 2. Later: Tied on the website (`src/games/tied.ts` has the rules; it needs a screen and `'tied'` in `GameKind`).
 3. Vedanth: tick MusicKit under Identifiers › `app.soultied.ios` › App Services.
 4. Vedanth: try the TestFlight build. Run the two-phone Our song checklist below, go through onboarding as a new

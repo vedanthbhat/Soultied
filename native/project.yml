@@ -11,7 +11,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2.0"
+    MARKETING_VERSION: "2.1"
     # (builds sent to TestFlight are numbered 1000 + the run's number instead; see .github/workflows/native-ios.yml)
     CURRENT_PROJECT_VERSION: "1"
     # the app's bundle id; its home-screen widgets are this + .widget, and the keychain group they share is this + .shared
