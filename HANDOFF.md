@@ -175,6 +175,16 @@ Claude, 23 Nov, first checkpoint (`95ee153`): PR #1 went onto `main` with these 
 
 ## What was actually tested
 
+- **`4aaa69b` (the Christmas look and Tied), iPhone CI run #92:** the app built first time with no warnings, and
+  106 of 107 core tests passed. `TiedTests` checked every climber step and the floors against the website's
+  arithmetic. The one failure (`testTheRulesAreTheWebsites`, the demo game) was the fixture script: for a
+  pretend-partner move it wrote down the state from before the move. Fixed in `scripts/native-fixtures.ts`; replaying
+  the four scripted climbs through `tiedRules` now gives 0 mismatches over 64 ops (the old script gave 16). The
+  failed test stopped TestFlight, so the next push sends it.
+  - Screenshots: the Christmas look is right on every screen (`xmas-*`). Fixed after looking: "Christmas" wrapped
+    onto two lines in the look picker (the "On" tag now sits on the picture), and the slack thread sagged through
+    the floor when you stand close (it now lies on the floor, `TiedArt.thread`). In the demo room the pretend
+    partner stands just behind you (2 units), so standing still the two of you overlap; left as it is.
 - **`95ee153`, iPhone CI:** the build succeeded and 100 core tests passed. The `record-sheet` screenshot matches the
   design. The website went live and its shelf was checked on soultied.app.
 - **This checkpoint, website:**
@@ -240,9 +250,9 @@ The new games ship as an update after the App Store submission.
 
 ## Next unfinished step
 
-1. Check the 30 Nov push: the iPhone build and tests pass (TiedTests, the Christmas start test), and the CI
-   screenshots of the Christmas look (`xmas-*`) and Tied (`tied*`) look right. Then send a TestFlight build and
-   play Tied on two iPhones.
+1. Check the fixture-fix push: all 107 core tests pass and the build reaches TestFlight; the `xmas-cozy-looks`
+   screenshot shows "Christmas" on one line and `tied` shows the thread on the floor. Then play Tied on two
+   iPhones.
 2. Later: Tied on the website (`src/games/tied.ts` has the rules; it needs a screen and `'tied'` in `GameKind`).
 3. Vedanth: tick MusicKit under Identifiers › `app.soultied.ios` › App Services.
 4. Vedanth: try the TestFlight build. Run the two-phone Our song checklist below, go through onboarding as a new

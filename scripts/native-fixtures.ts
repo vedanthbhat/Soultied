@@ -1082,9 +1082,10 @@ const tiedScript = (opts: TiedOptions, script: (go: (op: 'act' | 'tick' | 'bot',
     t += dt;
     if (op === 'tick') s = def.tick!(s, t);
     else if (op === 'bot') {
+      // the state after the pretend partner's move (the app checks its state after each op)
       const b = def.bot!(s, seat!, t);
-      ops.push({ op: 'bot', t, seat, a: b, s });
       if (b) s = def.act(s, seat!, b, t);
+      ops.push({ op: 'bot', t, seat, a: b, s });
       return s;
     } else s = def.act(s, seat!, a!, t);
     ops.push({ op, t, seat, a, s });

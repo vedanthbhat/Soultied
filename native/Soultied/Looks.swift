@@ -495,11 +495,9 @@ struct LookPicker: View {
                     }
                 }
                 .overlay(Rectangle().strokeBorder(Color.ink, lineWidth: 2))
-                HStack(spacing: 6) {
-                    Text(l.name).font(.pxBodyBold).foregroundStyle(Color.inkSoft)
-                    Spacer(minLength: 0)
-                    if on { PixelTag(text: "On") }
-                }
+                // the "On" tag sits on the picture, so a long name ("Christmas") keeps the whole row on one line
+                .overlay(alignment: .bottomTrailing) { if on { PixelTag(text: "On").padding(5) } }
+                Text(l.name).font(.pxBodyBold).foregroundStyle(Color.inkSoft).lineLimit(1).minimumScaleFactor(0.7)
                 Text(l.line).font(.pxTiny).foregroundStyle(Color.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             .padding(8)

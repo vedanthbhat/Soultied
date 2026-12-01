@@ -138,18 +138,20 @@ enum TiedArt {
         }
     }
 
-    /// the red thread between your middles: slack, it sags; tight, it's straight
+    /// the red thread between your middles: slack, it sags; tight, it's straight. It never sags below the
+    /// lower one's feet: standing close, the slack lies on the floor between you rather than through it.
     static func thread(_ r: inout Raster, _ ax: Double, _ ay: Double, _ bx: Double, _ by: Double, top: Double) {
         let dx = bx - ax, dy = by - ay
         let d = (dx * dx + dy * dy).squareRoot()
         let sag = Swift.max(0, Tied.rope - d) * 0.55
         let cx = (ax + bx) / 2, cy = (ay + by) / 2 + sag
+        let feet = Swift.max(ay, by) + Tied.ch / 2 - 1
         let n = Int(d) + 12
         for i in 0...n {
             let t = Double(i) / Double(n)
             let u = 1 - t
             let x = u * u * ax + 2 * u * t * cx + t * t * bx
-            let y = u * u * ay + 2 * u * t * cy + t * t * by
+            let y = Swift.min(feet, u * u * ay + 2 * u * t * cy + t * t * by)
             r.fill(Int(x.rounded(.down)), Int((y - top).rounded(.down)), 1, 1, thread)
         }
     }
