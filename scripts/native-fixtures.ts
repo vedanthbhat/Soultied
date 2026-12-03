@@ -24,9 +24,11 @@ import { DH, DW, OLD_DH, OLD_DW, WORDS, brushLine, brushSize, fillCells, fullCan
 import { COASTERS } from '../src/games/coasters';
 import { KITCHEN } from '../src/games/kitchen';
 import { CLEAR_MS, FLOORS, floorAt, stepClimber, tideAt, tiedEnv, tiedRules, type TiedAct, type TiedOptions, type TiedState } from '../src/games/tied';
-import { CH, CW, STEP, crumbled, critterAt, gatesOpen, moverOut, spawnBody, stepBody, tileKey, type Body, type Item, type Other, type StepOut } from '../src/games/platform';
+import { CH, CW, STEP, TILE, crumbled, critterAt, gatesOpen, moverOut, spawnBody, stepBody, tileKey, type Body, type Item, type Other, type StepOut } from '../src/games/platform';
 import { RULES as TRAP_RULES, ROUNDS as TRAP_ROUNDS, botAt, canTrap, courseAt, edgeAt, trapOver, trapRules, type TrapAct, type TrapKind, type TrapState, type Trap } from '../src/games/trapSwap';
 import { TRAP_COURSES } from '../src/games/trapCourses';
+import { TRUST_RULES, dropped, inFakeDoor, seerOf, trustLevel, trustNextFrom, trustOver, trustRules, trustSprung, trustTouch, type TrustAct, type TrustPos, type TrustState } from '../src/games/trustFall';
+import { TRUST_LEVELS } from '../src/games/trustLevels';
 import { ROOMS } from '../src/escape/rooms';
 import { Scene } from '../src/escape/scene';
 import { RECORD_MS, shelf, startFor, whereAt } from '../src/music/records';
@@ -1440,6 +1442,197 @@ trapScript(11, (go, s0) => {
 });
 const trap = { rounds: TRAP_ROUNDS, courses: trapCourses, runs: trapRuns, bots: trapBots, games: trapGames };
 
+// Trust Fall: every level as the game reads it (its traps and the fake door), runners climbing with the traps going
+// off as they would in the app (from the start, and dropped in next to each trap), and climbs as the host keeps them
+const trustLevels = TRUST_LEVELS.map((_, i) => {
+  const L = trustLevel(i);
+  return {
+    name: L.name,
+    line: L.line,
+    cols: L.cols,
+    height: L.height,
+    spawn: L.spawn,
+    door: L.door,
+    coins: itemsOf(L.coins),
+    critters: L.critters,
+    movers: L.movers,
+    traps: L.traps,
+    fakeDoor: L.fakeDoor,
+    seer: seerOf(i),
+    over: trustOver(L, L.traps.map((t) => t.key)),
+  };
+});
+type TrustRun = { level: number; other: Other | null; start: Body; inputs: string; marks: Array<Record<string, unknown>> };
+const trustRuns: TrustRun[] = [];
+const trustInputs = (n: number, jumps: number) => {
+  let inputs = '';
+  while (inputs.length < n) {
+    const len = 10 + int(40);
+    const dir = int(3) - 1;
+    for (let i = 0; i < len; i++) {
+      const jump = r() < jumps;
+      inputs += jump ? (dir < 0 ? 'L' : dir > 0 ? 'R' : 'J') : dir < 0 ? 'l' : dir > 0 ? 'r' : '.';
+    }
+  }
+  return inputs.slice(0, n);
+};
+const trustPlay = (level: number, start: Body, other: Other | null, inputs: string) => {
+  const L = trustLevel(level);
+  let c: Body = { ...start };
+  let touched = new Map<number, number>();
+  let revealed: number[] = [];
+  const marks: Array<Record<string, unknown>> = [];
+  for (let i = 0; i < inputs.length; i++) {
+    const ch = inputs[i];
+    const dir = ch === 'l' || ch === 'L' ? -1 : ch === 'r' || ch === 'R' ? 1 : 0;
+    const jump = ch === 'L' || ch === 'R' || ch === 'J';
+    const t = (i + 1) * STEP;
+    const o = stepBody(L, c, { dir, jump }, other, true, { t, gone: dropped(touched, t), stomped: [], over: trustOver(L, revealed), bottom: Infinity }, TRUST_RULES);
+    const sprung = trustSprung(L, c, o, touched, t).filter((k) => !revealed.includes(k));
+    touched = trustTouch(touched, o.stand, t);
+    revealed = [...revealed, ...sprung].sort((a, b) => a - b);
+    c = o.c;
+    const hurt = o.hurt || inFakeDoor(L, c.x, c.y);
+    const ev = hurt || o.door || o.jumped || o.landed || o.sprang || o.coin >= 0 || o.bump >= 0 || o.head || sprung.length > 0;
+    if (i % 15 === 14 || ev) marks.push({ ...tiedMark(i, c, o, true), sprung, fell: hurt });
+    if (hurt) break;
+  }
+  trustRuns.push({ level, other, start, inputs, marks });
+};
+for (let i = 0; i < TRUST_LEVELS.length; i++) {
+  const L = trustLevel(i);
+  // from the start, alone and with your person to stand on
+  trustPlay(i, spawnBody(L, 'a'), null, trustInputs(720, 0.08));
+  const sb = spawnBody(L, 'b');
+  trustPlay(i, sb, { x: sb.x, y: sb.y, g: true }, trustInputs(720, 0.08));
+  // dropped in next to each trap: above it (to land on it or by it), under a hidden block (on the way up), or beside the fake door
+  for (const tr of L.traps) {
+    const c = tr.key % 64;
+    const row = Math.floor(tr.key / 64);
+    const x = c * TILE + (TILE - CW) / 2 + (int(5) - 2);
+    const start: Body =
+      tr.kind === 'hidden'
+        ? { ...spawnBody(L, 'a'), x, y: (row + 1) * TILE + 1, vy: -200, g: false }
+        : tr.kind === 'door'
+          ? { ...spawnBody(L, 'a'), x: L.fakeDoor.x0 - TILE * 2, y: L.fakeDoor.y1 - CH - 1, g: false }
+          : { ...spawnBody(L, 'a'), x, y: (row - 2) * TILE, g: false };
+    trustPlay(i, start, null, trustInputs(360, 0.05));
+  }
+}
+const trustNexts = [0, 1, 2, 3, 4, 7, 9, 10, 11].map((best) => [trustNextFrom(best, false), trustNextFrom(best, true)]);
+// climbs, as the host keeps them
+type TrustOp = { op: 'init' | 'act' | 'tick' | 'bot'; t: number; seat?: Seat; a?: TrustAct | null; s: TrustState };
+const trustGames: Array<{ opts: { plus: boolean; from: number; demo: boolean }; ops: TrustOp[]; result: unknown }> = [];
+const trustScript = (opts: { plus: boolean; from: number; demo: boolean }, script: (go: (op: 'act' | 'tick' | 'bot', seat?: Seat, a?: TrustAct, dt?: number) => TrustState, s0: TrustState) => void) => {
+  const def = trustRules(opts);
+  let t = 1_790_000_000_000;
+  let s = def.init(seeded(1), t);
+  const ops: TrustOp[] = [{ op: 'init', t, s }];
+  script((op, seat, a, dt = 100) => {
+    t += dt;
+    if (op === 'tick') s = def.tick!(s, t);
+    else if (op === 'bot') {
+      const b = def.bot!(s, seat!, t);
+      if (b) s = def.act(s, seat!, b, t);
+      ops.push({ op: 'bot', t, seat, a: b, s });
+      return s;
+    } else s = def.act(s, seat!, a!, t);
+    ops.push({ op, t, seat, a, s });
+    return s;
+  }, s);
+  trustGames.push({ opts, ops: JSON.parse(JSON.stringify(ops)), result: def.result(s) });
+};
+const trustAt = (level: number, tries: number, dx = 0, dy = 0): TrustPos => {
+  const L = trustLevel(level);
+  return { x: L.spawn.a.x + dx, y: L.spawn.a.y + dy, vx: dx ? 40 : 0, vy: dy ? -120 : 0, g: !dy, f: dx < 0 ? -1 : 1, tries };
+};
+const trustDoor = (level: number, tries: number, dx = 0): TrustPos => {
+  const L = trustLevel(level);
+  return { x: L.door.x0 + 1 + dx, y: L.door.y1 - CH, vx: 0, vy: 0, g: true, f: 1, tries };
+};
+// three free levels: warnings (only from the seer, a few at once), traps going off, falls, the door, and the lock
+trustScript({ plus: false, from: 0, demo: false }, (go) => {
+  const L0 = trustLevel(0);
+  go('act', 'a', { k: 'pos', p: trustAt(0, 0) });
+  go('act', 'b', { k: 'pos', p: trustAt(0, 0, 9, -14) });
+  go('act', 'b', { k: 'ping', key: L0.traps[0].key });
+  for (const tr of [...L0.traps, ...L0.traps].slice(0, 6)) go('act', 'a', { k: 'ping', key: tr.key }, 300);
+  go('act', 'a', { k: 'ping', key: 64 * L0.height + 3 });
+  go('act', 'a', { k: 'ping', key: L0.traps[0].key }, 3000);
+  go('act', 'a', { k: 'reveal', key: L0.traps[1].key, tries: 0 });
+  go('act', 'b', { k: 'reveal', key: L0.traps[1].key, tries: 0 });
+  go('act', 'b', { k: 'reveal', key: L0.traps[0].key, tries: 0 });
+  go('act', 'b', { k: 'reveal', key: 0, tries: 0 });
+  go('act', 'a', { k: 'fall', tries: 0 });
+  go('act', 'b', { k: 'fall', tries: 0 });
+  go('act', 'a', { k: 'pos', p: trustAt(0, 0) });
+  go('act', 'a', { k: 'reveal', key: L0.traps[2].key, tries: 0 });
+  go('act', 'a', { k: 'reveal', key: L0.traps[2].key, tries: 1 });
+  go('act', 'a', { k: 'pos', p: trustDoor(0, 1) });
+  go('tick');
+  go('act', 'b', { k: 'pos', p: trustDoor(0, 1, 3) });
+  go('act', 'a', { k: 'on' });
+  go('tick');
+  go('tick');
+  go('act', 'a', { k: 'pos', p: trustDoor(0, 1) });
+  go('act', 'b', { k: 'on' });
+  go('act', 'b', { k: 'ping', key: trustLevel(1).traps[0].key });
+  go('act', 'a', { k: 'ping', key: trustLevel(1).traps[0].key });
+  go('act', 'a', { k: 'fall', tries: 2 });
+  go('act', 'a', { k: 'pos', p: trustDoor(1, 3) });
+  go('act', 'b', { k: 'pos', p: trustDoor(1, 3, 2) });
+  go('tick');
+  go('tick', undefined, undefined, 3000);
+  go('tick', undefined, undefined, 1000);
+  go('act', 'a', { k: 'pos', p: trustDoor(2, 4) });
+  go('act', 'b', { k: 'pos', p: trustDoor(2, 4) });
+  go('tick');
+  go('act', 'b', { k: 'on' });
+  go('act', 'a', { k: 'pos', p: trustDoor(2, 4) });
+});
+// with Plus, from the ninth level, in the demo room: the pretend partner follows you, and warns you when it's the seer
+trustScript({ plus: true, from: 8, demo: true }, (go) => {
+  go('bot', 'b');
+  for (let i = 0; i < 16; i++) {
+    go('act', 'a', { k: 'pos', p: trustAt(8, 0, i * 2, i % 5 === 4 ? -10 : 0) }, 66);
+    go('bot', 'b', undefined, 0);
+  }
+  go('act', 'a', { k: 'fall', tries: 0 });
+  go('bot', 'b');
+  go('act', 'a', { k: 'pos', p: trustDoor(8, 1) });
+  for (let i = 0; i < 12; i++) go('bot', 'b', undefined, 66);
+  go('act', 'b', { k: 'pos', p: trustDoor(8, 1) });
+  go('tick');
+  go('act', 'a', { k: 'on' });
+  for (let i = 0; i < 6; i++) {
+    go('act', 'a', { k: 'pos', p: trustAt(9, 2, i * 3) }, 66);
+    go('bot', 'b', undefined, 0);
+  }
+  go('bot', 'b', undefined, 2600);
+  go('act', 'a', { k: 'reveal', key: trustLevel(9).traps[0].key, tries: 2 });
+  go('bot', 'b', undefined, 2600);
+  go('act', 'a', { k: 'pos', p: trustDoor(9, 2) });
+  go('act', 'b', { k: 'pos', p: trustDoor(9, 2) });
+  go('tick');
+  go('act', 'a', { k: 'pos', p: trustDoor(9, 2) });
+});
+// stopping after a level
+trustScript({ plus: true, from: 30, demo: false }, (go) => {
+  go('act', 'a', { k: 'rest' });
+  go('act', 'a', { k: 'pos', p: trustDoor(9, 0) });
+  go('act', 'b', { k: 'pos', p: trustDoor(9, 1) });
+  go('act', 'b', { k: 'pos', p: trustDoor(9, 0) });
+  go('tick');
+});
+trustScript({ plus: true, from: 4, demo: false }, (go) => {
+  go('act', 'a', { k: 'pos', p: trustDoor(4, 0) });
+  go('act', 'b', { k: 'pos', p: trustDoor(4, 0) });
+  go('tick');
+  go('act', 'b', { k: 'rest' });
+  go('act', 'a', { k: 'on' });
+});
+const trust = { free: 3, levels: trustLevels, runs: trustRuns, nexts: trustNexts, games: trustGames };
+
 const out = process.argv[2] || 'native-fixtures.json';
-writeFileSync(out, JSON.stringify({ houseRules, cards, days, hashes, rngSeq, streaks, demo, same, chapters, games, live, doodle: { judges, brushes, fills, choices, games: doodles, olds, sizes }, coasters: coasterSteps, escape, record, watch: { looks, ...watch }, wall: { doodles: wallDoodles }, room: { scenes: roomScenes, fires, visits, seasons }, snaps, recaps: { cases: recaps, months: recapMonths }, wheres, buckets, voices, carromFrames, ranks, pet: { docs: pets, ...petWords }, tapes, tied, trap }));
+writeFileSync(out, JSON.stringify({ houseRules, cards, days, hashes, rngSeq, streaks, demo, same, chapters, games, live, doodle: { judges, brushes, fills, choices, games: doodles, olds, sizes }, coasters: coasterSteps, escape, record, watch: { looks, ...watch }, wall: { doodles: wallDoodles }, room: { scenes: roomScenes, fires, visits, seasons }, snaps, recaps: { cases: recaps, months: recapMonths }, wheres, buckets, voices, carromFrames, ranks, pet: { docs: pets, ...petWords }, tapes, tied, trap, trust }));
 console.log(`wrote ${cards.length} card days, ${streaks.length} streaks, ${demo.length} demo rooms, ${games.length} game moves, ${live.length} live games, ${doodles.length} doodle moves to ${out}`);

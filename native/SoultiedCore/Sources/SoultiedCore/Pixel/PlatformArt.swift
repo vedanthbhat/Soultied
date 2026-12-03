@@ -121,7 +121,7 @@ public enum PlatformArt {
                 case Platform.ground: ground(b, L, th, c, r)
                 case Platform.bricks: brick(b, x, y, th, top: !Platform.solid(L.at(c, r - 1)) && L.at(c, r - 1) != Platform.ledge)
                 case Platform.pipe: pipe(b, L, th, c, r)
-                case Platform.ledge: ledge(b, x, y, th, left: L.at(c - 1, r) != Platform.ledge, right: L.at(c + 1, r) != Platform.ledge, crumbly: false)
+                case Platform.ledge: ledge(b, x, y, th, left: !ledgy(L.at(c - 1, r)), right: !ledgy(L.at(c + 1, r)), crumbly: false)
                 case Platform.spikes: spikes(b, x, y)
                 default: break
                 }

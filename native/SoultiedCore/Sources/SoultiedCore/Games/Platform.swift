@@ -59,6 +59,15 @@ public enum Platform {
     public static let pipe = UInt8(ascii: "P")
     public static let ledge = UInt8(ascii: "=")
     public static let crumble = UInt8(ascii: "~")
+    /// a ledge that drops away under you (Trust Fall), a hidden block (there only from below, until it's found),
+    /// a fake ledge (just air), an invisible ledge (a ledge all the same), pop-up spikes (air until someone's near),
+    /// a fake door
+    public static let dropAway = UInt8(ascii: "v")
+    public static let hidden = UInt8(ascii: "h")
+    public static let fakeLedge = UInt8(ascii: "f")
+    public static let invisible = UInt8(ascii: "i")
+    public static let popSpikes = UInt8(ascii: "p")
+    public static let fakeDoor = UInt8(ascii: "F")
     public static let spikes = UInt8(ascii: "^")
     public static let spring = UInt8(ascii: "S")
     public static let coin = UInt8(ascii: "c")
@@ -74,7 +83,7 @@ public enum Platform {
     /// whether a tile is solid all round
     public static func solid(_ t: UInt8) -> Bool { t == ground || t == bricks || t == coinBlock || t == starBlock || t == pipe }
     /// whether bumping a tile from underneath does something
-    public static func bumpable(_ t: UInt8) -> Bool { t == bricks || t == coinBlock || t == starBlock }
+    public static func bumpable(_ t: UInt8) -> Bool { t == bricks || t == coinBlock || t == starBlock || t == hidden }
     /// a tile's number, for the crumbled ledges and the bumped blocks
     public static func tileKey(_ c: Int, _ r: Int) -> Int { r * 64 + c }
 
@@ -356,7 +365,7 @@ public enum Platform {
 
     /// whether you can land on a tile from above
     static func landable(_ t: UInt8, _ key: Int, _ env: Env) -> Bool {
-        t == ledge || t == spring || (t == crumble && !env.gone.contains(key))
+        t == ledge || t == spring || t == invisible || ((t == crumble || t == dropAway) && !env.gone.contains(key))
     }
 
     static func cell(_ v: Double) -> Int { Int((v / tile).rounded(.down)) }
@@ -592,7 +601,7 @@ public enum Platform {
                 if blocks(tile_, gateOpen) || (landable(tile_, tileKey(col, row), env) && oldFeet <= Double(row) * tile + eps) {
                     land = true
                     if tile_ == spring { spring_ = true }
-                    if tile_ == crumble { stand.append(tileKey(col, row)) }
+                    if tile_ == crumble || tile_ == dropAway || tile_ == invisible { stand.append(tileKey(col, row)) }
                 }
             }
             // whatever you'd meet first: the tiles, a moving ledge, a critter's back, someone's head
@@ -669,7 +678,11 @@ public enum Platform {
             let ny = c.y + dy
             let row = cell(ny)
             var hit = false
-            for col in c0...c1 where blocks(L.at(col, row, over), gateOpen) { hit = true }
+            // (a hidden block stops you only from below: that's how it's found)
+            for col in c0...c1 {
+                let t = L.at(col, row, over)
+                if blocks(t, gateOpen) || t == hidden { hit = true }
+            }
             if hit {
                 c.y = Double(row + 1) * tile
                 c.vy = 0

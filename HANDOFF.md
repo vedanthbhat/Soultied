@@ -17,11 +17,37 @@ the website catches up later):
    listing. **Done (3 Dec).** Then the three flagship games, each with its own character, on one shared
    Mario-style kit (Vedanth, 3 Dec: vertical, more Mario-like levels, bigger characters you can interact with, a
    newer look): Tied redone on the kit (**done, 3 Dec**), then Trap Swap (a vertical race: the bottom of the screen
-   rises and whoever it catches first loses; you set traps for each other) and Trust Fall (co-op, Unfair Mario
-   style traps, and only one of you can see them). **The unfair traps are Trust Fall's alone:** Tied and Trap Swap
-   stay fair. Then anything left on the plan.
+   rises and whoever it catches first loses; you set traps for each other; **done, 3 Dec**) and Trust Fall (co-op,
+   Unfair Mario style traps, and only one of you can see them; **done, 3 Dec**). **The unfair traps are Trust
+   Fall's alone:** Tied and Trap Swap stay fair. Then anything left on the plan.
 
 ## What changed
+
+Claude, 3 Dec (Trust Fall, iPhone):
+
+- **The game** (`src/games/trustFall.ts`, `TrustFall.swift`, fixture-checked): co-op on the platformer kit, untied
+  (`Rules(rope: 0, heads: .stand)`), ten levels. Six kinds of unfair trap, new tiles in the kit: `f` a ledge that's
+  only painted on (air), `v` a ledge that drops away `TrustFall.dropAfter` (0.3 s) after anyone stands on it (it
+  goes by `touched` → `Env.gone`), `h` a block that's only there from below (`Platform` stops you going up through
+  it; once bumped it's laid over as bricks), `i` a ledge you can't see (landable all along), `p` spikes that spring
+  up when someone comes within 11 units of them (laid over as `^` once they have), and `F` a door that isn't (it
+  hurts). Only the seer sees them (`seerOf`: a, then b, a level each); the seer can `ping` a tile (a warning on both
+  screens, 2.5 s, at most 4). A trap that goes off is `reveal`ed for you both for the rest of the level
+  (`TrustFall.sprung` says which a step set off; the fixtures check it step by step). Anyone hurt → `fall`: you
+  both start again, and the falls are counted. Both in the door → `clear` → next level after 4 s (`on` / `rest`).
+  Levels 1–3 free (`PlusRules.partlyFree` now has `.trustfall`), the rest Plus. In the demo room the pretend partner
+  follows your path, and pings the nearest trap above you when it's the seer.
+- **Ten levels** (`trustLevels.ts` / `TrustLevels.swift`, written together from the drawings in
+  `scripts/trust-levels.py`). `npx tsx scripts/trust-check.ts` climbs each one with the traps doing their worst (fake ledges air,
+  drop-aways dropping, pop-up spikes always up, the fake door deadly): a lone runner reaches the door in 3.7 to
+  4.6 s; it also checks each level has at least 3 traps and that pop-up spikes stand on something.
+- **The screen** (`TrustFallViews.swift`): the climbing games' full screen. The seer sees each trap tinted pink in
+  a marching pink box (`PlatformArt.seerMark`) and taps the course to warn; the other sees a yellow ring and a "!"
+  (`PlatformArt.ping`) and hears it. Found traps: a painted-on ledge goes see-through, a drop-away shows cracked, a
+  hidden block is bricks, an invisible ledge is glass (`PlatformArt.glass`), the fake door is boarded up with a red
+  cross (`PlatformArt.boarded`). A HUD chip says who sees the traps; a line says what just went off. Its own tune and
+  sounds (`ping`, `whoosh`, `shing`, `glint`, `nope`). `-trustLevel 2` starts on level 2 (screenshots:
+  `trustfall-poster`, `trustfall` (the seer's screen in the demo room), `trustfall-runner`).
 
 Claude, 3 Dec (Trap Swap, iPhone):
 
@@ -264,6 +290,13 @@ Claude, 23 Nov, first checkpoint (`95ee153`): PR #1 went onto `main` with these 
 
 ## What was actually tested
 
+- **Trust Fall (this checkpoint), in a cloud session:** `tsc` is clean, `trust-check.ts` passes all ten levels
+  (and `tied-check.ts` and `trap-check.ts` still pass after the kit's new tiles). `TrustFallTests` (the levels
+  and their traps, 178 runs with about 7,600 checked steps and 445 traps going off, four whole climbs) pass against
+  fresh fixtures, with the rest of the core tests (104 run on Linux; Letters and Place need a Mac). The SwiftUI
+  screen builds only on CI.
+- **`cedea6e` (Tied on the Mario-style kit), iPhone CI:** built first time, all 108 core tests passed, and the
+  `tied*` screenshots look right.
 - **`904660d` (Tied's flooding tower), iPhone CI:** it built the first time, all 108 core tests passed, and it
   reached TestFlight. Vedanth then asked for the bigger, Mario-style rebuild above.
 - **Trap Swap (this checkpoint), in a cloud session:** `tsc` is clean, `trap-check.ts` passes all five courses,
@@ -354,8 +387,9 @@ The new games ship as an update after the App Store submission.
 
 ## Next unfinished step
 
-1. Check the Trap Swap push on CI: it compiles, and the `trapswap*` screenshots look right. Then Trust Fall on
-   the same kit (co-op, and the only game with unfair traps: only one of you can see them).
+1. Check the Trap Swap and Trust Fall pushes on CI: they compile, and the `trapswap*` and `trustfall*`
+   screenshots look right. Then two phones on a level of Trust Fall, to tune the traps (how near pop-up spikes
+   spring, how soon a drop-away goes) by feel.
 2. Vedanth: submit 2.1 for review in App Store Connect once a TestFlight build has the look you want for Tied
    (a new version, 2.1; "What's new": the Christmas look and Tied).
 3. Later: Tied on the website (`src/games/tied.ts` has the rules; it needs a screen and `'tied'` in `GameKind`).

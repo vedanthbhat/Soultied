@@ -74,6 +74,8 @@ enum Launch {
     /// -trapShot   Trap Swap for the screenshots: your traps set by themselves, and in the race you start partway up
     /// with the closing edge held a little way below you
     static var trapShot: Bool { args.contains("-trapShot") }
+    /// -trustLevel 2   Trust Fall starts on that level (the screenshots)
+    static var trustLevel: Int? { value("-trustLevel").flatMap { Int($0) } }
     /// -christmas   Christmas in the room out of season (the screenshots)
     static var christmas: Bool { args.contains("-christmas") }
     /// -onCall   as if on FaceTime: the top corner kept clear, with the frame showing where the video fits

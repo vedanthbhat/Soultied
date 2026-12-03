@@ -10,8 +10,9 @@ import Foundation
 public enum PlusRules {
     /// the games anyone can play; the rest come with Plus
     public static let freeGames: Set<GameKind> = [.rps, .tug, .quickdraw, .doodle, .fireflies]
-    /// the games anyone can start, with the rest of them in Plus (Tied's first floors: Tied.freeFloors)
-    public static let partlyFree: Set<GameKind> = [.tied]
+    /// the games anyone can start, with the rest of them in Plus (Tied's first floors: Tied.freeFloors; Trust Fall's
+    /// first levels: TrustFall.freeLevels)
+    public static let partlyFree: Set<GameKind> = [.tied, .trustfall]
     /// the escape room anyone can play
     public static let freeRooms: Set<RoomId> = [.attic]
     /// Netflix / Prime Video nights a month without Plus

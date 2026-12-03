@@ -34,6 +34,9 @@ enum GameSound {
     /// out of it, a critter squashed, landing on your person's head, being knocked dizzy, a trap set, and one
     /// sprung
     case coin, theirCoin, bonk, sprout, stomp, boop, dizzy, setTrap, trapped
+    /// Trust Fall: the seer's warning, a ledge that wasn't (painted on, or dropping away), spikes springing up, a
+    /// ledge you couldn't see, and the door that isn't
+    case ping, whoosh, shing, glint, nope
 }
 
 extension Chiptune {
@@ -152,6 +155,21 @@ extension Chiptune {
         case .trapped:
             slide(880, 220, 0.3, 0, .sawtooth, 0.014)
             tone(110, 0.15, 0.05, .square, 0.02)
+        case .ping:
+            tone(1318.5, 0.06, 0, .square, 0.016)
+            tone(1318.5, 0.06, 0.1, .square, 0.016)
+            tone(1760, 0.14, 0.2, .triangle, 0.02)
+        case .whoosh:
+            slide(620, 140, 0.32, 0, .triangle, 0.026)
+            slide(310, 70, 0.32, 0.03, .square, 0.01)
+        case .shing:
+            slide(1800, 2600, 0.05, 0, .sawtooth, 0.012)
+            tone(2093, 0.18, 0.05, .square, 0.01)
+        case .glint:
+            for (i, f) in [1046.5, 1318.5, 1568, 2093].enumerated() { tone(f, 0.07, Double(i) * 0.05, .triangle, 0.016) }
+        case .nope:
+            tone(196, 0.12, 0, .square, 0.022)
+            tone(147, 0.24, 0.13, .square, 0.022)
         }
     }
 }
@@ -200,6 +218,8 @@ struct GameTune {
         case .tied: return GameTune(bpm: 112, root: 220, chords: [0, 5, 3, 4], line: [0, 2, 4, 2, 5, 4, 2, nil], lead: .triangle, ticks: true)
         // a race, with something coming up behind you
         case .trapswap: return GameTune(bpm: 150, root: 246.94, minor: true, chords: [0, 5, 3, 4], line: [0, 2, 3, 2, 4, 3, 2, 1], lead: .square, ticks: true)
+        // careful steps, and a little mischief
+        case .trustfall: return GameTune(bpm: 96, root: 207.65, minor: true, chords: [0, 3, 5, 4], line: [0, nil, 2, 1, nil, 3, 2, nil], lead: .triangle, ticks: true)
         }
     }
 

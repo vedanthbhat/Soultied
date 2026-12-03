@@ -114,6 +114,13 @@ public extension PlatformArt {
         public var over: [Int: UInt8] = [:]
         /// a line of danger coming up from below (level units), drawn as a glowing edge (a race's closing floor)
         public var rising: Double? = nil
+        /// Trust Fall: the level's traps (for where they are and what they look like), the ones gone off (both of
+        /// you see those), whether this is the seer's screen (who sees them all, outlined in pink), and the seer's
+        /// warnings (tileKey → clock); a drop-away ledge stood on goes by `touched`
+        public var trust: TrustFall.Level? = nil
+        public var revealed: Set<Int> = []
+        public var seer = false
+        public var pings: [Int: Double] = [:]
 
         public init(level: Platform.Level, theme: Theme, top: Double, height: Int, t: Double, clock: Double) {
             self.level = level
@@ -207,6 +214,48 @@ public extension PlatformArt {
                                 default: PlatformArt.brick(b, x, y, th, top: true)
                                 }
                             }
+                        case Platform.hidden where fr.seer:
+                            PlatformArt.ghost(b, x, y, Platform.bricks, th, clock: fr.clock, outline: nil)
+                            PlatformArt.seerMark(b, x, y, T, T, clock: fr.clock)
+                        case Platform.popSpikes where fr.seer:
+                            PlatformArt.ghost(b, x, y, Platform.spikes, th, clock: fr.clock, outline: nil)
+                            PlatformArt.seerMark(b, x, y, T, T, clock: fr.clock)
+                        case Platform.invisible:
+                            let left = !PlatformArt.ledgy(L.at(c - 1, r)), right = !PlatformArt.ledgy(L.at(c + 1, r))
+                            if fr.revealed.contains(k) {
+                                PlatformArt.glass(b, x, y, th, left: left, right: right, clock: fr.clock + Double(c) * 0.2)
+                            } else if fr.seer {
+                                PlatformArt.ghost(b, x, y, Platform.ledge, th, clock: fr.clock, outline: nil)
+                                PlatformArt.seerMark(b, x, y - 2, T, 10, clock: fr.clock)
+                            }
+                        case Platform.fakeLedge:
+                            let left = !PlatformArt.ledgy(L.at(c - 1, r)), right = !PlatformArt.ledgy(L.at(c + 1, r))
+                            if fr.revealed.contains(k) {
+                                // found out: only a painted outline of a ledge
+                                PlatformArt.ledge(b, x, y, th, left: left, right: right, crumbly: false, alpha: 55)
+                                PlatformArt.dashes(b, x, y, T, 6, RGB("#ffffff"), 150)
+                            } else {
+                                PlatformArt.ledge(b, x, y, th, left: left, right: right, crumbly: false)
+                                if fr.seer { PlatformArt.seerMark(b, x, y - 2, T, 10, clock: fr.clock) }
+                            }
+                        case Platform.dropAway:
+                            let left = !PlatformArt.ledgy(L.at(c - 1, r)), right = !PlatformArt.ledgy(L.at(c + 1, r))
+                            var standing = true
+                            if let at = fr.touched[k], fr.t - at >= 0 {
+                                let since = fr.t - at
+                                if since < TrustFall.dropAfter {
+                                    PlatformArt.crumble(b, x, y, shake: Int(fr.clock * 30) % 2 == 0 ? 1 : -1, fall: -1, left: left, right: right, th)
+                                } else {
+                                    standing = false
+                                    PlatformArt.crumble(b, x, y, shake: 0, fall: (since - TrustFall.dropAfter) / 0.4, left: left, right: right, th)
+                                }
+                            } else if fr.revealed.contains(k) {
+                                // (it dropped before: cracked now, so you know)
+                                PlatformArt.crumble(b, x, y, shake: 0, fall: -1, left: left, right: right, th)
+                            } else {
+                                PlatformArt.ledge(b, x, y, th, left: left, right: right, crumbly: false)
+                            }
+                            if fr.seer && standing { PlatformArt.seerMark(b, x, y - 2, T, 10, clock: fr.clock) }
                         default: break
                         }
                         if let g = fr.ghosts[k] { PlatformArt.ghost(b, x, y, g, th, clock: fr.clock) }
@@ -220,6 +269,17 @@ public extension PlatformArt {
             let d = L.door
             let dx = Int((d.x0 * Double(S)).rounded()), dy = Int((d.y0 * Double(S)).rounded()) - camY
             if dy > -40 && dy < H + 8 { PlatformArt.door(b, dx, dy, open: fr.door, t: fr.clock, th) }
+            // Trust Fall's door that isn't: just like the real one, until someone tries it
+            if let tl = fr.trust, tl.fakeDoor.x1 > tl.fakeDoor.x0 {
+                let fx = Int((tl.fakeDoor.x0 * Double(S)).rounded()), fy = Int((tl.fakeDoor.y0 * Double(S)).rounded()) - camY
+                let w = Int(((tl.fakeDoor.x1 - tl.fakeDoor.x0) * Double(S)).rounded()), h = Int(((tl.fakeDoor.y1 - tl.fakeDoor.y0) * Double(S)).rounded())
+                if fy > -40 && fy < H + 8 {
+                    let exposed = tl.traps.contains { $0.kind == .door && fr.revealed.contains($0.key) }
+                    PlatformArt.door(b, fx, fy, open: 0, t: fr.clock, th)
+                    if exposed { PlatformArt.boarded(b, fx, fy, w, h, th) }
+                    if fr.seer && !exposed { PlatformArt.seerMark(b, fx + 2, fy, w - 4, h, clock: fr.clock) }
+                }
+            }
             // the moving ledges
             for m in L.movers {
                 let p = Platform.moverAt(m, fr.t)
@@ -256,6 +316,8 @@ public extension PlatformArt {
             }
             // you two: the second one drawn behind the first
             for r in fr.runners.reversed() where !r.hidden { runner(b, r, camY: camY, clock: fr.clock) }
+            // the seer's warnings, over everything on the level
+            for (k, at) in fr.pings { PlatformArt.ping(b, (k % 64) * T, (k / 64) * T - camY, age: fr.clock - at) }
             // the bursts
             for p in fr.pops { PlatformArt.pop(b, p, camY: camY, clock: fr.clock) }
             // the rising danger, then the water, over everything below them
@@ -866,7 +928,7 @@ public extension PlatformArt {
     }
 
     /// a trap you've set (or a block only you can see): faint and shimmering
-    static func ghost(_ b: PixelBuffer, _ x: Int, _ y: Int, _ t: UInt8, _ th: Theme, clock: Double) {
+    static func ghost(_ b: PixelBuffer, _ x: Int, _ y: Int, _ t: UInt8, _ th: Theme, clock: Double, outline: RGB? = RGB("#ffffff")) {
         let tmp = PixelBuffer(T, T)
         switch t {
         case Platform.spikes: spikes(tmp, 0, 0)
@@ -883,10 +945,95 @@ public extension PlatformArt {
             }
         }
         // a dashed outline round it
+        guard let outline else { return }
         for i in stride(from: 0, to: T, by: 3) {
-            b.set(x + i, y, RGB("#ffffff"), 150); b.set(x + i, y + T - 1, RGB("#ffffff"), 150)
-            b.set(x, y + i, RGB("#ffffff"), 150); b.set(x + T - 1, y + i, RGB("#ffffff"), 150)
+            b.set(x + i, y, outline, 150); b.set(x + i, y + T - 1, outline, 150)
+            b.set(x, y + i, outline, 150); b.set(x + T - 1, y + i, outline, 150)
         }
+    }
+
+    /// a trap as the seer sees it: tinted pink, in a pink box with its dashes marching round
+    static func seerMark(_ b: PixelBuffer, _ x: Int, _ y: Int, _ w: Int, _ h: Int, clock: Double) {
+        let pulse = 0.5 + 0.5 * cosLite(clock * 5)
+        b.rect(x + 1, y + 1, w - 2, h - 2, seerPink, 45 + 35 * pulse)
+        let step = Int(clock * 12) % 4
+        let per = 2 * (w + h) - 4
+        for n in 0..<per {
+            let (px, py): (Int, Int) = n < w ? (x + n, y) : n < w + h - 1 ? (x + w - 1, y + n - w + 1) : n < 2 * w + h - 2 ? (x + w - 1 - (n - (w + h - 2)), y + h - 1) : (x, y + h - 1 - (n - (2 * w + h - 3)))
+            let on = (n + step) % 4 < 2
+            b.set(px, py, on ? seerPink : RGB("#ffffff"), on ? 255 : 150)
+        }
+    }
+
+    /* ---------- Trust Fall's traps ---------- */
+
+    /// what the seer sees the traps in
+    static let seerPink = RGB("#ff4fa3")
+
+    /// the tiles that look like a ledge (for where a ledge's ends go)
+    static func ledgy(_ t: UInt8) -> Bool { t == Platform.ledge || t == Platform.fakeLedge || t == Platform.dropAway }
+
+    /// a dashed box, w × h pixels
+    static func dashes(_ b: PixelBuffer, _ x: Int, _ y: Int, _ w: Int, _ h: Int, _ c: RGB, _ a: Double) {
+        for i in stride(from: 0, to: w, by: 3) { b.set(x + i, y, c, a); b.set(x + i, y + h - 1, c, a) }
+        for j in stride(from: 0, to: h, by: 3) { b.set(x, y + j, c, a); b.set(x + w - 1, y + j, c, a) }
+    }
+
+    /// a ledge you couldn't see, found: glassy, with a glint going along it
+    static func glass(_ b: PixelBuffer, _ x: Int, _ y: Int, _ th: Theme, left: Bool, right: Bool, clock: Double) {
+        let x0 = left ? 1 : 0, x1 = right ? T - 1 : T
+        let ice = RGB("#bfefff"), edge = RGB("#ffffff"), deep = RGB("#6cc6e8")
+        b.rect(x + x0, y, x1 - x0, 5, ice, 120)
+        b.rect(x + x0, y, x1 - x0, 1, edge, 230)
+        b.rect(x + x0, y + 4, x1 - x0, 1, deep, 200)
+        if left { b.rect(x, y, 1, 5, edge, 200) }
+        if right { b.rect(x + T - 1, y, 1, 5, edge, 200) }
+        let g = Int((clock * 9).truncatingRemainder(dividingBy: 40))
+        if g < T { b.rect(x + g, y + 1, 2, 3, edge, 200) }
+    }
+
+    /// the door that isn't: boarded over, with a red cross
+    static func boarded(_ b: PixelBuffer, _ x: Int, _ y: Int, _ w: Int, _ h: Int, _ th: Theme) {
+        for (yy, tilt) in [(y + 11, 1), (y + 20, -1)] {
+            for i in 4..<(w - 4) {
+                let dy = tilt * (i - w / 2) / 6
+                b.rect(x + i, yy + dy, 1, 4, th.woodDark)
+                b.rect(x + i, yy + dy, 1, 1, th.woodLight)
+            }
+        }
+        let red = RGB("#e0303c")
+        for i in 0..<14 {
+            for d in 0..<2 {
+                b.set(x + w / 2 - 7 + i + d, y + h / 2 - 9 + i, red, 230)
+                b.set(x + w / 2 + 6 - i + d, y + h / 2 - 9 + i, red, 230)
+            }
+        }
+    }
+
+    /// the seer's warning on a tile: a ring closing in, and a "!" bobbing over it (for PINGS seconds)
+    static func ping(_ b: PixelBuffer, _ x: Int, _ y: Int, age: Double) {
+        let life = TrustFall.pingMs / 1000
+        if age < 0 || age >= life { return }
+        let fade = age > life - 0.5 ? (life - age) / 0.5 : 1
+        let yellow = RGB("#ffd23c"), ink = RGB("#3a1a06")
+        // the ring: three pulses inward
+        let k = (age * 2.2).truncatingRemainder(dividingBy: 1)
+        let r = 16 - k * 8
+        let cx = Double(x) + 7.5, cy = Double(y) + 7.5
+        for n in 0..<64 {
+            let a = Double(n) / 64 * 6.283
+            for (dr, c) in [(1.0, ink), (0.0, yellow), (-1.0, yellow)] {
+                b.set(Int((cx + (r + dr) * cos(a)).rounded()), Int((cy + (r + dr) * sin(a)).rounded()), c, (dr > 0 ? 140 : 240) * (1 - k * 0.6) * fade)
+            }
+        }
+        // the tile, lit
+        dashes(b, x, y, T, T, yellow, 200 * fade)
+        // the "!" over it
+        let bob = Int((2 * cosLite(age * 8)).rounded())
+        let ex = x + 6, ey = y - 14 + bob
+        b.rect(ex - 1, ey - 1, 6, 13, ink, 220 * fade)
+        b.rect(ex, ey, 4, 7, yellow, 255 * fade)
+        b.rect(ex, ey + 8, 4, 3, yellow, 255 * fade)
     }
 
     /// what's closing in from below: a glowing, crackling edge, and dark under it

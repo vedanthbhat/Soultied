@@ -53,7 +53,8 @@ const MAX_PULL = 2.5;
 
 /**
  * '#' ground, 'X' bricks, '?' a block with a coin in it, 'Q' a block with a star in it, 'P' a pipe, '=' a ledge you
- * can jump up through, '~' a ledge that crumbles, '^' spikes, 'S' a spring, 'c' a coin, '*' a star, 'g' a critter
+ * can jump up through, '~' a ledge that crumbles, 'v' a ledge that drops away under you, 'h' a hidden block (only
+ * there from below, until it's found), 'f' a fake ledge (just air), 'i' an invisible ledge (a ledge all the same), '^' spikes, 'S' a spring, 'c' a coin, '*' a star, 'g' a critter
  * (it walks its ledge), 'o' a plate, 'G' a gate (shut until someone stands on a plate), 'A' and 'B' where each of
  * you starts, 'D' the door, '.' air
  */
@@ -131,7 +132,7 @@ export function solid(t: string): boolean {
 
 /** whether bumping a tile from underneath does something */
 export function bumpable(t: string): boolean {
-  return t === 'X' || t === '?' || t === 'Q';
+  return t === 'X' || t === '?' || t === 'Q' || t === 'h';
 }
 
 /** a tile's number, for the crumbled ledges and the bumped blocks */
@@ -310,7 +311,7 @@ function blocks(t: string, open: boolean): boolean {
 
 /** whether you can land on a tile from above */
 function ledge(t: string, key: number, env: Env): boolean {
-  return t === '=' || t === 'S' || (t === '~' && !env.gone.includes(key));
+  return t === '=' || t === 'S' || t === 'i' || ((t === '~' || t === 'v') && !env.gone.includes(key));
 }
 
 /** whether you're standing on a plate (your feet on its floor, your middle over it) */
@@ -561,7 +562,7 @@ export function stepBody(L: Level, me: Body, input: Input, other: Other | null, 
       if (blocks(tile, gateOpen) || (ledge(tile, tileKey(col, row), env) && oldFeet <= row * TILE + EPS)) {
         land = true;
         if (tile === 'S') spring = true;
-        if (tile === '~') stand.push(tileKey(col, row));
+        if (tile === '~' || tile === 'v' || tile === 'i') stand.push(tileKey(col, row));
       }
     }
     // whatever you'd meet first: the tiles, a moving ledge, a critter's back, someone's head
@@ -641,7 +642,11 @@ export function stepBody(L: Level, me: Body, input: Input, other: Other | null, 
     const ny = c.y + dy;
     const row = Math.floor(ny / TILE);
     let hit = false;
-    for (let col = c0; col <= c1; col++) if (blocks(tileAt(L, col, row, over), gateOpen)) hit = true;
+    // (a hidden block stops you only from below: that's how it's found)
+    for (let col = c0; col <= c1; col++) {
+      const t = tileAt(L, col, row, over);
+      if (blocks(t, gateOpen) || t === 'h') hit = true;
+    }
     if (hit) {
       c.y = (row + 1) * TILE;
       c.vy = 0;
