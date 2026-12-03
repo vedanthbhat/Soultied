@@ -24,7 +24,9 @@ import { DH, DW, OLD_DH, OLD_DW, WORDS, brushLine, brushSize, fillCells, fullCan
 import { COASTERS } from '../src/games/coasters';
 import { KITCHEN } from '../src/games/kitchen';
 import { CLEAR_MS, FLOORS, floorAt, stepClimber, tideAt, tiedEnv, tiedRules, type TiedAct, type TiedOptions, type TiedState } from '../src/games/tied';
-import { CH, CW, STEP, crumbled, critterAt, gatesOpen, moverOut, spawnBody, tileKey, type Body, type Item, type Other, type StepOut } from '../src/games/platform';
+import { CH, CW, STEP, crumbled, critterAt, gatesOpen, moverOut, spawnBody, stepBody, tileKey, type Body, type Item, type Other, type StepOut } from '../src/games/platform';
+import { RULES as TRAP_RULES, ROUNDS as TRAP_ROUNDS, botAt, canTrap, courseAt, edgeAt, trapOver, trapRules, type TrapAct, type TrapKind, type TrapState, type Trap } from '../src/games/trapSwap';
+import { TRAP_COURSES } from '../src/games/trapCourses';
 import { ROOMS } from '../src/escape/rooms';
 import { Scene } from '../src/escape/scene';
 import { RECORD_MS, shelf, startFor, whereAt } from '../src/music/records';
@@ -1246,6 +1248,198 @@ tiedScript({ plus: true, from: 0, demo: true }, (go) => {
 });
 const tied = { step: STEP, floors: tiedFloors, runs: tiedRuns, games: tiedGames, crumbles: tiedCrumbles, critters: tiedCritters, tides: FLOORS.map((_, i) => [0, 2, 4.5, 9, 30].map((t) => tideAt(floorAt(i), t))) };
 
+// Trap Swap: every course as the game reads it, where traps can go, the closing edge, runners racing with your
+// person's traps laid over the course and your person to bounce off, the demo partner's climb, and races as the
+// host keeps them
+const trapCourses = TRAP_COURSES.map((_, i) => {
+  const L = courseAt(i);
+  return {
+    name: L.name,
+    cols: L.cols,
+    height: L.height,
+    spawn: L.spawn,
+    door: L.door,
+    coins: itemsOf(L.coins),
+    critters: L.critters,
+    movers: L.movers,
+    closing: L.closing,
+    path: L.path,
+    botTraps: L.botTraps,
+    edges: [0, 2.5, 3, 5.25, 9, 14.5, 30].map((t) => edgeAt(L, t)),
+    // every tile, for each kind of trap: can one go there (with none set yet, and next to three already set)
+    can: (['spikes', 'drop', 'block'] as TrapKind[]).map((kind) => {
+      let bits = '';
+      for (let k = 0; k < L.height * 64; k++) bits += canTrap(L, kind, k, []) ? '1' : '0';
+      return bits;
+    }),
+    near: (['spikes', 'drop', 'block'] as TrapKind[]).map((kind) => {
+      const set: Trap[] = L.botTraps;
+      let bits = '';
+      for (let k = 0; k < L.height * 64; k++) bits += canTrap(L, kind, k, set) ? '1' : '0';
+      return bits;
+    }),
+  };
+});
+type TrapRun = { course: number; theirs: Trap[]; other: Other | null; otherVx: number; t0: number; inputs: string; start: Body; marks: Array<Record<string, unknown>> };
+const trapRuns: TrapRun[] = [];
+for (let run = 0; run < 40; run++) {
+  const ci = run % TRAP_COURSES.length;
+  const L = courseAt(ci);
+  const seat: Seat = run % 2 ? 'b' : 'a';
+  // your person's traps: none, the demo partner's, or a few more along the lower half
+  const theirs: Trap[] = run % 3 === 0 ? [] : [...L.botTraps];
+  if (run % 3 === 2) {
+    for (let k = 0; k < L.height * 64 && theirs.length < 6; k += 7 + int(9)) {
+      const kind = (['spikes', 'drop', 'block'] as TrapKind[])[int(3)];
+      if (Math.floor(k / 64) > L.height / 2 && canTrap(L, kind, k, theirs)) theirs.push({ key: k, kind });
+    }
+  }
+  const sp = L.spawn[seat === 'a' ? 'b' : 'a'];
+  const other: Other | null = run % 4 === 0 ? null : run % 4 === 1 ? { x: sp.x, y: sp.y, g: true } : { x: L.spawn[seat].x + 2, y: sp.y, g: true };
+  const otherVx = run % 4 === 3 ? 10 * (int(3) - 1) : 0;
+  const t0 = int(6) + int(10) / 10;
+  let inputs = '';
+  while (inputs.length < 900) {
+    const len = 10 + int(50);
+    const dir = int(3) - 1;
+    for (let i = 0; i < len; i++) {
+      const jump = r() < 0.06;
+      inputs += jump ? (dir < 0 ? 'L' : dir > 0 ? 'R' : 'J') : dir < 0 ? 'l' : dir > 0 ? 'r' : '.';
+    }
+  }
+  inputs = inputs.slice(0, 900);
+  const start = spawnBody(L, seat);
+  let c: Body = { ...start };
+  let stomped: number[] = [];
+  const marks: Array<Record<string, unknown>> = [];
+  const over = trapOver(theirs);
+  for (let i = 0; i < inputs.length; i++) {
+    const ch = inputs[i];
+    const dir = ch === 'l' || ch === 'L' ? -1 : ch === 'r' || ch === 'R' ? 1 : 0;
+    const jump = ch === 'L' || ch === 'R' || ch === 'J';
+    const o2: Other | null = other ? { ...other, x: other.x + otherVx * i * STEP } : null;
+    const t = t0 + (i + 1) * STEP;
+    const o = stepBody(L, c, { dir, jump }, o2, true, { t, gone: [], stomped, over, bottom: edgeAt(L, t) }, TRAP_RULES);
+    c = o.c;
+    if (o.stomp >= 0) stomped = [...stomped, o.stomp].sort((a, b) => a - b);
+    const ev = o.hurt || o.door || o.jumped || o.landed || o.sprang || o.coin >= 0 || o.bump >= 0 || o.stomp >= 0 || o.head;
+    if (i % 15 === 14 || ev) marks.push(tiedMark(i, c, o, true));
+    if (o.hurt) break;
+  }
+  trapRuns.push({ course: ci, theirs, other, otherVx, t0, inputs, start, marks });
+}
+// the demo partner's climb, with and without your traps in its way
+const trapBots = TRAP_COURSES.map((_, i) => {
+  const L = courseAt(i);
+  const theirs = run3(L.botTraps);
+  return [0, 0.5, 1.7, 3.33, 6, 9.9, 14, 22].map((t) => ({ t, free: botAt(L, [], [], t), trapped: botAt(L, theirs, [theirs[0]?.key ?? -1], t) }));
+});
+function run3(ts: Trap[]): Trap[] {
+  return ts.map((x) => ({ ...x }));
+}
+// races, as the host keeps them
+type TrapOp = { op: 'init' | 'act' | 'tick' | 'bot'; t: number; seat?: Seat; a?: TrapAct | null; s: TrapState };
+const trapGames: Array<{ seed: number; ops: TrapOp[]; result: unknown }> = [];
+const trapScript = (seed: number, script: (go: (op: 'act' | 'tick' | 'bot', seat?: Seat, a?: TrapAct, dt?: number) => TrapState, s0: TrapState) => void) => {
+  const def = trapRules();
+  let t = 1_790_000_000_000;
+  let s = def.init(seeded(seed), t);
+  const ops: TrapOp[] = [{ op: 'init', t, s }];
+  script((op, seat, a, dt = 100) => {
+    t += dt;
+    if (op === 'tick') s = def.tick!(s, t);
+    else if (op === 'bot') {
+      const b = def.bot!(s, seat!, t);
+      if (b) s = def.act(s, seat!, b, t);
+      ops.push({ op: 'bot', t, seat, a: b, s });
+      return s;
+    } else s = def.act(s, seat!, a!, t);
+    ops.push({ op, t, seat, a, s });
+    return s;
+  }, s);
+  trapGames.push({ seed, ops: JSON.parse(JSON.stringify(ops)), result: def.result(s) });
+};
+const okTraps = (ci: number, kind: TrapKind, n: number, taken: Trap[] = []) => {
+  const L = courseAt(ci);
+  const out: Trap[] = [];
+  for (let k = 0; k < L.height * 64 && out.length < n; k++) if (canTrap(L, kind, k, [...taken, ...out])) out.push({ key: k, kind });
+  return out;
+};
+// a whole game: traps set (some refused), the race, coins, a bonk, traps going off, a door, then a catch
+trapScript(7, (go, s0) => {
+  const L = courseAt(s0.order[0]);
+  go('act', 'a', { k: 'ready' });
+  go('tick', undefined, undefined, COUNTDOWN_MS);
+  const spikes = okTraps(s0.order[0], 'spikes', 2);
+  const drop = okTraps(s0.order[0], 'drop', 1, spikes);
+  const block = okTraps(s0.order[0], 'block', 2, [...spikes, ...drop]);
+  go('act', 'a', { k: 'place', key: spikes[0].key, kind: 'spikes' });
+  go('act', 'b', { k: 'place', key: spikes[0].key, kind: 'spikes' });
+  go('act', 'b', { k: 'place', key: spikes[0].key + 1, kind: 'spikes' });
+  go('act', 'b', { k: 'place', key: 0, kind: 'block' });
+  go('act', 'b', { k: 'place', key: drop[0].key, kind: 'drop' });
+  go('act', 'b', { k: 'place', key: block[0].key, kind: 'block' });
+  go('act', 'b', { k: 'unplace', key: block[0].key });
+  go('act', 'b', { k: 'place', key: block[1].key, kind: 'block' });
+  go('act', 'b', { k: 'place', key: spikes[1].key, kind: 'spikes' });
+  go('act', 'b', { k: 'place', key: block[0].key, kind: 'block' });
+  go('act', 'a', { k: 'ready' });
+  go('act', 'a', { k: 'place', key: block[0].key, kind: 'block' });
+  go('act', 'b', { k: 'ready' });
+  go('act', 'a', { k: 'pos', p: { x: 30, y: 300, vx: 4, vy: 0, g: true, f: 1, round: 0, dz: 0 } });
+  go('act', 'a', { k: 'caught', round: 0 });
+  go('tick', undefined, undefined, 3000);
+  go('act', 'b', { k: 'pos', p: { x: 50, y: 290, vx: -4, vy: -40, g: false, f: -1, round: 0, dz: 0.5 } });
+  go('act', 'a', { k: 'pos', p: { x: 50, y: 290, vx: 0, vy: 0, g: true, f: 1, round: 1, dz: 0 } });
+  go('act', 'a', { k: 'sprung', key: drop[0].key, round: 0 });
+  go('act', 'b', { k: 'sprung', key: drop[0].key, round: 0 });
+  go('act', 'a', { k: 'sprung', key: 5, round: 0 });
+  go('act', 'a', { k: 'bonk', round: 0 });
+  go('act', 'a', { k: 'bonk', round: 0 }, 300);
+  go('act', 'a', { k: 'bonk', round: 0 }, 900);
+  const loose = L.coins.findIndex((x) => x.block < 0);
+  const inBlock = L.coins.find((x) => x.block >= 0);
+  go('act', 'a', { k: 'coin', i: loose, round: 0 });
+  go('act', 'b', { k: 'coin', i: loose, round: 0 });
+  go('act', 'b', { k: 'coin', i: 99, round: 0 });
+  if (inBlock) {
+    go('act', 'b', { k: 'bump', key: inBlock.block, round: 0 });
+    go('act', 'a', { k: 'bump', key: inBlock.block, round: 0 });
+  }
+  go('act', 'b', { k: 'bump', key: 3, round: 0 });
+  go('act', 'b', { k: 'door', round: 1 });
+  go('act', 'b', { k: 'door', round: 0 });
+  go('act', 'a', { k: 'door', round: 0 });
+  go('tick', undefined, undefined, 1000);
+  go('tick', undefined, undefined, 3000);
+  // round two: nobody sets anything; the twenty seconds run out
+  go('tick', undefined, undefined, 19000);
+  go('tick', undefined, undefined, 1200);
+  go('act', 'b', { k: 'caught', round: 1 });
+  go('act', 'a', { k: 'caught', round: 1 }, 3100);
+  go('act', 'a', { k: 'caught', round: 1 });
+  go('tick', undefined, undefined, 3600);
+  // round three
+  go('act', 'a', { k: 'ready' });
+  go('act', 'b', { k: 'ready' });
+  go('act', 'a', { k: 'door', round: 2 }, 3100);
+  go('tick', undefined, undefined, 3600);
+  go('act', 'a', { k: 'ready' });
+});
+// the demo room: the pretend partner sets its traps, says it's ready, then climbs
+trapScript(11, (go, s0) => {
+  go('bot', 'b');
+  go('tick', undefined, undefined, COUNTDOWN_MS);
+  for (let i = 0; i < 5; i++) go('bot', 'b', undefined, 66);
+  const mine = okTraps(s0.order[0], 'spikes', 3, [...(courseAt(s0.order[0]).botTraps)]);
+  for (const m of mine) go('act', 'a', { k: 'place', key: m.key, kind: m.kind });
+  go('act', 'a', { k: 'ready' });
+  for (let i = 0; i < 40; i++) go('bot', 'b', undefined, 700);
+  go('tick', undefined, undefined, 3600);
+  go('bot', 'b');
+});
+const trap = { rounds: TRAP_ROUNDS, courses: trapCourses, runs: trapRuns, bots: trapBots, games: trapGames };
+
 const out = process.argv[2] || 'native-fixtures.json';
-writeFileSync(out, JSON.stringify({ houseRules, cards, days, hashes, rngSeq, streaks, demo, same, chapters, games, live, doodle: { judges, brushes, fills, choices, games: doodles, olds, sizes }, coasters: coasterSteps, escape, record, watch: { looks, ...watch }, wall: { doodles: wallDoodles }, room: { scenes: roomScenes, fires, visits, seasons }, snaps, recaps: { cases: recaps, months: recapMonths }, wheres, buckets, voices, carromFrames, ranks, pet: { docs: pets, ...petWords }, tapes, tied }));
+writeFileSync(out, JSON.stringify({ houseRules, cards, days, hashes, rngSeq, streaks, demo, same, chapters, games, live, doodle: { judges, brushes, fills, choices, games: doodles, olds, sizes }, coasters: coasterSteps, escape, record, watch: { looks, ...watch }, wall: { doodles: wallDoodles }, room: { scenes: roomScenes, fires, visits, seasons }, snaps, recaps: { cases: recaps, months: recapMonths }, wheres, buckets, voices, carromFrames, ranks, pet: { docs: pets, ...petWords }, tapes, tied, trap }));
 console.log(`wrote ${cards.length} card days, ${streaks.length} streaks, ${demo.length} demo rooms, ${games.length} game moves, ${live.length} live games, ${doodles.length} doodle moves to ${out}`);

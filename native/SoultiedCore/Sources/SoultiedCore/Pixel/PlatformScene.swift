@@ -194,6 +194,9 @@ public extension PlatformArt {
                             PlatformArt.spring(b, x, y, squash: a >= 0 && a < 1 ? 1 - a : 0, th)
                         case Platform.gate:
                             PlatformArt.gate(b, x, y, open: fr.gates, th)
+                        case Platform.air where fr.over[k] != nil && L.at(c, r) == Platform.ledge:
+                            // a ledge taken away (a trapdoor gone off): an open hatch where it was
+                            PlatformArt.trapdoor(b, x, y, th)
                         case Platform.ground, Platform.bricks, Platform.pipe, Platform.ledge, Platform.spikes:
                             // (a tile that's been changed from the level's own: drawn here, over the fixed one)
                             if fr.over[k] != nil {
@@ -589,9 +592,9 @@ public extension PlatformArt {
             hills(b, camY: camY, camBottom: camBottom, k: 0.55, base: 8, height: 30, seed: 4, th.near, mix(th.near, RGB("#2e6a3c"), 0.25))
         case "castle":
             disc(b, 46, H * 3 / 5, r: 16, RGB("#ffd9a0"), glow: RGB("#ff9a6a"))
-            towers(b, camY: camY, k: 0.18, seed: 5, body: mix(th.far, th.skyBottom, 0.35), windows: RGB("#ffcf7a"), clock: clock)
+            towers(b, camY: camY, k: 0.18, seed: 5, body: mix(th.far, th.skyBottom, 0.55), windows: mix(RGB("#ffcf7a"), th.skyBottom, 0.3), clock: clock)
             clouds(b, camY: camY, k: 0.3, seed: 6, scale: 0.9, white: RGB("#f6c2b4"), shade: RGB("#b27c98"), clock: clock)
-            towers(b, camY: camY, k: 0.4, seed: 7, body: mix(th.near, th.far, 0.25), windows: RGB("#ffe29a"), clock: clock)
+            towers(b, camY: camY, k: 0.4, seed: 7, body: mix(mix(th.near, th.far, 0.25), th.skyBottom, 0.3), windows: RGB("#ffe29a"), clock: clock)
             hills(b, camY: camY, camBottom: camBottom, k: 0.55, base: 8, height: 34, seed: 10, th.near, th.far)
         default:
             stars(b, camY: camY, clock: clock)
@@ -847,12 +850,28 @@ public extension PlatformArt {
         }
     }
 
+    /// an open trapdoor where a ledge was: a dark gap, the two flaps hanging down
+    static func trapdoor(_ b: PixelBuffer, _ x: Int, _ y: Int, _ th: Theme, alpha: Double = 255) {
+        b.rect(x, y, T, 6, RGB("#140c10"), alpha * 0.85)
+        b.rect(x, y, T, 1, th.ink, alpha)
+        // the flaps, swung down on their hinges at either end
+        for (hx, dir) in [(x, 1), (x + T - 1, -1)] {
+            for j in 0..<7 {
+                let fx = hx + dir * (j / 3)
+                b.set(fx, y + 1 + j, th.woodDark, alpha)
+                b.set(fx + dir, y + 1 + j, th.wood, alpha)
+            }
+            b.rect(hx - (dir < 0 ? 1 : 0), y, 2, 2, RGB("#8c94a8"), alpha)
+        }
+    }
+
     /// a trap you've set (or a block only you can see): faint and shimmering
     static func ghost(_ b: PixelBuffer, _ x: Int, _ y: Int, _ t: UInt8, _ th: Theme, clock: Double) {
         let tmp = PixelBuffer(T, T)
         switch t {
         case Platform.spikes: spikes(tmp, 0, 0)
         case Platform.ledge: ledge(tmp, 0, 0, th, left: true, right: true, crumbly: false)
+        case Platform.air: trapdoor(tmp, 0, 0, th)
         default: brick(tmp, 0, 0, th, top: true)
         }
         let a = 0.35 + 0.15 * cosLite(clock * 4)

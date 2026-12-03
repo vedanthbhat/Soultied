@@ -198,6 +198,8 @@ struct GameTune {
         case .carrom: return GameTune(bpm: 100, root: 220, chords: [0, 5, 3, 4], line: [0, 2, nil, 3, 2, nil, 1, nil])
         // climbing, step by step, up a tower
         case .tied: return GameTune(bpm: 112, root: 220, chords: [0, 5, 3, 4], line: [0, 2, 4, 2, 5, 4, 2, nil], lead: .triangle, ticks: true)
+        // a race, with something coming up behind you
+        case .trapswap: return GameTune(bpm: 150, root: 246.94, minor: true, chords: [0, 5, 3, 4], line: [0, 2, 3, 2, 4, 3, 2, 1], lead: .square, ticks: true)
         }
     }
 

@@ -60,6 +60,8 @@ enum GameArt {
         case .carrom: return carromCoin
         // a little climber on a red thread
         case .tied: return Glyph(["...r...", "..r....", ".hh..r.", ".ss...r", "kkkk..r", ".kk...r", ".bb..r.", ".b.b.r."], ["r": "#c8373a", "h": "#4a2e22", "s": "#e8b48a", "k": "#3e7a50", "b": "#2b3a5a"])
+        // a runner leaping a row of spikes
+        case .trapswap: return Glyph(["...hh...", "...ss...", "..kkkk..", "...kk...", "..b..b..", "........", "w.w.w.w.", "wwwwwwww"], ["h": "#4a2e22", "s": "#e8b48a", "k": "#c4453f", "b": "#2b3a5a", "w": "#dfe4ee"])
         }
     }
 }
@@ -238,6 +240,7 @@ struct GameScreen: View {
         case .chess: ChessGameView(place: place)
         case .carrom: CarromGameView(place: place)
         case .tied: TiedGameView(place: place)
+        case .trapswap: TrapSwapGameView(place: place)
         }
     }
 }

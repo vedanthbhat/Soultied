@@ -71,6 +71,9 @@ enum Launch {
     static var tiedFloor: Int? { value("-tiedFloor").flatMap { Int($0) } }
     /// -tiedShot   Tied for the screenshots: you start partway up the floor, and the water stays low, in view below
     static var tiedShot: Bool { args.contains("-tiedShot") }
+    /// -trapShot   Trap Swap for the screenshots: your traps set by themselves, and in the race you start partway up
+    /// with the closing edge held a little way below you
+    static var trapShot: Bool { args.contains("-trapShot") }
     /// -christmas   Christmas in the room out of season (the screenshots)
     static var christmas: Bool { args.contains("-christmas") }
     /// -onCall   as if on FaceTime: the top corner kept clear, with the frame showing where the video fits

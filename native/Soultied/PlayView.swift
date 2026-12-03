@@ -73,6 +73,7 @@ enum GameColors {
         case .chess: return Color(hex: "#4a3a2c")
         case .carrom: return Color(hex: "#8a5a2c")
         case .tied: return Color(hex: "#7a2f36")
+        case .trapswap: return Color(hex: "#34506e")
         }
     }
     static let escape = Color(hex: "#2a1d18")
@@ -80,7 +81,7 @@ enum GameColors {
     static func glow(_ k: GameKind) -> Color {
         switch k {
         case .fireflies, .lanterns, .quickdraw, .rps: return Color.butter
-        case .noughts, .tug, .kitchen, .tied: return Color(hex: "#f39a5a")
+        case .noughts, .tug, .kitchen, .tied, .trapswap: return Color(hex: "#f39a5a")
         default: return Color(hex: "#c4dcef")
         }
     }

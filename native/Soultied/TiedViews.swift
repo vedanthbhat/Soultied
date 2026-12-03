@@ -340,10 +340,10 @@ private struct TiedBoard: View {
 
     private func controls(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 14) {
-            TiedPad(glyph: TiedPad.left, label: "Run left", size: 68) { memory.left = $0 }
-            TiedPad(glyph: TiedPad.right, label: "Run right", size: 68) { memory.right = $0 }
+            GamePad(glyph: GamePad.left, label: "Run left", size: 68) { memory.left = $0 }
+            GamePad(glyph: GamePad.right, label: "Run right", size: 68) { memory.right = $0 }
             Spacer(minLength: 8)
-            TiedPad(glyph: TiedPad.up, label: "Jump", size: 88) { down in if down { memory.jump = true } }
+            GamePad(glyph: GamePad.up, label: "Jump", size: 88) { down in if down { memory.jump = true } }
                 .padding(.bottom, 10)
         }
         .opacity(live ? 1 : 0.45)
@@ -756,14 +756,21 @@ private struct TiedBoard: View {
     }
 }
 
-/* ---------- a round pad you hold ---------- */
+/* ---------- a round pad you hold (the climbing games share it) ---------- */
 
-private struct TiedPad: View {
+struct GamePad: View {
     let glyph: Glyph
     let label: String
     var size: CGFloat = 68
     let on: (Bool) -> Void
     @State private var down = false
+
+    init(glyph: Glyph, label: String, size: CGFloat = 68, on: @escaping (Bool) -> Void) {
+        self.glyph = glyph
+        self.label = label
+        self.size = size
+        self.on = on
+    }
 
     static let left = Glyph(["...k", "..kk", ".kkk", "kkkk", ".kkk", "..kk", "...k"], ["k": "#fbf6ec"])
     static let right = Glyph(["k...", "kk..", "kkk.", "kkkk", "kkk.", "kk..", "k..."], ["k": "#fbf6ec"])

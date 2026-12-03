@@ -23,6 +23,28 @@ the website catches up later):
 
 ## What changed
 
+Claude, 3 Dec (Trap Swap, iPhone):
+
+- **The game** (`src/games/trapSwap.ts`, `TrapSwap.swift`, fixture-checked): best of three rounds on the platformer
+  kit, untied (`Rules(rope: 0, heads: .bounce)`). Each round has 20 s to set 3 traps for your person (`place` /
+  `unplace` / `ready`; `canTrap` says where: spikes on a free tile above something to stand on, a trapdoor in a
+  `=` ledge, a block in mid-air; not near the start, the door or another trap). Then a race: the closing edge
+  (`edgeAt`: waits, then rises with a steady speed-up) catches the slower one (`caught`), or the door wins it
+  (`door`). Your person's traps are laid over the course for you (`trapOver` → `Env.over`), hidden until they go
+  off (`sprung`). Landing on a head bounces you and makes them dizzy (`bonk` → `bonked`); spikes and critters
+  knock you back, dizzy. Shared coins and ? blocks. Trap Swap is a Plus game, like the other live games that
+  aren't free.
+- **Five courses** (`trapCourses.ts` / `TrapCourses.swift`, generated together by the course script with
+  `scripts/trap-check.ts --solo`). `npx tsx scripts/trap-check.ts` checks each one: a lone runner's best time is
+  4.7 to 6 s, and the edge reaches the door at about 4 times that. The demo partner climbs its solved path at 2.2
+  times slower, stops 2.5 s at each of your traps, and sets its own three traps along its way.
+- **The screen** (`TrapSwapViews.swift`): full screen; while setting, tap tiles (the ones that take the picked kind
+  are marked; tap your trap to take it back), drag to look up and down; then the race count, the pads, a pink
+  marker over your person, dizzy stars, and the round card. A sprung trapdoor shows as an open hatch
+  (`PlatformArt.trapdoor`); your own traps show faint (`ghosts`). `GamePad` (in `TiedViews.swift`) is shared.
+- Screenshots: `trapswap-poster`, `trapswap` (setting traps), `trapswap-race` (`-trapShot`: your traps set by
+  themselves, and you start two-thirds up with the edge held below).
+
 Claude, 3 Dec (Tied on the new platformer kit, and the new look):
 
 - **One kit for the climbing games:** `src/games/platform.ts` and `Platform.swift` (same arithmetic, fixture-checked)
@@ -244,7 +266,10 @@ Claude, 23 Nov, first checkpoint (`95ee153`): PR #1 went onto `main` with these 
 
 - **`904660d` (Tied's flooding tower), iPhone CI:** it built the first time, all 108 core tests passed, and it
   reached TestFlight. Vedanth then asked for the bigger, Mario-style rebuild above.
-- **The Mario-style kit (this checkpoint), in a cloud session:** `tsc` is clean, and `tied-check.ts` passes on all
+- **Trap Swap (this checkpoint), in a cloud session:** `tsc` is clean, `trap-check.ts` passes all five courses,
+  and `TrapSwapTests` (courses, every tile's trap rules, about 2,000 checked steps, the demo partner, two whole
+  games) and `TiedTests` pass against fresh fixtures. The SwiftUI screen builds only on CI.
+- **The Mario-style kit (`cedea6e`), in a cloud session:** `tsc` is clean, and `tied-check.ts` passes on all
   nine floors (doors at 6 to 12 s alone, the water 2.4 to 4.5 times slower). The Swift core builds, and the
   Tied tests pass against fresh fixtures (20,000 steps match the website's). The SwiftUI screen
   (`TiedViews.swift`, `LiveGamesView.swift`) can only build on CI, so the first CI run is its compile check.
@@ -329,8 +354,8 @@ The new games ship as an update after the App Store submission.
 
 ## Next unfinished step
 
-1. Check the Mario-style Tied push: the build compiles on CI, and the `tied*` screenshots show the new look
-   full screen. Then build Trap Swap on the same kit, then Trust Fall (the only one with unfair traps).
+1. Check the Trap Swap push on CI: it compiles, and the `trapswap*` screenshots look right. Then Trust Fall on
+   the same kit (co-op, and the only game with unfair traps: only one of you can see them).
 2. Vedanth: submit 2.1 for review in App Store Connect once a TestFlight build has the look you want for Tied
    (a new version, 2.1; "What's new": the Christmas look and Tied).
 3. Later: Tied on the website (`src/games/tied.ts` has the rules; it needs a screen and `'tied'` in `GameKind`).

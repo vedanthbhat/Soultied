@@ -14,7 +14,7 @@ public enum Side: String, Sendable, Hashable, CaseIterable {
 }
 
 public enum GameKind: String, CaseIterable, Sendable, Identifiable {
-    case fireflies, boats, doodle, noughts, fence, lanterns, tug, quickdraw, rps, coasters, kitchen, ludo, chess, carrom, tied
+    case fireflies, boats, doodle, noughts, fence, lanterns, tug, quickdraw, rps, coasters, kitchen, ludo, chess, carrom, tied, trapswap
     public var id: String { rawValue }
     public var info: GameInfo { GAMES[self]! }
     public var docName: String { "game-\(rawValue)" }
@@ -47,6 +47,7 @@ public let GAMES: [GameKind: GameInfo] = {
         GameInfo(kind: .ludo, name: "Ludo", tagline: "Roll the die and race your tokens round the board and home. Land on one of theirs and it goes back to the start.", style: "Take turns", mode: .turns),
         GameInfo(kind: .chess, name: "Chess", tagline: "Proper chess, a move whenever you’re here. Whoever starts plays white; offer a draw, or play it out to checkmate.", style: "Take turns", mode: .turns),
         GameInfo(kind: .tied, name: "Tied", tagline: "Climb a flooding tower together, tied by a red thread. Outrun the water, find the stars, reach the door together.", style: "Together, live", mode: .live),
+        GameInfo(kind: .trapswap, name: "Trap Swap", tagline: "Set three secret traps for your person, then race them up the course while the floor closes in from below. Whoever it catches first loses. First to two.", style: "Live", mode: .live),
         GameInfo(kind: .carrom, name: "Carrom", tagline: "Flick the striker and sink your nine before they sink theirs. Sink one and you go again; the red queen needs covering.", style: "Take turns", mode: .turns),
     ]
     return Dictionary(uniqueKeysWithValues: all.map { ($0.kind, $0) })
@@ -55,7 +56,7 @@ public let GAMES: [GameKind: GameInfo] = {
 /// the games you take turns at, in the order the shelf shows them
 public let TURN_GAMES: [GameKind] = [.fireflies, .boats, .noughts, .fence, .lanterns, .ludo, .chess, .carrom]
 /// the games you play at the same moment
-public let LIVE_GAMES: [GameKind] = [.tied, .tug, .quickdraw, .rps, .doodle, .coasters, .kitchen]
+public let LIVE_GAMES: [GameKind] = [.tied, .trapswap, .tug, .quickdraw, .rps, .doodle, .coasters, .kitchen]
 
 public enum MatchStatus: String, Sendable { case setup, playing, over }
 

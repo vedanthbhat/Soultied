@@ -199,6 +199,10 @@ jobs:
           shot tied -demo -game tied -invite -tiedShot
           shot tied-hatch -demo -game tied -invite -tiedFloor 3 -tiedShot
           shot tied-roof -demo -game tied -invite -tiedFloor 9 -tiedShot
+          # Trap Swap: setting traps, then the race (your traps set by themselves, the edge held below you)
+          shot trapswap-poster -demo -game trapswap
+          shot trapswap -demo -game trapswap -invite
+          shot trapswap-race -demo -game trapswap -invite -trapShot
           shot escape -demo -escape
           shot escape-attic -demo -escape attic -escapeStep 1 -escapeOpen trunk
           shot escape-music -demo -escape attic -escapeStep 3 -escapeOpen musicbox
