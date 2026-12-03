@@ -19,12 +19,14 @@ for png in shots:
     jpg = os.path.join(out, name + '.jpg')
     subprocess.run(['sips', '-Z', '1200', '-s', 'format', 'jpeg', '-s', 'formatOptions', '70', png, '--out', jpg], check=True, capture_output=True)
 
-# the App Store's screenshots (the 6.9-inch iPhone), untouched, ready to upload
-store = sorted(glob.glob(os.path.join(tmp, 'appstore', '*.png')))
-if store:
-    os.makedirs(os.path.join(out, 'appstore'))
-    for png in store:
-        shutil.copy(png, os.path.join(out, 'appstore', os.path.basename(png)))
+# the App Store's screenshots (the 6.9-inch iPhone), ready to upload: framed with captions
+# (scripts/appstore-frames.py), and the plain ones in appstore/raw
+for sub in ('appstore', os.path.join('appstore', 'raw')):
+    store = sorted(glob.glob(os.path.join(tmp, sub, '*.png')))
+    if store:
+        os.makedirs(os.path.join(out, sub), exist_ok=True)
+        for png in store:
+            shutil.copy(png, os.path.join(out, sub, os.path.basename(png)))
 
 # the shared code's tests (the end of the log), and the build's errors and warnings (each once)
 core = os.path.join(tmp, 'core.log')

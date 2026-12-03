@@ -424,6 +424,39 @@ struct SnowCap: View {
 
 /* ---------- picking one (Us) ---------- */
 
+/// the home-screen icon: the season's (the heart in a Santa hat, `AppIcon`) or the plain heart (`AppIconClassic`,
+/// an alternate icon: ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES in project.yml, drawn by scripts/ios-assets.mjs)
+private struct IconChoice: View {
+    @State private var classic = UIApplication.shared.alternateIconName == "AppIconClassic"
+
+    var body: some View {
+        if UIApplication.shared.supportsAlternateIcons {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Home-screen icon").font(.pxBodyBold).foregroundStyle(Color.inkSoft)
+                HStack(spacing: 10) {
+                    choice("Santa hat", isClassic: false)
+                    choice("Classic", isClassic: true)
+                }
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    private func choice(_ title: String, isClassic: Bool) -> some View {
+        Button {
+            guard classic != isClassic else { return }
+            Haptics.select()
+            UIApplication.shared.setAlternateIconName(isClassic ? "AppIconClassic" : nil) { error in
+                if error == nil { DispatchQueue.main.async { classic = isClassic } }
+            }
+        } label: {
+            Text(title)
+        }
+        .buttonStyle(.px(classic == isClassic ? .sage : .paper, small: true, wide: true))
+        .accessibilityAddTraits(classic == isClassic ? .isSelected : [])
+    }
+}
+
 struct LookPicker: View {
     @State private var looks = Looks.shared
 
@@ -450,6 +483,7 @@ struct LookPicker: View {
                 .tint(Color.sage)
                 .padding(.top, 4)
             }
+            IconChoice()
         }
         .pxCard()
     }

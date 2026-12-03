@@ -1,5 +1,8 @@
 // Draws the iPhone app's pictures from the pixel heart (public/favicon.svg), so the repo only holds text:
-//   ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png   the home-screen icon (1024 x 1024)
+//   ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png   the home-screen icon (1024 x 1024): for 2.1
+//     (December) the heart in a Santa hat on a snowy pine green (public/icon-christmas.svg)
+//   ios/App/App/Assets.xcassets/AppIconClassic.appiconset/AppIcon-Classic.png   the plain heart on paper, which
+//     people can pick instead (Us › The app's look); after the season it goes back to being the main icon
 //   ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732*.png    what shows while the app opens
 // and copies the pixel font next to the offline page (ios-web/fonts).
 // Needs sharp, which only the iPhone build installs: npm i --no-save sharp && npm run ios:assets
@@ -31,8 +34,24 @@ async function square(size, background, heartSize, out) {
 }
 
 const assets = join(root, 'ios/App/App/Assets.xcassets');
-// the icon: the heart on the cards' paper colour (no transparency: the App Store refuses it)
-await square(1024, PAPER, 640, join(assets, 'AppIcon.appiconset/AppIcon-512@2x.png'));
+// the classic icon: the heart on the cards' paper colour (no transparency: the App Store refuses it)
+await square(1024, PAPER, 640, join(assets, 'AppIconClassic.appiconset/AppIcon-Classic.png'));
+
+// the Christmas icon: a 24 x 24 picture (its own background and snow) drawn 40 times bigger, on its green
+const PINE = '#1e3d2f';
+{
+  const out = join(assets, 'AppIcon.appiconset/AppIcon-512@2x.png');
+  mkdirSync(dirname(out), { recursive: true });
+  const art = await sharp(readFileSync(join(root, 'public/icon-christmas.svg')), { density: 72 })
+    .resize(24, 24).resize(960, 960, { kernel: 'nearest' }).png().toBuffer();
+  await sharp({ create: { width: 1024, height: 1024, channels: 3, background: PINE } })
+    .composite([{ input: art, left: 32, top: 32 }])
+    .flatten({ background: PINE })
+    .removeAlpha()
+    .png()
+    .toFile(out);
+  console.log('drew', out.replace(root + '/', ''));
+}
 // the opening screen: a small heart on the room's dark brown
 for (const name of ['splash-2732x2732.png', 'splash-2732x2732-1.png', 'splash-2732x2732-2.png'])
   await square(2732, ROOM, 320, join(assets, 'Splash.imageset', name));

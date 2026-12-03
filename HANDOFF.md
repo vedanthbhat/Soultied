@@ -12,10 +12,25 @@ Soultied 2.0 is live on the App Store (submitted 25 Nov). Now the first update, 
 the website catches up later):
 
 1. The Christmas look, as a third look beside Cozy and Starlight. **Done (30 Nov).**
-2. Tied, the main new game (two climbers tied by a thread, up a tower). **First version done (30 Nov).** Next: Trust
-   Fall and Trap Swap on the same engine (see the plan below).
+2. Tied, the main new game (two climbers tied by a thread, up a tower). **First version done (30 Nov).**
+3. Vedanth, 3 Dec: a Christmas icon (the heart in a Santa hat) and Christmas App Store screenshots for 2.1's
+   listing. **Done (3 Dec).** Then the three flagship games, each with its own character: Tied's floors redone
+   (more modern platforming, a reason to hurry, a door animation, much more sound), then Trap Swap (a race where
+   the screen closes in from the left and whoever it catches loses) and Trust Fall. Then anything left on the plan.
 
 ## What changed
+
+Claude, 3 Dec (the Christmas icon and App Store screenshots):
+
+- **Icon:** 2.1's home-screen icon is the pixel heart in a Santa hat on a snowy pine green
+  (`public/icon-christmas.svg`, a 24 x 24 picture drawn 40 times bigger by `scripts/ios-assets.mjs`). The plain heart
+  is an alternate icon (`AppIconClassic`, `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` in `native/project.yml`):
+  Us › The app's look › Home-screen icon switches between them (`IconChoice` in `Looks.swift`). **After the season,**
+  swap them back in `ios-assets.mjs` (the classic heart as `AppIcon`) in the January update.
+- **App Store screenshots:** CI's App Store set is now the Christmas look (home, Tied, watch, letters, play, wall,
+  us, mood), each framed on a snowy night with the heart in its hat and a caption in the pixel font
+  (`scripts/appstore-frames.py`, Pillow). On the native-shots branch: `appstore/` (framed, ready to upload) and
+  `appstore/raw/` (the plain screenshots).
 
 Claude, 30 Nov (the Christmas look and Tied, iPhone):
 

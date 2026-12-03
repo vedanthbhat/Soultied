@@ -295,7 +295,10 @@ jobs:
           xcrun simctl bootstatus "$dev" -b
           xcrun simctl status_bar "$dev" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
           xcrun simctl install "$dev" "$app"
-          mkdir -p "$RUNNER_TEMP/appstore"
+          # December: the Christmas look, then each one framed on a snowy night with its caption
+          # (scripts/appstore-frames.py); the plain screenshots stay in appstore/raw
+          raw="$RUNNER_TEMP/appstore/raw"
+          mkdir -p "$raw"
           n=0
           store() {
             n=$((n + 1))
@@ -303,18 +306,21 @@ jobs:
             xcrun simctl terminate "$dev" app.soultied.ios 2>/dev/null || true
             xcrun simctl launch "$dev" app.soultied.ios "$@"
             sleep 10
-            xcrun simctl io "$dev" screenshot "$RUNNER_TEMP/appstore/$name.png"
+            xcrun simctl io "$dev" screenshot "$raw/$name.png"
           }
-          store home -demo -tab home
-          store letters -demo -tab letters
-          store play -demo -tab play
-          store coasters -demo -game coasters -invite
-          store wall -demo -open wall
-          store mood -demo -open me
-          store watch -demo -tab watch
-          store us -demo -tab us
+          store home -demo -tab home -theme christmas
+          store tied -demo -game tied -invite -theme christmas
+          store watch -demo -tab watch -theme christmas
+          store letters -demo -tab letters -theme christmas
+          store play -demo -tab play -theme christmas
+          store wall -demo -open wall -theme christmas
+          store us -demo -tab us -theme christmas
+          store mood -demo -open me -theme christmas
           xcrun simctl shutdown "$dev" || true
-          ls -la "$RUNNER_TEMP/appstore"
+          python3 -m venv "$RUNNER_TEMP/frames-venv"
+          "$RUNNER_TEMP/frames-venv/bin/pip" install --quiet pillow
+          "$RUNNER_TEMP/frames-venv/bin/python" scripts/appstore-frames.py "$raw" "$RUNNER_TEMP/appstore"
+          ls -la "$RUNNER_TEMP/appstore" "$raw"
 
       # (not when a newer push stopped this run: its empty page would replace the last good one)
       - name: Keep the screenshots and the build's messages (on the native-shots branch)
