@@ -69,6 +69,8 @@ enum Launch {
     static var theme: String? { value("-theme") }
     /// -tiedFloor 3   Tied starts on that floor (the screenshots)
     static var tiedFloor: Int? { value("-tiedFloor").flatMap { Int($0) } }
+    /// -tiedShot   Tied for the screenshots: you start partway up the floor, and the water stays low, in view below
+    static var tiedShot: Bool { args.contains("-tiedShot") }
     /// -christmas   Christmas in the room out of season (the screenshots)
     static var christmas: Bool { args.contains("-christmas") }
     /// -onCall   as if on FaceTime: the top corner kept clear, with the frame showing where the video fits

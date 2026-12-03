@@ -20,6 +20,30 @@ the website catches up later):
 
 ## What changed
 
+Claude, 3 Dec (Tied, redone: the flooding tower):
+
+- **The water:** each floor is now 56 to 72 rows (the camera climbs with you) and water rises from below after a
+  few seconds' grace (`tide: { wait, speed }` per floor, `tideAt`); under it, you both start the floor again. It
+  stops just under the door. The first try's clock starts when the countdown ends (`tryAt`, the host's time;
+  the water and the moving ledges go by `t` = seconds since `tryAt`, so both phones agree).
+- **New pieces:** moving ledges (`movers`: sliders and lifts, a smoothed zigzag in time, no sin/cos so web and
+  phone match exactly; standing on one carries you, `Climber.on`), cracked ledges (`~`: they go 0.45 s after
+  someone lands and come back 3 s later; each phone keeps when each was stood on, `crumbled(touched, t)`), and
+  three stars a floor (`*`; `act .star`, kept in `got` / `stars`; the result line says how many).
+- **Nine new floors** (the stairwell, mind the gap, the hatch, springs, the lift, crumbling stairs, two plates,
+  spike garden, the roof). `npx tsx scripts/tied-check.ts` plays a lone climber through each with the game's own
+  arithmetic, water and all: every door and every star can be reached, and gated floors can't be done with the
+  gates shut. The water reaches each door at 2 to 4 times a lone climber's best (two of you on a thread are
+  slower); the speeds come from `WATER` in the floor designer (kept outside the repo: the floors live in
+  `src/games/tied.ts` and `Tied.swift`, generated together).
+- **The screen:** water with foam and bubbles (and a splash), cracked ledges that shake then fall away, the
+  sliders' rails and the lifts' chains, twinkling stars (a ★ count at the top), the door standing open when one
+  of you is there; at the end the two of you walk in, it shuts with a burst of sparkles, then the floor card.
+- **Sound:** a hop, landings, footsteps, springs, each pull up the thread a note higher, a twang when the thread
+  goes tight, a sparkle for stars (yours and your person's), cracking ledges, a low swell when the water starts and
+  a warning hum when it's close (with a soft haptic), a splash, the doorway chime, and the door shutting.
+- `-tiedShot` (screenshots): you start two-thirds of the way up with the water held just below, in view.
+
 Claude, 3 Dec (the Christmas icon and App Store screenshots):
 
 - **Icon:** 2.1's home-screen icon is the pixel heart in a Santa hat on a snowy pine green

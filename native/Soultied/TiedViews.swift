@@ -2,9 +2,11 @@ import SwiftUI
 import SoultiedCore
 
 /*
- * Tied on the iPhone: the two of you, tied by a red thread, climbing a tower floor by floor (the rules are in
- * SoultiedCore's Tied.swift). Each phone runs its own climber a hundred and twenty steps a second and says where
- * it is about fifteen times a second; your person's climber is drawn where they last said, sliding there.
+ * Tied on the iPhone: the two of you, tied by a red thread, climbing a flooding tower floor by floor (the rules are
+ * in SoultiedCore's Tied.swift). Each phone runs its own climber a hundred and twenty steps a second and says where
+ * it is about fifteen times a second; your person's climber is drawn where they last said, sliding there. The
+ * water, the moving ledges and the cracked ones go by the time since the try began (the host's clock), so both
+ * screens agree on them.
  *
  * Under the tower: hold ◀ or ▶ to run, tap JUMP to jump. Hanging from the thread, tap JUMP to climb up it.
  */
@@ -23,14 +25,25 @@ enum TiedArt {
     static let plank = RGB("#9a6540")
     static let plankHi = RGB("#c48a5a")
     static let plankLo = RGB("#5e3d24")
+    static let crack = RGB("#8c7a66")
+    static let crackHi = RGB("#b39c82")
+    static let crackLo = RGB("#4e4136")
+    static let iron = RGB("#7d7873")
+    static let ironHi = RGB("#b4aea6")
     static let spike = RGB("#cfcac2")
     static let spikeLo = RGB("#7d7873")
     static let thread = RGB("#d0393c")
     static let gold = RGB("#e2b359")
+    static let goldHi = RGB("#fff1b8")
     static let glass = RGB("#22304a")
     static let moon = RGB("#f4e7c9")
+    static let water = RGB("#1d5f78")
+    static let waterDeep = RGB("#123e52")
+    static let foam = RGB("#b8e4ef")
+    static let warm = RGB("#ffd76a")
 
-    /// a floor's walls, ledges, spikes, door and windows, drawn once
+    /// a floor's walls, fixed ledges, spikes, springs, door and windows, drawn once (the cracked ledges, the
+    /// moving ones and the stars are drawn each frame)
     static func floor(_ f: Tied.Floor) -> Raster {
         let H = f.height * 8
         var r = Raster(W, H)
@@ -58,6 +71,19 @@ enum TiedArt {
             r.fill(x + 5, y + 2, 2, 2, moon, 0.85)
             r.fill(x + 1, y + 9, 1, 1, moon, 0.6)
         }
+        // the moving ledges' tracks: a rail under a slider, a chain beside a lift
+        for m in f.movers {
+            if m.dy == 0 {
+                let y = Int(m.y) + 6
+                r.fill(Int(m.x) + 2, y, Int(m.w + m.dx) - 4, 1, RGB("#3a2e28"))
+                r.fill(Int(m.x) + 1, y - 1, 1, 3, RGB("#4a3d36"))
+                r.fill(Int(m.x + m.dx + m.w) - 2, y - 1, 1, 3, RGB("#4a3d36"))
+            } else {
+                let x = Int(m.x + m.w / 2)
+                let y0 = Int(Swift.min(m.y, m.y + m.dy)), y1 = Int(Swift.max(m.y, m.y + m.dy)) + 4
+                for y in stride(from: y0, to: y1, by: 3) { r.fill(x, y, 1, 2, RGB("#3d3a38")) }
+            }
+        }
         // the tiles
         for row in 0..<f.height {
             for col in 0..<Tied.cols {
@@ -71,10 +97,7 @@ enum TiedArt {
                     r.fill(x + ((row % 2) == 0 ? 0 : 4), y + 1, 1, 6, stoneLine)
                     if row % 2 == 0 { r.fill(x, y + 4, 8, 1, stoneLine, 0.6) }
                 case Tied.ledge:
-                    r.fill(x, y, 8, 1, plankHi)
-                    r.fill(x, y + 1, 8, 2, plank)
-                    r.fill(x, y + 3, 8, 1, plankLo)
-                    if col % 3 == 0 { r.fill(x + 3, y + 1, 1, 2, plankLo) }
+                    plank(&r, x, y, 8, col)
                 case Tied.spikes:
                     for i in 0..<4 {
                         let sx = x + i * 2
@@ -92,18 +115,120 @@ enum TiedArt {
             }
         }
         // the door: a little arched door with warm light round it
-        let d = f.door
-        if d.x0.isFinite {
-            let x0 = Int(d.x0), y0 = Int(d.y0), dw = Int(d.x1 - d.x0), dh = Int(d.y1 - d.y0)
-            r.fill(x0 - 2, y0 - 2, dw + 4, dh + 2, RGB("#ffd76a"), 0.18)
-            r.fill(x0, y0 + 2, dw, dh - 2, RGB("#7a4a2c"))
-            r.fill(x0 + 2, y0, dw - 4, 2, RGB("#7a4a2c"))
-            r.fill(x0 + 1, y0 + 1, dw - 2, 1, RGB("#7a4a2c"))
-            r.fill(x0 + dw / 2, y0 + 1, 1, dh - 1, RGB("#5a341e"))
-            r.fill(x0 + dw - 4, y0 + dh / 2 + 1, 1, 1, gold)
-            r.fill(x0 + 3, y0 + 4, dw - 6, 3, RGB("#ffd76a"), 0.55)
-        }
+        door(&r, f, top: 0, open: 0)
         return r
+    }
+
+    /// a ledge's planks
+    static func plank(_ r: inout Raster, _ x: Int, _ y: Int, _ w: Int, _ col: Int) {
+        r.fill(x, y, w, 1, plankHi)
+        r.fill(x, y + 1, w, 2, plank)
+        r.fill(x, y + 3, w, 1, plankLo)
+        for i in stride(from: 3 - (col % 3) * 2 + 3, to: w, by: 6) where i >= 0 { r.fill(x + i, y + 1, 1, 2, plankLo) }
+    }
+
+    /// the door: shut (open 0), or open with warm light inside (open 1), `top` rows scrolled away
+    static func door(_ r: inout Raster, _ f: Tied.Floor, top: Int, open: Double) {
+        let d = f.door
+        guard d.x0.isFinite else { return }
+        let x0 = Int(d.x0), y0 = Int(d.y0) - top, dw = Int(d.x1 - d.x0), dh = Int(d.y1 - d.y0)
+        r.fill(x0 - 2, y0 - 2, dw + 4, dh + 2, warm, 0.18)
+        if open > 0 {
+            r.fill(x0, y0 + 2, dw, dh - 2, warm, Swift.min(1, 0.4 + open * 0.6))
+            r.fill(x0 + 2, y0, dw - 4, 2, warm, Swift.min(1, 0.4 + open * 0.6))
+            // the door swung back against the wall
+            r.fill(x0 + dw - 2, y0 + 2, 2, dh - 2, RGB("#5a341e"))
+            r.fill(x0 - 4, y0 - 4, dw + 8, dh + 6, warm, 0.12 * open)
+            return
+        }
+        r.fill(x0, y0 + 2, dw, dh - 2, RGB("#7a4a2c"))
+        r.fill(x0 + 2, y0, dw - 4, 2, RGB("#7a4a2c"))
+        r.fill(x0 + 1, y0 + 1, dw - 2, 1, RGB("#7a4a2c"))
+        r.fill(x0 + dw / 2, y0 + 1, 1, dh - 1, RGB("#5a341e"))
+        r.fill(x0 + dw - 4, y0 + dh / 2 + 1, 1, 1, gold)
+        r.fill(x0 + 3, y0 + 4, dw - 6, 3, warm, 0.55)
+    }
+
+    /// a cracked ledge: whole, shaking (about to go), or gone
+    static func crumble(_ r: inout Raster, _ c: Int, _ row: Int, top: Int, shake: Int) {
+        let x = c * 8 + shake, y = row * 8 - top
+        r.fill(x, y, 8, 1, crackHi)
+        r.fill(x, y + 1, 8, 2, crack)
+        r.fill(x, y + 3, 8, 1, crackLo)
+        r.fill(x + 2 + (c % 2) * 3, y + 1, 1, 1, crackLo)
+        r.fill(x + 3 + (c % 2) * 3, y + 2, 1, 1, crackLo)
+    }
+
+    /// bits of a ledge falling away, `k` (0 to 1) of the way down
+    static func debris(_ r: inout Raster, _ c: Int, _ row: Int, top: Int, k: Double) {
+        let x = c * 8, y = row * 8 - top + Int(k * 14)
+        for i in 0..<4 { r.fill(x + i * 2 + (i % 2), y + (i * 3) % 4, 1, 1, crack, 1 - k) }
+    }
+
+    /// a moving ledge: planks on an iron frame
+    static func mover(_ r: inout Raster, _ x: Int, _ y: Int, _ w: Int) {
+        plank(&r, x, y, w, 0)
+        r.fill(x, y + 3, w, 1, iron)
+        r.fill(x, y, 1, 4, ironHi)
+        r.fill(x + w - 1, y, 1, 4, ironHi)
+        r.fill(x + w / 2, y + 4, 1, 2, iron)
+    }
+
+    /// a star, twinkling (frame counts on)
+    static func star(_ r: inout Raster, _ cx: Int, _ cy: Int, frame: Int) {
+        let big = frame % 6 < 3
+        r.fill(cx - 2, cy - 2, 5, 5, warm, 0.18)
+        r.fill(cx, cy - 2, 1, 5, gold)
+        r.fill(cx - 2, cy, 5, 1, gold)
+        r.fill(cx - 1, cy - 1, 3, 3, gold)
+        r.fill(cx, cy, 1, 1, goldHi)
+        if big {
+            r.fill(cx, cy - 3, 1, 1, goldHi, 0.8)
+            r.fill(cx, cy + 3, 1, 1, goldHi, 0.8)
+            r.fill(cx - 3, cy, 1, 1, goldHi, 0.8)
+            r.fill(cx + 3, cy, 1, 1, goldHi, 0.8)
+        }
+    }
+
+    /// sparkles bursting out from a point, `k` (0 to 1) of the way through
+    static func burst(_ r: inout Raster, _ cx: Int, _ cy: Int, k: Double) {
+        let d = Int(4 + k * 16)
+        let a = Swift.max(0, 1 - k)
+        for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)] {
+            let far = dx != 0 && dy != 0 ? d * 3 / 4 : d
+            r.fill(cx + dx * far, cy + dy * far, 1, 1, goldHi, a)
+            r.fill(cx + dx * (far - 2), cy + dy * (far - 2), 1, 1, gold, a * 0.7)
+        }
+    }
+
+    /// the water from its surface (`surface`, in the view's rows) down: see-through blue, darker below, with a
+    /// bobbing line of foam and a few bubbles (frame counts on)
+    static func water(_ r: inout Raster, surface: Int, frame: Int) {
+        guard surface < r.h else { return }
+        let s = Swift.max(0, surface)
+        r.fill(0, s, r.w, r.h - s, water, 0.5)
+        if r.h - s > 10 { r.fill(0, s + 10, r.w, r.h - s - 10, waterDeep, 0.35) }
+        if surface >= 0 {
+            for x in 0..<r.w {
+                let bob = ((x + frame / 2) / 5) % 2
+                r.fill(x, surface - bob, 1, 1, foam, 0.9)
+                if (x + frame) % 11 == 0 { r.fill(x, surface + 2, 1, 1, foam, 0.5) }
+            }
+        }
+        for i in 0..<6 {
+            let bx = (i * 37 + 11) % r.w
+            let by = surface + 6 + ((i * 53 + 1000 - frame) % 40)
+            if by > surface + 2 && by < r.h { r.fill(bx, by, 1, 1, foam, 0.55) }
+        }
+    }
+
+    /// a splash where you went in
+    static func splash(_ r: inout Raster, _ x: Int, surface: Int, k: Double) {
+        let h = Int((1 - abs(2 * k - 1)) * 10)
+        for (i, dx) in [-4, -2, 0, 2, 4].enumerated() {
+            let up = h - abs(dx) - (i % 2)
+            if up > 0 { r.fill(x + dx, surface - up, 1, up, foam, 0.85) }
+        }
     }
 
     /// a climber: 6 × 12 pixels in their own colours (standing, mid-step, or in the air)
@@ -239,6 +364,9 @@ private final class TiedMemory {
     /// you fell: waiting for the host to start the floor again
     var waiting = false
     var hurtAt: Double = -100_000
+    /// (and where, if it was the water)
+    var splashAt: Double = -100_000
+    var splashX: Double = 0
     var cam: Double = .nan
     /// your person as drawn (sliding to where they last said)
     var shown: (x: Double, y: Double)?
@@ -246,6 +374,25 @@ private final class TiedMemory {
     var theirWalk: Double = 0
     var phase = ""
     var arts: [Int: Raster] = [:]
+    /// seconds into this try, as your climber has stepped it (kept in time with the host's clock)
+    var simT: Double = 0
+    /// the cracked ledges each of you has stood on (tileKey → seconds into the try)
+    var touched: [Int: Double] = [:]
+    /// the stars you've said you found, and the ones the host has (to hear your person's)
+    var sentStars = Set<Int>()
+    var seenGot: [Int] = []
+    /// for the sounds: your middle in the doorway, the thread tight, the next note up the thread, footsteps, the
+    /// water's warning, and whether it's started rising
+    var inDoor = false
+    var tight = false
+    var reelN = 0
+    var stepT: Double = 0
+    var warnAt: Double = -100_000
+    var rising = false
+    /// both at the door: when (this screen's clock), and where the two of you were
+    var clearAt: Double = -1
+    var clearFrom: (me: (x: Double, y: Double), them: (x: Double, y: Double)) = (me: (x: 0, y: 0), them: (x: 0, y: 0))
+    var shut = false
 
     var dir: Int { (right ? 1 : 0) - (left ? 1 : 0) }
 
@@ -271,16 +418,17 @@ private struct TiedBoard: View {
         let partner = place.theirName
         let f = Tied.floor(s?.floor ?? start.floor())
         LiveFrame(place: place, session: session, title: "Tied",
-                  howTo: "Climb the tower together, tied by a red thread. Hold ◀ ▶ to run and tap JUMP to jump. If one of you slips, the other holds the thread: tap JUMP to climb back up it. Reach the door together.",
+                  howTo: "Climb the flooding tower together, tied by a red thread. Hold ◀ ▶ to run and tap JUMP to jump. If one of you slips, the other holds the thread: tap JUMP to climb back up it. Find the stars, beat the water, reach the door together.",
                   playing: playing(s, f, partner), now: now,
                   outcome: { r in outcome(r, s) },
                   coop: { side in note(side, s, f) }) {
             poster(f)
         } content: {
             VStack(spacing: 8) {
-                ZStack {
+                ZStack(alignment: .top) {
                     tower(s, f).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    if let s, s.phase == "clear" { cleared(s) }
+                    if let s { starsFound(s, f) }
+                    if let s, s.phase == "clear", now - memory.clearAt > 1100 { cleared(s) }
                 }
                 controls(live: session.stage(now: now) == .play && s?.phase == "climb")
             }
@@ -293,16 +441,22 @@ private struct TiedBoard: View {
     private func playing(_ s: Tied.State?, _ f: Tied.Floor, _ partner: String) -> Text {
         let head = ("Floor \(f.index + 1) of \(Tied.floorCount) · \(f.name). ", true)
         let mem = memory
+        if now - mem.splashAt < 1500 { return say(head, ("Splash! The water got you: back to the start of the floor.", false)) }
         if now - mem.hurtAt < 1500 { return say(head, ("Ouch! Back to the start of the floor.", false)) }
+        if let s, s.phase == "climb" {
+            let gap = Tied.tideAt(f, mem.simT) - (mem.me.y + Tied.ch)
+            if mem.rising && gap < 40 { return say(head, ("The water’s right behind you! Climb!", false)) }
+        }
         if let s, let them = s.at[me.other], them.tries == s.tries {
             if Tied.hanging(mem.me, them.other) { return say(head, ("You’re hanging from the thread: tap JUMP to climb up it.", false)) }
             let mine = Tied.Other(x: mem.me.x, y: mem.me.y, g: mem.me.g)
             let theirs = Tied.Climber(x: them.x, y: them.y, vx: them.vx, vy: them.vy, g: them.g, f: them.f)
             if Tied.hanging(theirs, mine) { return say(head, ("Hold on! \(partner)’s hanging from the thread. Walk away from the edge.", false)) }
             if !f.plates.isEmpty && !Tied.gatesOpen(f, mine, them.other) {
-                return say(head, ("Stand on a gold plate to open the hatch.", false))
+                return say(head, ("Stand on a gold plate to open the gate.", false))
             }
         }
+        if !mem.rising, let s, s.phase == "climb" { return say(head, ("The water rises in a moment. ", false), (f.line, false)) }
         return say(head, (f.line, false))
     }
 
@@ -323,10 +477,24 @@ private struct TiedBoard: View {
         return p.g ? "climbing" : "in the air"
     }
 
+    /// the stars on this floor: found, or not yet
+    private func starsFound(_ s: Tied.State, _ f: Tied.Floor) -> some View {
+        HStack(spacing: 4) {
+            ForEach(0..<f.stars.count, id: \.self) { i in
+                Text("★").font(.px(16, 700)).foregroundStyle(s.got.contains(i) ? Color(hex: "#e2b359") : Color.white.opacity(0.25))
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(Color.black.opacity(0.35))
+        .padding(.top, 8)
+        .accessibilityLabel("\(s.got.count) of \(f.stars.count) stars found on this floor")
+    }
+
     /// before the game: the floor you'll start on
     private func poster(_ f: Tied.Floor) -> some View {
         VStack(spacing: 10) {
-            if let image = memory.art(f).image {
+            if let image = posterArt(f).image {
                 Image(decorative: image, scale: 1).resizable().interpolation(.none)
                     .aspectRatio(CGFloat(TiedArt.W) / CGFloat(f.height * 8), contentMode: .fit)
                     .frame(maxHeight: 320)
@@ -334,10 +502,19 @@ private struct TiedBoard: View {
             }
             Text(f.index == 0 ? "Floor 1 of \(Tied.floorCount): \(f.name)" : "Carrying on from floor \(f.index + 1) of \(Tied.floorCount): \(f.name)")
                 .font(.px(15, 700)).foregroundStyle(Color.paper)
-            Text(place.plusOpen ? "\(Tied.floorCount) floors to the top." : "The first \(Tied.freeFloors) floors are free; the rest come with Plus.")
+            Text(place.plusOpen ? "\(Tied.floorCount) floors to the top, and the water’s rising." : "The first \(Tied.freeFloors) floors are free; the rest come with Plus.")
                 .font(.pxSmall).foregroundStyle(Color.paper.opacity(0.75))
         }
         .padding(.vertical, 6)
+    }
+
+    /// the whole floor for the poster: its cracked and moving ledges and its stars too
+    private func posterArt(_ f: Tied.Floor) -> Raster {
+        var r = memory.art(f)
+        for row in 0..<f.height { for c in 0..<Tied.cols where f.at(c, row) == Tied.crumble { TiedArt.crumble(&r, c, row, top: 0, shake: 0) } }
+        for m in f.movers { TiedArt.mover(&r, Int(m.x), Int(m.y), Int(m.w)) }
+        for st in f.stars { TiedArt.star(&r, st.c * 8 + 4, st.r * 8 + 4, frame: 0) }
+        return r
     }
 
     /// both at the door: on to the next floor (or stop here)
@@ -345,8 +522,10 @@ private struct TiedBoard: View {
         let hostNow = session.hostTime(now)
         let secs = Swift.max(0, Int(((Tied.clearMs - (hostNow - s.phaseAt)) / 1000).rounded(.up)))
         let lastFree = s.floor + 1 >= Tied.freeFloors && !s.plus
+        let found = s.got.count
         return VStack(spacing: 10) {
             Text("Floor \(s.floor + 1) done!").font(.px(24, 700)).foregroundStyle(Color.inkSoft)
+            if found > 0 { Text(String(repeating: "★", count: found) + " \(found) of \(Tied.floor(s.floor).stars.count) stars").font(.px(15, 700)).foregroundStyle(Color(hex: "#b8892f")) }
             Text(lastFree ? "That’s the last free floor. Floors \(Tied.freeFloors + 1) to \(Tied.floorCount) come with Soultied Plus." : "Up to floor \(s.floor + 2) in \(secs)…")
                 .font(.pxSmall).foregroundStyle(Color.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
@@ -368,6 +547,7 @@ private struct TiedBoard: View {
         .padding(16)
         .pxBox(.paper, shadow: true)
         .padding(.horizontal, 24)
+        .padding(.top, 60)
         .transition(.scale(scale: 0.9).combined(with: .opacity))
     }
 
@@ -393,24 +573,51 @@ private struct TiedBoard: View {
         mem.at = t
         guard let s = session.state else { return }
         let f = Tied.floor(s.floor)
+        // seconds into this try, by the host's clock (the water and the moving ledges go by it)
+        var clock = (session.hostTime(t) - s.tryAt) / 1000
+        // (the screenshots: the water held a little way below where you start, in view)
+        if Launch.tiedShot {
+            let base = Double(f.height) * 8 + Tied.tideBelow
+            clock = Swift.min(clock, f.tide.wait + (base - (shotStart(f).y + Tied.ch + 64)) / f.tide.speed)
+        }
         if mem.floor != s.floor || mem.tries != s.tries {
             if mem.floor != s.floor { mem.cam = .nan }
             mem.floor = s.floor
             mem.tries = s.tries
-            mem.me = Tied.spawn(f, me)
+            mem.me = Launch.tiedShot ? shotStart(f) : Tied.spawn(f, me)
             mem.acc = 0
             mem.waiting = false
             mem.shown = nil
+            mem.simT = clock
+            mem.touched = [:]
+            mem.sentStars = []
+            mem.inDoor = false
+            mem.tight = false
+            mem.reelN = 0
+            mem.rising = false
         }
-        // a floor done, or the top
+        // a floor done, or the top: the two of you go in, the door shuts behind you
         if s.phase != mem.phase {
             if mem.phase == "climb" && (s.phase == "clear" || s.phase == "top") {
+                mem.clearAt = t
+                mem.clearFrom = (me: (x: mem.me.x, y: mem.me.y), them: mem.shown ?? (x: mem.me.x, y: mem.me.y))
+                mem.shut = false
                 Haptics.success()
-                Chiptune.shared.game(.goal)
+                Chiptune.shared.game(.chime)
             }
+            if s.phase == "climb" { mem.clearAt = -1 }
             if s.phase != "climb" { start.reached(s.reached) }
             mem.phase = s.phase
         }
+        if mem.clearAt >= 0 && !mem.shut && t - mem.clearAt > 750 {
+            mem.shut = true
+            Chiptune.shared.game(.shut)
+            Chiptune.shared.game(.goal)
+            Haptics.tap()
+        }
+        // a star your person found
+        for i in s.got where !mem.seenGot.contains(i) && !mem.sentStars.contains(i) { Chiptune.shared.game(.star) }
+        mem.seenGot = s.got
         let them = s.at[me.other].flatMap { $0.tries == s.tries ? $0 : nil }
         // your person, sliding to where they last said
         if let p = them {
@@ -422,6 +629,8 @@ private struct TiedBoard: View {
                 mem.shown = (x: p.x, y: p.y)
             }
             mem.theirWalk += abs(p.vx) * dt
+            // the cracked ledges under them start to go too
+            if p.g { touch(f, x: p.x, y: p.y) }
         }
         guard session.stage(now: t) == .play, s.phase == "climb", !mem.waiting else {
             mem.acc = 0
@@ -433,37 +642,131 @@ private struct TiedBoard: View {
             }
             return
         }
+        // the water starts to rise
+        if !mem.rising && clock >= f.tide.wait {
+            mem.rising = true
+            Chiptune.shared.game(.rise)
+        }
         let other = them?.other
         mem.acc += dt
+        // (kept in time with the host: a phone that fell behind catches up, one ahead waits)
+        if abs(mem.simT + mem.acc - clock) > 0.25 { mem.simT = clock - mem.acc }
         var steps = 0
         while mem.acc >= Tied.step && steps < 24 {
+            mem.simT += Tied.step
             let open = Tied.gatesOpen(f, Tied.Other(x: mem.me.x, y: mem.me.y, g: mem.me.g), other)
-            let o = Tied.stepClimber(f, mem.me, Tied.Input(dir: mem.dir, jump: mem.jump), other, open: open)
+            let env = Tied.Env(t: mem.simT, gone: Tied.crumbled(mem.touched, mem.simT))
+            let o = Tied.stepClimber(f, mem.me, Tied.Input(dir: mem.dir, jump: mem.jump), other, open: open, env: env)
             mem.jump = false
             mem.me = o.c
             mem.acc -= Tied.step
             steps += 1
             mem.walk += abs(o.c.vx) * Tied.step
-            if o.jumped { Chiptune.shared.game(.move) }
-            if o.sprang {
-                Chiptune.shared.game(.hit)
+            sounds(o, other)
+            for k in o.stand where crackable(k) {
+                mem.touched[k] = mem.simT
+                Chiptune.shared.game(.crackle)
+            }
+            if o.star >= 0 && !s.got.contains(o.star) && !mem.sentStars.contains(o.star) {
+                mem.sentStars.insert(o.star)
+                session.act(.star(o.star, tries: s.tries))
+                Chiptune.shared.game(.star)
                 Haptics.tap()
             }
             if o.hurt {
                 mem.waiting = true
                 mem.hurtAt = t
+                if o.drowned {
+                    mem.splashAt = t
+                    mem.splashX = o.c.x
+                    Chiptune.shared.game(.splash)
+                } else {
+                    Chiptune.shared.game(.ouch)
+                }
                 mem.me = Tied.spawn(f, me)
                 Haptics.soft()
-                Chiptune.shared.game(.miss)
                 session.act(.fall(tries: s.tries))
                 return
             }
         }
         if mem.acc > Tied.step * 4 { mem.acc = 0 }
+        // the water close behind you: a low warning
+        if mem.rising && Tied.tideAt(f, mem.simT) - (mem.me.y + Tied.ch) < 28 && t - mem.warnAt > 560 {
+            mem.warnAt = t
+            Chiptune.shared.game(.warn)
+            Haptics.soft()
+        }
         if t - mem.sent >= 66 {
             mem.sent = t
             session.act(.pos(Tied.Pos(mem.me, tries: s.tries)), fast: true)
         }
+    }
+
+    /// for the screenshots: standing on the fixed ledge nearest two-thirds of the way up, near a star if there is one
+    private func shotStart(_ f: Tied.Floor) -> Tied.Climber {
+        let want = f.height * 2 / 3
+        var best: (c: Int, r: Int)?
+        for r in 2..<f.height {
+            for c in 1..<(Tied.cols - 1) where f.at(c, r) == Tied.ledge && f.at(c, r - 1) == Tied.air && f.at(c, r - 2) == Tied.air {
+                if best == nil || abs(r - want) < abs(best!.r - want) { best = (c, r) }
+            }
+        }
+        guard let b = best else { return Tied.spawn(f, me) }
+        return Tied.Climber(x: Double(b.c) * 8 + 1, y: Double(b.r) * 8 - Tied.ch, f: me == .a ? 1 : -1)
+    }
+
+    /// whether a cracked ledge can start to go (it's not going already)
+    private func crackable(_ k: Int) -> Bool {
+        guard let at = memory.touched[k] else { return true }
+        return memory.simT - at >= Tied.crumbleAfter + Tied.crumbleBack
+    }
+
+    /// your person standing on cracked ledges: they start to go on this screen too
+    private func touch(_ f: Tied.Floor, x: Double, y: Double) {
+        let row = Int(((y + Tied.ch + 0.5) / 8).rounded(.down))
+        let c0 = Int((x / 8).rounded(.down)), c1 = Int(((x + Tied.cw - 0.01) / 8).rounded(.down))
+        guard c0 <= c1 else { return }
+        for c in c0...c1 where f.at(c, row) == Tied.crumble {
+            let k = Tied.tileKey(c, row)
+            if crackable(k) { memory.touched[k] = memory.simT }
+        }
+    }
+
+    /// what a step sounds like
+    private func sounds(_ o: Tied.StepOut, _ other: Tied.Other?) {
+        let mem = memory
+        if o.reeled {
+            Chiptune.shared.game(.reel(mem.reelN))
+            mem.reelN += 1
+        } else if o.jumped {
+            Chiptune.shared.game(.hop)
+        }
+        if o.landed {
+            Chiptune.shared.game(.land)
+            mem.reelN = 0
+        }
+        if o.sprang {
+            Chiptune.shared.game(.boing)
+            Haptics.tap()
+        }
+        if o.door && !mem.inDoor { Chiptune.shared.game(.chime) }
+        mem.inDoor = o.door
+        if o.c.g && abs(o.c.vx) > 20 {
+            mem.stepT += Tied.step
+            if mem.stepT > 0.2 {
+                mem.stepT = 0
+                Chiptune.shared.game(.footstep)
+            }
+        } else {
+            mem.stepT = 0.15
+        }
+        // the thread going tight with someone on the end of it
+        let tight = other.map { Tied.thread(o.c.x, o.c.y, $0, len: Tied.rope - o.c.reel).excess > 1 && (!o.c.g || !$0.g) } ?? false
+        if tight && !mem.tight {
+            Chiptune.shared.game(.twang)
+            Haptics.soft()
+        }
+        mem.tight = tight
     }
 
     /// the part of the tower you're in, with the two of you, the thread, the plates and the gates
@@ -480,17 +783,30 @@ private struct TiedBoard: View {
             .frame(maxHeight: .infinity, alignment: .bottom)
         }
         .overlay(Rectangle().strokeBorder(Color(hex: "#1b1411"), lineWidth: 4))
-        .accessibilityLabel("The tower. You and \(place.theirName), tied together by a red thread.")
+        .accessibilityLabel("The tower. You and \(place.theirName), tied together by a red thread, with the water rising below.")
     }
 
     private func picture(_ s: Tied.State?, _ f: Tied.Floor, viewH: Int, mem: TiedMemory) -> CGImage? {
         let art = mem.art(f)
         let H = art.h, W = art.w
-        let my = s == nil || mem.floor != f.index ? Tied.spawn(f, me) : mem.me
+        let frame = Int(now / 60)
+        let t = mem.simT
+        var my = s == nil || mem.floor != f.index ? Tied.spawn(f, me) : mem.me
         let theirSpawn = Tied.spawn(f, me.other)
-        let their = mem.shown.map { (x: $0.x, y: $0.y) } ?? (x: theirSpawn.x, y: theirSpawn.y)
-        // the camera: a little above you, between the two of you
-        let want = (my.y * 0.7 + their.y * 0.3) - Double(viewH) * 0.55
+        var their = mem.shown.map { (x: $0.x, y: $0.y) } ?? (x: theirSpawn.x, y: theirSpawn.y)
+        // going in through the door: the two of you walk to the middle of it, then the door shuts
+        let clearing = mem.clearAt >= 0 && s.map { $0.phase != "climb" } == true
+        let walkIn = clearing ? Swift.min(1, (now - mem.clearAt) / 650) : 0
+        if clearing {
+            let dx = (f.door.x0 + f.door.x1) / 2 - Tied.cw / 2, dy = f.door.y1 - Tied.ch
+            my.x = mem.clearFrom.me.x + (dx - 2 - mem.clearFrom.me.x) * walkIn
+            my.y = mem.clearFrom.me.y + (dy - mem.clearFrom.me.y) * walkIn
+            their = (x: mem.clearFrom.them.x + (dx + 2 - mem.clearFrom.them.x) * walkIn, y: mem.clearFrom.them.y + (dy - mem.clearFrom.them.y) * walkIn)
+        }
+        // the camera: a little above you, between the two of you (and the water in sight when it's close)
+        let tide = Tied.tideAt(f, t)
+        var want = (my.y * 0.7 + their.y * 0.3) - Double(viewH) * 0.55
+        if tide - my.y < Double(viewH) * 0.6 { want = Swift.max(want, tide - Double(viewH) * 0.82) }
         let maxTop = Double(Swift.max(0, H - viewH))
         let target = Swift.max(0, Swift.min(maxTop, want))
         if mem.cam.isNaN { mem.cam = target } else { mem.cam += (target - mem.cam) * 0.12 }
@@ -505,6 +821,29 @@ private struct TiedBoard: View {
             r.data.replaceSubrange(to..<(to + rows * W * 4), with: art.data[from..<(from + rows * W * 4)])
         }
         let off = top - pad
+        // the cracked ledges: whole, shaking, falling away, or gone (and back again)
+        for row in 0..<f.height where row * 8 - off > -8 && row * 8 - off < viewH {
+            for c in 0..<Tied.cols where f.at(c, row) == Tied.crumble {
+                let k = Tied.tileKey(c, row)
+                let since = mem.touched[k].map { t - $0 } ?? -1
+                if since < 0 || since >= Tied.crumbleAfter + Tied.crumbleBack {
+                    TiedArt.crumble(&r, c, row, top: off, shake: 0)
+                } else if since < Tied.crumbleAfter {
+                    TiedArt.crumble(&r, c, row, top: off, shake: frame % 2 == 0 ? 1 : -1)
+                } else if since < Tied.crumbleAfter + 0.35 {
+                    TiedArt.debris(&r, c, row, top: off, k: (since - Tied.crumbleAfter) / 0.35)
+                }
+            }
+        }
+        // the moving ledges
+        for m in f.movers {
+            let p = Tied.moverAt(m, t)
+            TiedArt.mover(&r, Int(p.x.rounded()), Int(p.y.rounded()) - off, Int(m.w))
+        }
+        // the stars not found yet
+        for (i, st) in f.stars.enumerated() where !(s?.got.contains(i) ?? false) && !mem.sentStars.contains(i) {
+            TiedArt.star(&r, st.c * 8 + 4, st.r * 8 + 4 - off, frame: frame + i * 2)
+        }
         // the plates and gates, as they are now
         let them = s.flatMap { st in st.at[me.other].flatMap { $0.tries == st.tries ? $0 : nil } }
         let open = Tied.gatesOpen(f, Tied.Other(x: my.x, y: my.y, g: my.g), them?.other)
@@ -514,15 +853,33 @@ private struct TiedBoard: View {
             TiedArt.plate(&r, p.c, p.r, pressed: on, top: off)
         }
         for gt in f.gates { TiedArt.gate(&r, gt.c, gt.r, open: open, top: off) }
-        // the thread, then your person, then you
-        TiedArt.thread(&r, my.x + Tied.cw / 2, my.y + 6, their.x + Tied.cw / 2, their.y + 6, top: Double(off))
-        let theirPose = them.map { $0.g ? (abs($0.vx) > 5 ? (Int(mem.theirWalk / 5) % 2 == 0 ? 1 : 0) : 0) : 2 } ?? 0
-        TiedArt.climber(&r, Int(their.x.rounded()), Int(their.y.rounded()) - off, look: place.seatLook(me.other), facing: them?.f ?? theirSpawn.f, pose: theirPose)
-        let myPose = my.g ? (abs(my.vx) > 5 ? (Int(mem.walk / 5) % 2 == 0 ? 1 : 0) : 0) : 2
-        // (a blink after a fall)
-        if now - mem.hurtAt > 600 || Int(now / 90) % 2 == 0 {
-            TiedArt.climber(&r, Int(my.x.rounded()), Int(my.y.rounded()) - off, look: place.seatLook(me), facing: my.f, pose: myPose)
+        // the door: open while you go in, shut behind you with a burst of sparkles
+        if clearing {
+            let since = now - mem.clearAt
+            TiedArt.door(&r, f, top: off, open: since < 750 ? 1 : 0)
+            if since > 700 && since < 1500 {
+                TiedArt.burst(&r, Int((f.door.x0 + f.door.x1) / 2), Int((f.door.y0 + f.door.y1) / 2) - off, k: (since - 700) / 800)
+            }
+        } else if let st = s, st.phase == "climb", mem.inDoor || (them.map { Tied.inDoor(f, $0) } ?? false) {
+            // one of you is there: the door stands open, waiting
+            TiedArt.door(&r, f, top: off, open: 0.6)
         }
+        // the thread, then your person, then you (gone through the door once it shuts)
+        let inside = clearing && now - mem.clearAt > 700
+        if !inside {
+            TiedArt.thread(&r, my.x + Tied.cw / 2, my.y + 6, their.x + Tied.cw / 2, their.y + 6, top: Double(off))
+            let theirPose = clearing ? (Int(now / 120) % 2) : them.map { $0.g ? (abs($0.vx) > 5 ? (Int(mem.theirWalk / 5) % 2 == 0 ? 1 : 0) : 0) : 2 } ?? 0
+            TiedArt.climber(&r, Int(their.x.rounded()), Int(their.y.rounded()) - off, look: place.seatLook(me.other), facing: them?.f ?? theirSpawn.f, pose: theirPose)
+            let myPose = clearing ? (Int(now / 120) % 2) : my.g ? (abs(my.vx) > 5 ? (Int(mem.walk / 5) % 2 == 0 ? 1 : 0) : 0) : 2
+            // (a blink after a fall)
+            if now - mem.hurtAt > 600 || Int(now / 90) % 2 == 0 {
+                TiedArt.climber(&r, Int(my.x.rounded()), Int(my.y.rounded()) - off, look: place.seatLook(me), facing: my.f, pose: myPose)
+            }
+        }
+        // the water, over everything below its surface
+        let surface = Int(tide.rounded()) - off
+        TiedArt.water(&r, surface: surface, frame: frame)
+        if now - mem.splashAt < 600 { TiedArt.splash(&r, Int(mem.splashX) + 3, surface: surface, k: (now - mem.splashAt) / 600) }
         return r.image
     }
 }

@@ -196,9 +196,9 @@ jobs:
           shot kitchen -demo -game kitchen -invite
           # Tied: before the climb, then the first floor, the hatch and the roof, live with the demo room's partner
           shot tied-poster -demo -game tied
-          shot tied -demo -game tied -invite
-          shot tied-hatch -demo -game tied -invite -tiedFloor 3
-          shot tied-roof -demo -game tied -invite -tiedFloor 9
+          shot tied -demo -game tied -invite -tiedShot
+          shot tied-hatch -demo -game tied -invite -tiedFloor 3 -tiedShot
+          shot tied-roof -demo -game tied -invite -tiedFloor 9 -tiedShot
           shot escape -demo -escape
           shot escape-attic -demo -escape attic -escapeStep 1 -escapeOpen trunk
           shot escape-music -demo -escape attic -escapeStep 3 -escapeOpen musicbox
@@ -309,7 +309,7 @@ jobs:
             xcrun simctl io "$dev" screenshot "$raw/$name.png"
           }
           store home -demo -tab home -theme christmas
-          store tied -demo -game tied -invite -theme christmas
+          store tied -demo -game tied -invite -tiedShot -theme christmas
           store watch -demo -tab watch -theme christmas
           store letters -demo -tab letters -theme christmas
           store play -demo -tab play -theme christmas

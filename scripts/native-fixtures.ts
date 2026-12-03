@@ -23,7 +23,7 @@ import { COUNTDOWN_MS, type LiveDef, seeded } from '../src/games/live/lobby';
 import { DH, DW, OLD_DH, OLD_DW, WORDS, brushLine, brushSize, fillCells, fullCanvas, fullOps, judge, packCells, pickChoices } from '../src/games/doodle';
 import { COASTERS } from '../src/games/coasters';
 import { KITCHEN } from '../src/games/kitchen';
-import { CH, CW, CLEAR_MS, FLOORS, STEP, floorAt, gatesOpen, spawnOf, stepClimber, tiedRules, type Climber, type Other, type TiedAct, type TiedOptions, type TiedState } from '../src/games/tied';
+import { CH, CLEAR_MS, CW, FLOORS, STEP, crumbled, floorAt, gatesOpen, moverOut, spawnOf, stepClimber, tideAt, tiedRules, type Climber, type Other, type TiedAct, type TiedOptions, type TiedState } from '../src/games/tied';
 import { ROOMS } from '../src/escape/rooms';
 import { Scene } from '../src/escape/scene';
 import { RECORD_MS, shelf, startFor, whereAt } from '../src/music/records';
@@ -1011,13 +1011,40 @@ const ranks = {
 };
 
 // Tied: every floor as the game reads it; climbers run and jump with made-up inputs (with and without someone
-// on the other end of the thread), written down every few steps; and climbs as the host keeps them
+// on the other end of the thread, some time into the try, with some cracked ledges gone), written down every few
+// steps; and climbs as the host keeps them
 const tiedFloors = FLOORS.map((_, i) => {
   const f = floorAt(i);
-  return { name: f.name, rows: f.rows, spawn: f.spawn, door: f.door, plates: f.plates.map((p) => [p.c, p.r]), gates: f.gates.map((g) => [g.c, g.r]) };
+  return {
+    name: f.name,
+    rows: f.rows,
+    spawn: f.spawn,
+    door: f.door,
+    plates: f.plates.map((p) => [p.c, p.r]),
+    gates: f.gates.map((g) => [g.c, g.r]),
+    stars: f.stars.map((s) => [s.c, s.r]),
+    movers: f.movers,
+    tide: f.tide,
+  };
 });
-const tiedRuns: Array<{ floor: number; seat: Seat; other: Other | null; inputs: string; marks: Array<Record<string, unknown>>; start?: Climber }> = [];
-for (let run = 0; run < 36; run++) {
+// (onHurt: after a fall, start again where the run began, stop, or carry on)
+type TiedRun = { floor: number; seat: Seat; other: Other | null; t0: number; gone: number[]; inputs: string; marks: Array<Record<string, unknown>>; start: Climber; onHurt: 'restart' | 'stop' | 'go' };
+const tiedRuns: TiedRun[] = [];
+const tiedMark = (i: number, c: Climber, o: ReturnType<typeof stepClimber>, open: boolean) => ({
+  i,
+  c: { ...c },
+  hurt: o.hurt,
+  drowned: o.drowned,
+  door: o.door,
+  star: o.star,
+  stand: o.stand,
+  jumped: o.jumped,
+  reeled: o.reeled,
+  landed: o.landed,
+  sprang: o.sprang,
+  open,
+});
+for (let run = 0; run < 45; run++) {
   const fi = run % FLOORS.length;
   const f = floorAt(fi);
   const seat: Seat = run % 2 ? 'b' : 'a';
@@ -1025,6 +1052,11 @@ for (let run = 0; run < 36; run++) {
   // your person: nowhere, standing at their start, or up on a ledge above you
   const k = run % 3;
   const other: Other | null = k === 0 ? null : k === 1 ? { x: sp.x, y: sp.y, g: true } : { x: sp.x + 8 * (int(5) - 2), y: sp.y - 8 * (3 + int(4)), g: int(2) === 0 };
+  // some time into the try (the ledges have moved, the water may be up), and some cracked ledges already gone
+  const t0 = int(4) + int(10) / 10;
+  const cracked: number[] = [];
+  f.rows.forEach((row, rr) => [...row].forEach((ch, cc) => ch === '~' && cracked.push(rr * 20 + cc)));
+  const gone = cracked.filter(() => r() < 0.3);
   let inputs = '';
   while (inputs.length < 900) {
     const len = 10 + int(50);
@@ -1035,37 +1067,67 @@ for (let run = 0; run < 36; run++) {
     }
   }
   inputs = inputs.slice(0, 900);
-  let c: Climber = spawnOf(f, seat);
+  // (two in three start on a ledge in the top half, clear of the water)
+  const tops: Array<[number, number]> = [];
+  for (let rr = 2; rr < f.height / 2; rr++) {
+    for (let cc = 1; cc < 19; cc++) if ('=#~'.includes(f.rows[rr][cc]) && f.rows[rr - 1][cc] === '.' && f.rows[rr - 2][cc] === '.') tops.push([cc, rr]);
+  }
+  const top = tops[int(tops.length)];
+  const start: Climber = run % 3 === 0 ? spawnOf(f, seat) : { ...spawnOf(f, seat), x: top[0] * 8 + 1, y: top[1] * 8 - CH };
+  let c: Climber = { ...start };
   const marks: Array<Record<string, unknown>> = [];
   for (let i = 0; i < inputs.length; i++) {
     const ch = inputs[i];
     const dir = ch === 'l' || ch === 'L' ? -1 : ch === 'r' || ch === 'R' ? 1 : 0;
     const jump = ch === 'L' || ch === 'R' || ch === 'J';
     const open = gatesOpen(f, c, other);
-    const o = stepClimber(f, c, { dir, jump }, other, open);
+    const o = stepClimber(f, c, { dir, jump }, other, open, { t: t0 + (i + 1) * STEP, gone });
     c = o.c;
-    const ev = o.hurt || o.door || o.jumped || o.landed || o.sprang;
-    if (i % 15 === 14 || ev) marks.push({ i, c: { ...c }, hurt: o.hurt, door: o.door, jumped: o.jumped, landed: o.landed, sprang: o.sprang, open });
-    if (o.hurt) c = spawnOf(f, seat);
+    const ev = o.hurt || o.door || o.jumped || o.landed || o.sprang || o.star >= 0 || o.stand.length > 0;
+    if (i % 15 === 14 || ev) marks.push(tiedMark(i, c, o, open));
+    if (o.hurt) c = { ...start };
   }
-  tiedRuns.push({ floor: fi, seat, other, inputs, marks });
+  tiedRuns.push({ floor: fi, seat, other, t0, gone, inputs, marks, start, onHurt: 'restart' });
+}
+// riding the moving ledges: standing on each one (and walking off it) through a whole trip
+for (const fi of [3, 4, 7, 8]) {
+  const f = floorAt(fi);
+  f.movers.forEach((m, mi) => {
+    const t0 = 0.5 + mi * 0.7;
+    const at = { x: m.x + m.dx * moverOut(m, t0), y: m.y + m.dy * moverOut(m, t0) };
+    const start: Climber = { ...spawnOf(f, 'a'), x: at.x + 4, y: at.y - CH, on: mi };
+    let c: Climber = { ...start };
+    const inputs = '.'.repeat(240) + 'r'.repeat(30) + 'J' + '.'.repeat(120) + 'l'.repeat(40) + '.'.repeat(100);
+    const marks: Array<Record<string, unknown>> = [];
+    for (let i = 0; i < inputs.length; i++) {
+      const ch = inputs[i];
+      const open = gatesOpen(f, c, null);
+      const o = stepClimber(f, c, { dir: ch === 'l' ? -1 : ch === 'r' ? 1 : 0, jump: ch === 'J' }, null, open, { t: t0 + (i + 1) * STEP, gone: [] });
+      c = o.c;
+      if (i % 8 === 7 || o.jumped || o.landed || o.hurt) marks.push(tiedMark(i, c, o, open));
+      if (o.hurt) break;
+    }
+    tiedRuns.push({ floor: fi, seat: 'a', other: null, t0, gone: [], inputs, marks, start, onHurt: 'stop' });
+  });
 }
 // slipping off a ledge while your person stands on it: you hang from the thread, swing, and climb back up
 {
-  const f = floorAt(1);
-  const other: Other = { x: 10 * 8 + 1, y: 14 * 8 - CH, g: true };
-  let c: Climber = { ...spawnOf(f, 'b'), x: 11 * 8 + 1, y: 14 * 8 - CH };
+  const f = floorAt(0);
+  const other: Other = { x: 7 * 8 + 1, y: 36 * 8 - CH, g: true };
+  const start: Climber = { ...spawnOf(f, 'b'), x: 8 * 8 + 1, y: 36 * 8 - CH };
+  let c: Climber = { ...start };
   const inputs = 'r'.repeat(90) + '.'.repeat(60) + 'l'.repeat(80) + ('J' + 'l'.repeat(23)).repeat(10) + '.'.repeat(60);
   const marks: Array<Record<string, unknown>> = [];
-  const start = { ...c };
   for (let i = 0; i < inputs.length; i++) {
     const ch = inputs[i];
-    const o = stepClimber(f, c, { dir: ch === 'l' ? -1 : ch === 'r' ? 1 : 0, jump: ch === 'J' }, other, false);
+    const o = stepClimber(f, c, { dir: ch === 'l' ? -1 : ch === 'r' ? 1 : 0, jump: ch === 'J' }, other, false, { t: (i + 1) * STEP, gone: [] });
     c = o.c;
-    if (i % 10 === 9 || o.jumped || o.landed || o.hurt) marks.push({ i, c: { ...c }, hurt: o.hurt, door: o.door, jumped: o.jumped, landed: o.landed, sprang: o.sprang, open: false });
+    if (i % 10 === 9 || o.jumped || o.landed || o.hurt) marks.push(tiedMark(i, c, o, false));
   }
-  tiedRuns.push({ floor: 1, seat: 'b', other, inputs, marks, start } as (typeof tiedRuns)[number]);
+  tiedRuns.push({ floor: 0, seat: 'b', other, t0: 0, gone: [], inputs, marks, start, onHurt: 'go' });
 }
+// cracked ledges going and coming back
+const tiedCrumbles = [0, 0.2, 0.44, 0.45, 1.2, 3.44, 3.45, 3.46, 5].map((t) => ({ t, gone: crumbled(new Map([[41, 0], [57, 0.3], [100, 1]]), t) }));
 // climbs, as the host keeps them: the moves, the clock, and the game after each
 type TiedOp = { op: 'init' | 'act' | 'tick' | 'bot'; t: number; seat?: Seat; a?: TiedAct | null; s: TiedState };
 const tiedGames: Array<{ opts: TiedOptions; ops: TiedOp[]; result: unknown }> = [];
@@ -1095,6 +1157,11 @@ const tiedScript = (opts: TiedOptions, script: (go: (op: 'act' | 'tick' | 'bot',
 };
 // the free floors, then the Plus ones locked
 tiedScript({ plus: false, from: 0, demo: false }, (go) => {
+  go('act', 'a', { k: 'star', i: 1, tries: 0 });
+  go('act', 'b', { k: 'star', i: 1, tries: 0 });
+  go('act', 'b', { k: 'star', i: 0, tries: 3 });
+  go('act', 'b', { k: 'star', i: 9, tries: 0 });
+  go('act', 'b', { k: 'star', i: 0, tries: 0 });
   let s = go('act', 'a', { k: 'pos', p: { ...doorPos(0, 0), y: 150 } });
   s = go('act', 'b', { k: 'pos', p: { ...doorPos(0, 0), x: 30, y: 180 } });
   go('tick');
@@ -1141,7 +1208,7 @@ tiedScript({ plus: true, from: 0, demo: true }, (go) => {
   go('act', 'a', { k: 'fall', tries: 0 });
   go('bot', 'b');
 });
-const tied = { step: STEP, floors: tiedFloors, runs: tiedRuns, games: tiedGames };
+const tied = { step: STEP, floors: tiedFloors, runs: tiedRuns, games: tiedGames, crumbles: tiedCrumbles, tides: FLOORS.map((_, i) => [0, 2, 4.5, 9, 30].map((t) => tideAt(floorAt(i), t))) };
 
 const out = process.argv[2] || 'native-fixtures.json';
 writeFileSync(out, JSON.stringify({ houseRules, cards, days, hashes, rngSeq, streaks, demo, same, chapters, games, live, doodle: { judges, brushes, fills, choices, games: doodles, olds, sizes }, coasters: coasterSteps, escape, record, watch: { looks, ...watch }, wall: { doodles: wallDoodles }, room: { scenes: roomScenes, fires, visits, seasons }, snaps, recaps: { cases: recaps, months: recapMonths }, wheres, buckets, voices, carromFrames, ranks, pet: { docs: pets, ...petWords }, tapes, tied }));

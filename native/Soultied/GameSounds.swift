@@ -26,6 +26,10 @@ enum GameSound {
     case bell
     /// Kitchen Rush
     case pick, chop, plop, cook, serve
+    /// Tied: a jump, a landing, a footstep, a spring, climbing the thread (each pull a note higher), the thread
+    /// going tight, a star, a cracked ledge going, the water rising (and too close), a splash, the spikes, your
+    /// middle in the doorway, and the door shutting behind you both
+    case hop, land, footstep, boing, reel(Int), twang, star, crackle, rise, warn, splash, ouch, chime, shut
 }
 
 extension Chiptune {
@@ -80,6 +84,45 @@ extension Chiptune {
             tone(1047, 0.08, 0, .triangle, 0.03)
             tone(1319, 0.08, 0.07, .triangle, 0.03)
             tone(1568, 0.18, 0.14, .triangle, 0.03)
+        case .hop:
+            slide(330, 560, 0.08, 0, .triangle, 0.022)
+        case .land:
+            tone(150, 0.035, 0, .square, 0.012)
+            tone(95, 0.05, 0.005, .triangle, 0.02)
+        case .footstep:
+            tone(170 + Double.random(in: 0..<40), 0.014, 0, .square, 0.005)
+        case .boing:
+            slide(220, 880, 0.2, 0, .triangle, 0.032)
+            slide(440, 1320, 0.12, 0.03, .square, 0.009)
+        case .reel(let n):
+            let notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5]
+            let f = notes[((n % notes.count) + notes.count) % notes.count]
+            tone(f, 0.07, 0, .triangle, 0.026)
+            tone(f * 2, 0.03, 0, .square, 0.006)
+        case .twang:
+            slide(196, 147, 0.16, 0, .sawtooth, 0.014)
+        case .star:
+            for (i, f) in [1568.0, 2093, 2637, 3136].enumerated() { tone(f, 0.08, Double(i) * 0.05, .triangle, 0.022) }
+        case .crackle:
+            for i in 0..<4 { tone(2200 + Double((i * 331) % 900), 0.015, Double(i) * 0.03, .square, 0.006) }
+            tone(110, 0.06, 0.1, .square, 0.012)
+        case .rise:
+            slide(80, 140, 0.7, 0, .triangle, 0.034)
+            slide(120, 210, 0.7, 0.05, .triangle, 0.016)
+        case .warn:
+            tone(110, 0.12, 0, .square, 0.016)
+            tone(104, 0.12, 0.14, .square, 0.012)
+        case .splash:
+            for i in 0..<8 { tone(1700 + Double((i * 613) % 1500), 0.025, Double(i) * 0.018, .square, 0.006) }
+            slide(520, 150, 0.32, 0, .triangle, 0.03)
+        case .ouch:
+            slide(520, 200, 0.25, 0, .square, 0.016)
+        case .chime:
+            tone(1318.5, 0.25, 0, .triangle, 0.03)
+            tone(1975.5, 0.3, 0.06, .triangle, 0.018)
+        case .shut:
+            tone(98, 0.1, 0, .square, 0.028)
+            tone(65, 0.2, 0.04, .triangle, 0.034)
         }
     }
 }

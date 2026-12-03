@@ -1,8 +1,8 @@
 import XCTest
 @testable import SoultiedCore
 
-/// Tied: the floors, a climber's every step and the host's rules, against src/games/tied.ts
-/// (scripts/native-fixtures.ts writes them down).
+/// Tied: the floors, a climber's every step, the water, the crumbling ledges and the host's rules, against
+/// src/games/tied.ts (scripts/native-fixtures.ts writes them down).
 final class TiedTests: XCTestCase {
     func fixtures() throws -> Doc {
         guard let d = LettersTests.fx?["tied"] as? Doc else { throw XCTSkip("no fixtures (set SOULTIED_FIXTURES)") }
@@ -13,6 +13,8 @@ final class TiedTests: XCTestCase {
         let d = try! JSONSerialization.data(withJSONObject: ["v": v], options: [.sortedKeys, .fragmentsAllowed])
         return String(decoding: d, as: UTF8.self)
     }
+
+    func ints(_ raw: Any?) -> [Int] { ((raw as? [Any]) ?? []).map { ($0 as! NSNumber).intValue } }
 
     func testTheFloorsAreTheWebsites() throws {
         let fx = try fixtures()
@@ -32,25 +34,54 @@ final class TiedTests: XCTestCase {
             XCTAssertEqual([f.door.x0, f.door.y0, f.door.x1, f.door.y1], [d.num("x0")!, d.num("y0")!, d.num("x1")!, d.num("y1")!], "floor \(i + 1) door")
             XCTAssertEqual(f.plates.map { [$0.c, $0.r] }, (w["plates"] as! [[Any]]).map { $0.map { ($0 as! NSNumber).intValue } }, "floor \(i + 1) plates")
             XCTAssertEqual(f.gates.map { [$0.c, $0.r] }, (w["gates"] as! [[Any]]).map { $0.map { ($0 as! NSNumber).intValue } }, "floor \(i + 1) gates")
+            XCTAssertEqual(f.stars.map { [$0.c, $0.r] }, (w["stars"] as! [[Any]]).map { $0.map { ($0 as! NSNumber).intValue } }, "floor \(i + 1) stars")
+            let tide = w.map("tide")
+            XCTAssertEqual(f.tide.wait, tide.num("wait"), "floor \(i + 1) tide")
+            XCTAssertEqual(f.tide.speed, tide.num("speed"), "floor \(i + 1) tide")
+            let movers = w["movers"] as! [Doc]
+            XCTAssertEqual(f.movers.count, movers.count, "floor \(i + 1) movers")
+            for (m, wm) in zip(f.movers, movers) {
+                XCTAssertEqual([m.x, m.y, m.w, m.dx, m.dy, m.period, m.phase],
+                               ["x", "y", "w", "dx", "dy", "period", "phase"].map { wm.num($0)! }, "floor \(i + 1) mover")
+            }
+        }
+    }
+
+    /// the water, and the crumbling ledges going and coming back
+    func testTheWaterAndTheCrumbles() throws {
+        let fx = try fixtures()
+        let tides = fx["tides"] as! [[Any]]
+        for (i, row) in tides.enumerated() {
+            for (t, want) in zip([0, 2, 4.5, 9, 30], row) {
+                XCTAssertEqual(Tied.tideAt(Tied.floor(i), t), (want as! NSNumber).doubleValue, accuracy: 1e-9, "floor \(i + 1) water at \(t)")
+            }
+        }
+        let touched: [Int: Double] = [41: 0, 57: 0.3, 100: 1]
+        for c in fx["crumbles"] as! [Doc] {
+            XCTAssertEqual(Tied.crumbled(touched, c.num("t")!).sorted(), ints(c["gone"]), "crumbled at \(c.num("t")!)")
         }
     }
 
     func climber(_ raw: Any?) -> Tied.Climber {
         let d = raw as! Doc
-        return Tied.Climber(x: d.num("x")!, y: d.num("y")!, vx: d.num("vx")!, vy: d.num("vy")!, g: d.bool("g"), f: d.num("f")!, coy: d.num("coy")!, buf: d.num("buf")!, reel: d.num("reel")!)
+        return Tied.Climber(x: d.num("x")!, y: d.num("y")!, vx: d.num("vx")!, vy: d.num("vy")!, g: d.bool("g"), f: d.num("f")!,
+                            coy: d.num("coy")!, buf: d.num("buf")!, reel: d.num("reel")!, on: d.int("on") ?? -1)
     }
 
     /// a climber runs and jumps through a floor, step by step, exactly as on the website
     func testEveryStepIsTheWebsites() throws {
         let fx = try fixtures()
         let runs = fx["runs"] as! [Doc]
-        XCTAssertGreaterThan(runs.count, 30)
+        XCTAssertGreaterThan(runs.count, 40)
         var compared = 0
         for (n, run) in runs.enumerated() {
             let f = Tied.floor(run.int("floor")!)
             let seat = Side(rawValue: run.str("seat")!)!
             let other: Tied.Other? = (run["other"] as? Doc).map { Tied.Other(x: $0.num("x")!, y: $0.num("y")!, g: $0.bool("g")) }
-            var c = run["start"].map { climber($0) } ?? Tied.spawn(f, seat)
+            let start = climber(run["start"])
+            var c = start
+            let t0 = run.num("t0") ?? 0
+            let gone = Set(ints(run["gone"]))
             let inputs = Array(run.str("inputs")!)
             var marks = (run["marks"] as! [Doc]).makeIterator()
             var mark = marks.next()
@@ -59,23 +90,29 @@ final class TiedTests: XCTestCase {
                 let dir = ch == "l" || ch == "L" ? -1 : ch == "r" || ch == "R" ? 1 : 0
                 let jump = ch == "L" || ch == "R" || ch == "J"
                 let open = Tied.gatesOpen(f, Tied.Other(x: c.x, y: c.y, g: c.g), other)
-                let o = Tied.stepClimber(f, c, Tied.Input(dir: dir, jump: jump), other, open: open)
+                let o = Tied.stepClimber(f, c, Tied.Input(dir: dir, jump: jump), other, open: open, env: Tied.Env(t: t0 + Double(i + 1) * Tied.step, gone: gone))
                 c = o.c
                 if let m = mark, m.int("i") == i {
                     compared += 1
                     let w = climber(m["c"])
                     let close = [c.x - w.x, c.y - w.y, c.vx - w.vx, c.vy - w.vy, c.coy - w.coy, c.buf - w.buf, c.reel - w.reel, c.f - w.f].allSatisfy { abs($0) < 1e-9 }
-                    if !close || c.g != w.g || o.hurt != m.bool("hurt") || o.door != m.bool("door") || o.jumped != m.bool("jumped") || o.landed != m.bool("landed") || o.sprang != m.bool("sprang") || open != m.bool("open") {
-                        problem = "run \(n) (floor \(f.index + 1)) step \(i): \(c) hurt \(o.hurt) door \(o.door) jumped \(o.jumped) landed \(o.landed) open \(open), want \(m)"
+                    if !close || c.g != w.g || c.on != w.on || o.hurt != m.bool("hurt") || o.drowned != m.bool("drowned") || o.door != m.bool("door")
+                        || o.star != m.int("star") || o.stand != ints(m["stand"]) || o.jumped != m.bool("jumped") || o.reeled != m.bool("reeled")
+                        || o.landed != m.bool("landed") || o.sprang != m.bool("sprang") || open != m.bool("open") {
+                        problem = "run \(n) (floor \(f.index + 1)) step \(i): \(c) hurt \(o.hurt) drowned \(o.drowned) door \(o.door) star \(o.star) stand \(o.stand) jumped \(o.jumped) landed \(o.landed) open \(open), want \(m)"
                         break
                     }
                     mark = marks.next()
                 }
-                if o.hurt { c = Tied.spawn(f, seat) }
+                if o.hurt {
+                    // after a fall: start again where the run began, stop, or carry on (as the fixture says)
+                    if run.str("onHurt") == "stop" { break }
+                    if run.str("onHurt") == "restart" { c = start }
+                }
             }
             if let problem { XCTFail(problem) } else if mark != nil { XCTFail("run \(n): marks left over") }
         }
-        XCTAssertGreaterThan(compared, 1000)
+        XCTAssertGreaterThan(compared, 5000)
     }
 
     /// whole climbs as the host keeps them

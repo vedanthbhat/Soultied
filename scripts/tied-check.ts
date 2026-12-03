@@ -1,107 +1,93 @@
 /**
- * Can every floor of Tied be climbed? For each floor, this tries jumps from every ledge with the game's own
- * arithmetic (src/games/tied.ts): running or standing, holding left, right or neither, letting go after a while,
- * or walking off the edge, and follows where each one lands. One climber, no thread. It says whether the door
- * can be reached with the gates open, and (on floors with plates) that it can't while they're shut but a plate can.
+ * Can every floor of Tied be climbed before the water? For each floor this plays one climber with the game's own
+ * arithmetic (src/games/tied.ts), trying every input (run left, right or neither, with or without a jump) a
+ * fifteenth of a second at a time and keeping the most promising few hundred climbers each time (the highest,
+ * spread across the floor). The water rises and the ledges move and crumble as they do in the game; the gates
+ * are taken as open (your person on a plate). It says how soon one climber can reach the door, how long the
+ * water gives you (two of you on a thread are slower), and whether each star can be reached. On floors with gates
+ * it checks the door can't be reached with them shut.
  *
  *   npx tsx scripts/tied-check.ts        every floor
  *   npx tsx scripts/tied-check.ts 4      just the fifth
  */
-import { CH, COLS, CW, FLOORS, RUN, TILE, floorAt, stepClimber, tileAt, type Climber, type Floor } from '../src/games/tied';
+import { CH, CW, FLOORS, STEP, TILE, crumbled, floorAt, spawnOf, starAt, stepClimber, tideAt, type Climber, type Floor } from '../src/games/tied';
 
-interface Seg {
-  r: number;
-  c0: number;
-  c1: number;
+interface Node {
+  c: Climber;
+  t: number;
+  touched: Map<number, number>;
 }
 
-function solidUnder(t: string, open: boolean) {
-  return t === '#' || t === '=' || (t === 'G' && !open);
-}
-function passable(t: string, open: boolean) {
-  return t !== '#' && !(t === 'G' && !open);
-}
+const MACRO = 8;
+const ACTIONS: Array<[number, boolean]> = [
+  [-1, false], [0, false], [1, false],
+  [-1, true], [0, true], [1, true],
+];
 
-/** the stretches of floor you can stand on: air (and room for your head) over something solid */
-function segments(f: Floor, open: boolean): Seg[] {
-  const out: Seg[] = [];
-  for (let r = 1; r < f.height; r++) {
-    let start = -1;
-    for (let c = 0; c <= COLS; c++) {
-      const ok = c < COLS && tileAt(f, c, r) !== 'S' && passable(tileAt(f, c, r), open) && passable(tileAt(f, c, r - 1), open) && solidUnder(tileAt(f, c, r + 1), open) && tileAt(f, c, r) !== '^';
-      if (ok && start < 0) start = c;
-      if (!ok && start >= 0) {
-        out.push({ r, c0: start, c1: c - 1 });
-        start = -1;
-      }
-    }
-  }
-  return out;
-}
-
-function segOf(segs: Seg[], c: Climber): number {
-  const feetRow = Math.round((c.y + CH) / TILE) - 1;
-  const mid = (c.x + CW / 2) / TILE;
-  return segs.findIndex((s) => s.r === feetRow && mid >= s.c0 - 0.5 && mid < s.c1 + 1.5);
-}
-
-interface Out {
-  seg: number;
-  door: boolean;
-}
-
-/** a jump (or a walk off the edge) from x on a stretch of floor */
-function fly(f: Floor, segs: Seg[], s: Seg, x: number, dir: number, jump: boolean, run: boolean, letGo: number, open: boolean): Out | null {
-  let c: Climber = { x, y: (s.r + 1) * TILE - CH, vx: run ? dir * RUN : 0, vy: 0, g: true, f: 1, coy: 0, buf: 0, reel: 0 };
-  let door = false;
-  for (let i = 0; i < 480; i++) {
-    const d = letGo > 0 && i >= letGo ? 0 : dir;
-    const o = stepClimber(f, c, { dir: d, jump: jump && i === 0 }, null, open);
+/** plays one input for a fifteenth of a second; null if the climber was hurt */
+function play(f: Floor, n: Node, dir: number, jump: boolean, open: boolean, goal: (c: Climber) => boolean): { n: Node; won: boolean } | null {
+  let c = n.c;
+  let t = n.t;
+  let touched = n.touched;
+  for (let i = 0; i < MACRO; i++) {
+    t += STEP;
+    const o = stepClimber(f, c, { dir, jump: jump && i === 0 }, null, open, { t, gone: crumbled(touched, t) });
+    if (o.hurt) return null;
     c = o.c;
-    if (o.door) door = true;
-    if (o.hurt) return door ? { seg: -1, door } : null;
-    if (i > 2 && c.g) return { seg: segOf(segs, c), door };
-  }
-  return { seg: -1, door };
-}
-
-function solve(f: Floor, open: boolean) {
-  const segs = segments(f, open);
-  const startSeg = segs.findIndex((s) => s.r === Math.round((f.spawn.a.y + CH) / TILE) - 1 && f.spawn.a.x / TILE >= s.c0 - 1 && f.spawn.a.x / TILE <= s.c1 + 1);
-  const seen = new Set<number>([startSeg]);
-  const queue = [startSeg];
-  let door = false;
-  while (queue.length) {
-    const i = queue.shift()!;
-    const s = segs[i];
-    // standing in the doorway
-    for (let x = s.c0 * TILE - CW + 1; x <= (s.c1 + 1) * TILE - 1; x++) {
-      const mx = x + CW / 2;
-      const my = (s.r + 1) * TILE - CH / 2;
-      if (mx >= f.door.x0 && mx < f.door.x1 && my >= f.door.y0 && my < f.door.y1) door = true;
-    }
-    for (let x = s.c0 * TILE - CW + 1; x <= (s.c1 + 1) * TILE - 1; x += 2) {
-      for (const dir of [-1, 0, 1]) {
-        for (const jump of [true, false]) {
-          if (!jump && dir === 0) continue;
-          for (const run of dir === 0 ? [false] : [false, true]) {
-            for (const letGo of dir === 0 ? [0] : [0, 6, 12, 18, 26, 36]) {
-              const o = fly(f, segs, s, x, dir, jump, run, letGo, open);
-              if (!o) continue;
-              if (o.door) door = true;
-              if (o.seg >= 0 && !seen.has(o.seg)) {
-                seen.add(o.seg);
-                queue.push(o.seg);
-              }
-            }
-          }
-        }
+    for (const k of o.stand) {
+      const at = touched.get(k);
+      if (at === undefined || t - at > 3.6) {
+        if (touched === n.touched) touched = new Map(touched);
+        touched.set(k, t);
       }
     }
+    if (goal(c)) return { n: { c, t, touched }, won: true };
   }
-  const plates = f.plates.filter((p) => [...seen].some((i) => segs[i].r === p.r && p.c >= segs[i].c0 && p.c <= segs[i].c1)).length;
-  const missed = segs.filter((_, i) => !seen.has(i)).map((s) => `row ${s.r} cols ${s.c0}-${s.c1}`);
-  return { door, plates, missed, startSeg };
+  return { n: { c, t, touched }, won: false };
+}
+
+/** the soonest a lone climber can do `goal`, in seconds, or null within `limit` */
+function search(f: Floor, goal: (c: Climber) => boolean, aim: { x: number; y: number } | null, open: boolean, limit = 120, width = 700): number | null {
+  // for the door, higher is better; for a star, nearer (height counting most)
+  const far = (c: Climber) => (aim ? Math.abs(c.y + CH / 2 - aim.y) + 0.35 * Math.abs(c.x + CW / 2 - aim.x) : c.y);
+  let beam: Node[] = [{ c: spawnOf(f, 'a'), t: 0, touched: new Map() }];
+  const iters = Math.ceil(limit / (MACRO * STEP));
+  for (let it = 0; it < iters && beam.length; it++) {
+    const next = new Map<string, Node>();
+    for (const n of beam) {
+      for (const [d, j] of ACTIONS) {
+        if (j && !n.c.g && n.c.coy <= 0) continue;
+        const r = play(f, n, d, j, open, goal);
+        if (!r) continue;
+        if (r.won) return r.n.t;
+        const c = r.n.c;
+        const key = `${Math.round(c.x / 3)},${Math.round(c.y / 3)},${c.g ? 1 : 0},${c.on},${Math.round(c.vy / 40)}`;
+        const old = next.get(key);
+        if (!old || far(old.c) > far(c)) next.set(key, r.n);
+      }
+    }
+    const bands = new Map<number, Node[]>();
+    for (const n of next.values()) {
+      const band = Math.floor((n.c.x + CW / 2) / (TILE * 2));
+      if (!bands.has(band)) bands.set(band, []);
+      bands.get(band)!.push(n);
+    }
+    for (const list of bands.values()) list.sort((a, b) => far(a.c) - far(b.c));
+    // the nearest, but shared out across the floor: each column band in turn gives its next best
+    const keep: Node[] = [];
+    const lists = [...bands.values()];
+    for (let rank = 0; keep.length < width && lists.some((l) => l.length > rank); rank++) {
+      for (const l of lists) if (rank < l.length && keep.length < width) keep.push(l[rank]);
+    }
+    beam = keep;
+  }
+  return null;
+}
+
+function inDoor(f: Floor, c: Climber): boolean {
+  const mx = c.x + CW / 2;
+  const my = c.y + CH / 2;
+  return mx >= f.door.x0 && mx < f.door.x1 && my >= f.door.y0 && my < f.door.y1;
 }
 
 const only = process.argv[2] !== undefined ? Number(process.argv[2]) : null;
@@ -109,16 +95,19 @@ let bad = 0;
 for (let i = 0; i < FLOORS.length; i++) {
   if (only !== null && i !== only) continue;
   const f = floorAt(i);
-  for (const r of f.rows) if (r.length !== COLS) throw new Error(`floor ${i + 1}: a row isn't ${COLS} wide: "${r}"`);
-  const open = solve(f, true);
-  let line = `${i + 1}. ${f.name}: door ${open.door ? 'reachable' : 'NOT REACHABLE'}`;
-  if (!open.door || open.startSeg < 0) bad++;
-  if (f.plates.length) {
-    const shut = solve(f, false);
-    line += `; gates shut: door ${shut.door ? 'REACHABLE (the plates do nothing)' : 'not reachable'}, plates reached ${shut.plates}/${f.plates.length}`;
-    if (shut.door || shut.plates === 0) bad++;
-  }
-  console.log(line);
-  if (open.missed.length) console.log(`   never stood on: ${open.missed.join('; ')}`);
+  const t0 = Date.now();
+  const solo = search(f, (c) => inDoor(f, c), null, true);
+  // the water reaches the door's ledge at
+  const doorTide = f.tide.speed > 0 ? f.tide.wait + (f.height * TILE + 12 - (f.door.y1 + 12)) / f.tide.speed : Infinity;
+  const stars = f.stars.map((s, k) => search(f, (c) => starAt(f, c.x, c.y) === k, { x: s.c * TILE + TILE / 2, y: s.r * TILE + TILE / 2 }, true, 90, 500) ?? search(f, (c) => starAt(f, c.x, c.y) === k, null, true, 90, 700));
+  const shut = f.plates.length ? search(f, (c) => inDoor(f, c), null, false, 60, 400) : null;
+  const ratio = solo ? doorTide / solo : 0;
+  const ok = solo !== null && ratio >= 1.35 && stars.every((s) => s !== null) && (f.plates.length === 0 || shut === null);
+  if (!ok) bad++;
+  console.log(
+    `${ok ? 'ok ' : 'BAD'} ${i + 1}. ${f.name.padEnd(18)} door ${solo === null ? 'NO' : solo.toFixed(1) + 's'}, water ${doorTide.toFixed(1)}s (x${ratio.toFixed(2)}), stars ${stars.map((s) => (s === null ? 'NO' : s.toFixed(1))).join(' ')}` +
+      (f.plates.length ? `, gates shut: ${shut === null ? 'no way' : 'door at ' + shut.toFixed(1) + 's!'}` : '') +
+      `  (${((Date.now() - t0) / 1000).toFixed(0)}s)`,
+  );
 }
-process.exit(bad ? 1 : 0);
+if (bad) process.exitCode = 1;

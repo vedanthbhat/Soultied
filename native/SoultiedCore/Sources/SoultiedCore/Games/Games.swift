@@ -46,7 +46,7 @@ public let GAMES: [GameKind: GameInfo] = {
         GameInfo(kind: .kitchen, name: "Kitchen Rush", tagline: "One of you chops, the other cooks, and the orders keep coming. Ninety seconds, on the same side.", style: "Together, live", mode: .live),
         GameInfo(kind: .ludo, name: "Ludo", tagline: "Roll the die and race your tokens round the board and home. Land on one of theirs and it goes back to the start.", style: "Take turns", mode: .turns),
         GameInfo(kind: .chess, name: "Chess", tagline: "Proper chess, a move whenever you’re here. Whoever starts plays white; offer a draw, or play it out to checkmate.", style: "Take turns", mode: .turns),
-        GameInfo(kind: .tied, name: "Tied", tagline: "Climb a tower together, tied by a red thread. Slip off a ledge and your person holds you; reach the door together.", style: "Together, live", mode: .live),
+        GameInfo(kind: .tied, name: "Tied", tagline: "Climb a flooding tower together, tied by a red thread. Outrun the water, find the stars, reach the door together.", style: "Together, live", mode: .live),
         GameInfo(kind: .carrom, name: "Carrom", tagline: "Flick the striker and sink your nine before they sink theirs. Sink one and you go again; the red queen needs covering.", style: "Take turns", mode: .turns),
     ]
     return Dictionary(uniqueKeysWithValues: all.map { ($0.kind, $0) })
