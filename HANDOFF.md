@@ -14,11 +14,39 @@ the website catches up later):
 1. The Christmas look, as a third look beside Cozy and Starlight. **Done (30 Nov).**
 2. Tied, the main new game (two climbers tied by a thread, up a tower). **First version done (30 Nov).**
 3. Vedanth, 3 Dec: a Christmas icon (the heart in a Santa hat) and Christmas App Store screenshots for 2.1's
-   listing. **Done (3 Dec).** Then the three flagship games, each with its own character: Tied's floors redone
-   (more modern platforming, a reason to hurry, a door animation, much more sound), then Trap Swap (a race where
-   the screen closes in from the left and whoever it catches loses) and Trust Fall. Then anything left on the plan.
+   listing. **Done (3 Dec).** Then the three flagship games, each with its own character, on one shared
+   Mario-style kit (Vedanth, 3 Dec: vertical, more Mario-like levels, bigger characters you can interact with, a
+   newer look): Tied redone on the kit (**done, 3 Dec**), then Trap Swap (a vertical race: the bottom of the screen
+   rises and whoever it catches first loses; you set traps for each other) and Trust Fall (co-op, Unfair Mario
+   style traps, and only one of you can see them). **The unfair traps are Trust Fall's alone:** Tied and Trap Swap
+   stay fair. Then anything left on the plan.
 
 ## What changed
+
+Claude, 3 Dec (Tied on the new platformer kit, and the new look):
+
+- **One kit for the climbing games:** `src/games/platform.ts` and `Platform.swift` (same arithmetic, fixture-checked)
+  hold the level reader, the runner's physics, moving and crumbling ledges, and new pieces: bricks `X`, ? blocks
+  `?` (a coin) and `Q` (a star) bumped from underneath, pipes `P`, loose coins `c`, critters `g` that walk their
+  ledge (land on one to squash it, walk into it and you're hurt), and heads (`Rules.heads`: stand on your
+  person's head in Tied; `bounce` for the race). `Env` carries the bottom line (Tied's water), squashed
+  critters and changed tiles (`over`, for traps later).
+- **Tied's floors are 12 tiles wide** (was 20), so the camera is zoomed about 1.7 times. There are nine new
+  Mario-style floors (`tiedFloors.ts` / `TiedFloors.swift`, generated together), and
+  `scripts/tied-check.ts` still proves every door and star reachable before the water. New acts: `coin`, `bump`
+  and `stomp` (the host keeps `coins` / `coinCount`, `bumped` and `stomped`; squashed critters come back when a
+  try restarts, while emptied blocks and coins stay taken).
+- **The look:** `PlatformArt.swift` (tiles at 16 px: grass-topped ground, bricks, ? blocks, pipes, springs, coins,
+  stars, critters, the door, water) and `PlatformScene.swift` (`PlatformArt.Painter`: the sky and parallax
+  distance, with clouds and hills by day, towers at dusk and snowy roofs at night, plus bursts like a coin popping
+  out of a block). The runners are your own characters made small: your head and hair from the room's
+  drawing on a little body in your clothes, with run, jump, fall and hang poses. It's plain Swift, so it renders
+  on Linux too: a scratch preview tool drew the frames Vedanth saw.
+- **The screen** (`TiedViews.swift`): full screen (`LiveFrame(fullBleed: true)`: the game edge to edge, the bar
+  floating over it), a HUD with the floor, stars and coins, round see-through pads, and new sounds (`coin`,
+  `bonk`, `sprout`, `stomp`, `boop`, plus `dizzy` / `setTrap` / `trapped` for Trap Swap).
+- Swift 6.2.1 for Linux builds `SoultiedCore` and runs its tests in a cloud session (the Letters and Place tests
+  fail there for environment reasons, but pass on CI).
 
 Claude, 3 Dec (Tied, redone: the flooding tower):
 
@@ -214,6 +242,13 @@ Claude, 23 Nov, first checkpoint (`95ee153`): PR #1 went onto `main` with these 
 
 ## What was actually tested
 
+- **`904660d` (Tied's flooding tower), iPhone CI:** it built the first time, all 108 core tests passed, and it
+  reached TestFlight. Vedanth then asked for the bigger, Mario-style rebuild above.
+- **The Mario-style kit (this checkpoint), in a cloud session:** `tsc` is clean, and `tied-check.ts` passes on all
+  nine floors (doors at 6 to 12 s alone, the water 2.4 to 4.5 times slower). The Swift core builds, and the
+  Tied tests pass against fresh fixtures (20,000 steps match the website's). The SwiftUI screen
+  (`TiedViews.swift`, `LiveGamesView.swift`) can only build on CI, so the first CI run is its compile check.
+
 - **`4aaa69b` (the Christmas look and Tied), iPhone CI run #92:** the app built first time with no warnings, and
   106 of 107 core tests passed. `TiedTests` checked every climber step and the floors against the website's
   arithmetic. The one failure (`testTheRulesAreTheWebsites`, the demo game) was the fixture script: for a
@@ -294,14 +329,16 @@ The new games ship as an update after the App Store submission.
 
 ## Next unfinished step
 
-1. Check the 2.1 push: the build reaches TestFlight. Then play Tied on two iPhones, and submit 2.1 for review in
-   App Store Connect (a new version, 2.1, with "What's new": the Christmas look and Tied).
-2. Later: Tied on the website (`src/games/tied.ts` has the rules; it needs a screen and `'tied'` in `GameKind`).
-3. Vedanth: tick MusicKit under Identifiers › `app.soultied.ios` › App Services.
-4. Vedanth: try the TestFlight build. Run the two-phone Our song checklist below, go through onboarding as a new
+1. Check the Mario-style Tied push: the build compiles on CI, and the `tied*` screenshots show the new look
+   full screen. Then build Trap Swap on the same kit, then Trust Fall (the only one with unfair traps).
+2. Vedanth: submit 2.1 for review in App Store Connect once a TestFlight build has the look you want for Tied
+   (a new version, 2.1; "What's new": the Christmas look and Tied).
+3. Later: Tied on the website (`src/games/tied.ts` has the rules; it needs a screen and `'tied'` in `GameKind`).
+4. Vedanth: tick MusicKit under Identifiers › `app.soultied.ios` › App Services.
+5. Vedanth: try the TestFlight build. Run the two-phone Our song checklist below, go through onboarding as a new
    person, and add both new widgets.
-5. Done: 2.0 (build 1090) with both Plus plans was submitted on 25 Nov and is live on the App Store.
-6. Later: a direct line for live games on iPhone (WebRTC), so air hockey between two iPhones skips the cloud.
+6. Done: 2.0 (build 1090) with both Plus plans was submitted on 25 Nov and is live on the App Store.
+7. Later: a direct line for live games on iPhone (WebRTC), so air hockey between two iPhones skips the cloud.
 
 ### Two-iPhone checklist for Our song
 

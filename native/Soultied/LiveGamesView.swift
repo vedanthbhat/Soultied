@@ -24,6 +24,9 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
     var coop: ((Side) -> String)? = nil
     /// the game is taller than the screen, so it scrolls (Kitchen Rush)
     var scrolls = false
+    /// the game fills the whole screen, edge to edge, with the bar floating over its top (the climbing games, which
+    /// draw their own line of what's happening)
+    var fullBleed = false
     @ViewBuilder var poster: () -> Poster
     @ViewBuilder var content: () -> Content
     @Environment(\.dismiss) private var dismiss
@@ -68,28 +71,56 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
 
     /// the game itself: the bar along the top (leave, the two of you, the music), a line on what's happening,
     /// and the board filling the rest; at the end, who won over the board
+    @ViewBuilder
     private func inGame(_ stage: LiveStage, _ partner: String) -> some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                Button("✕") { dismiss() }
-                    .buttonStyle(.px(.paper, small: true))
-                    .accessibilityLabel("Leave the game, back to all games")
-                MiniChip(place: place, side: place.mySeat, note: coop?(place.mySeat))
-                Text(coop != nil ? "&" : "vs").font(.px(13, 700)).foregroundStyle(Color.paper.opacity(0.6))
-                MiniChip(place: place, side: place.mySeat.other, note: coop?(place.mySeat.other))
-                Spacer(minLength: 0)
-                if let r = session.rule {
-                    Text(r.name)
-                        .font(.px(11, 700))
-                        .foregroundStyle(Color(hex: "#2b1e1c"))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(Color(hex: "#e2b359"))
-                        .lineLimit(1)
-                        .accessibilityLabel("House rule: \(r.name). \(r.line)")
-                }
-                MusicToggle()
+        if fullBleed { fullScreen(stage, partner) } else { framed(stage, partner) }
+    }
+
+    /// the bar along the top: leave, the two of you, the house rule, the music
+    private func bar(_ partner: String) -> some View {
+        HStack(spacing: 10) {
+            Button("✕") { dismiss() }
+                .buttonStyle(.px(.paper, small: true))
+                .accessibilityLabel("Leave the game, back to all games")
+            MiniChip(place: place, side: place.mySeat, note: coop?(place.mySeat))
+            Text(coop != nil ? "&" : "vs").font(.px(13, 700)).foregroundStyle(Color.paper.opacity(0.6))
+            MiniChip(place: place, side: place.mySeat.other, note: coop?(place.mySeat.other))
+            Spacer(minLength: 0)
+            if let r = session.rule {
+                Text(r.name)
+                    .font(.px(11, 700))
+                    .foregroundStyle(Color(hex: "#2b1e1c"))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(Color(hex: "#e2b359"))
+                    .lineLimit(1)
+                    .accessibilityLabel("House rule: \(r.name). \(r.line)")
             }
+            MusicToggle()
+        }
+    }
+
+    /// the game under everything, edge to edge; the bar over its top on a soft dark band
+    private func fullScreen(_ stage: LiveStage, _ partner: String) -> some View {
+        ZStack(alignment: .top) {
+            content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
+            bar(partner)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(LinearGradient(colors: [Color.black.opacity(0.45), Color.black.opacity(0)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: .top))
+            if stage == .count { countdown.frame(maxHeight: .infinity) }
+            if stage == .over { result(stage, partner) }
+            if let c = cheer { Confetti().id(c).allowsHitTesting(false) }
+        }
+        .animation(.easeOut(duration: 0.2), value: stage == .count)
+        .animation(.easeOut(duration: 0.2), value: stage == .over)
+    }
+
+    private func framed(_ stage: LiveStage, _ partner: String) -> some View {
+        VStack(spacing: 8) {
+            bar(partner)
             if stage != .over {
                 (stage == .count ? Text("Get ready…") : status(stage, partner))
                     .font(.pxSmall)

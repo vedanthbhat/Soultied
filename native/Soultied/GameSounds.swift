@@ -30,6 +30,10 @@ enum GameSound {
     /// going tight, a star, a cracked ledge going, the water rising (and too close), a splash, the spikes, your
     /// middle in the doorway, and the door shutting behind you both
     case hop, land, footstep, boing, reel(Int), twang, star, crackle, rise, warn, splash, ouch, chime, shut
+    /// the climbing games: a coin (and your person's, softer), a block bonked from underneath, something popping
+    /// out of it, a critter squashed, landing on your person's head, being knocked dizzy, a trap set, and one
+    /// sprung
+    case coin, theirCoin, bonk, sprout, stomp, boop, dizzy, setTrap, trapped
 }
 
 extension Chiptune {
@@ -123,6 +127,31 @@ extension Chiptune {
         case .shut:
             tone(98, 0.1, 0, .square, 0.028)
             tone(65, 0.2, 0.04, .triangle, 0.034)
+        case .coin:
+            tone(987.77, 0.05, 0, .square, 0.02)
+            tone(1318.5, 0.22, 0.05, .square, 0.018)
+        case .theirCoin:
+            tone(987.77, 0.04, 0, .triangle, 0.014)
+            tone(1318.5, 0.12, 0.04, .triangle, 0.012)
+        case .bonk:
+            tone(140, 0.05, 0, .square, 0.026)
+            tone(95, 0.08, 0.02, .triangle, 0.03)
+        case .sprout:
+            slide(392, 784, 0.16, 0.02, .square, 0.012)
+        case .stomp:
+            slide(700, 180, 0.09, 0, .square, 0.02)
+            tone(120, 0.06, 0.05, .triangle, 0.026)
+        case .boop:
+            slide(440, 700, 0.07, 0, .triangle, 0.024)
+        case .dizzy:
+            for i in 0..<5 { tone(i % 2 == 0 ? 1568 : 1175, 0.05, Double(i) * 0.06, .triangle, 0.016) }
+        case .setTrap:
+            tone(330, 0.05, 0, .square, 0.016)
+            tone(440, 0.05, 0.05, .square, 0.016)
+            tone(660, 0.1, 0.1, .triangle, 0.02)
+        case .trapped:
+            slide(880, 220, 0.3, 0, .sawtooth, 0.014)
+            tone(110, 0.15, 0.05, .square, 0.02)
         }
     }
 }

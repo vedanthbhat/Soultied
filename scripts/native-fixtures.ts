@@ -23,7 +23,8 @@ import { COUNTDOWN_MS, type LiveDef, seeded } from '../src/games/live/lobby';
 import { DH, DW, OLD_DH, OLD_DW, WORDS, brushLine, brushSize, fillCells, fullCanvas, fullOps, judge, packCells, pickChoices } from '../src/games/doodle';
 import { COASTERS } from '../src/games/coasters';
 import { KITCHEN } from '../src/games/kitchen';
-import { CH, CLEAR_MS, CW, FLOORS, STEP, crumbled, floorAt, gatesOpen, moverOut, spawnOf, stepClimber, tideAt, tiedRules, type Climber, type Other, type TiedAct, type TiedOptions, type TiedState } from '../src/games/tied';
+import { CLEAR_MS, FLOORS, floorAt, stepClimber, tideAt, tiedEnv, tiedRules, type TiedAct, type TiedOptions, type TiedState } from '../src/games/tied';
+import { CH, CW, STEP, crumbled, critterAt, gatesOpen, moverOut, spawnBody, tileKey, type Body, type Item, type Other, type StepOut } from '../src/games/platform';
 import { ROOMS } from '../src/escape/rooms';
 import { Scene } from '../src/escape/scene';
 import { RECORD_MS, shelf, startFor, whereAt } from '../src/music/records';
@@ -1010,33 +1011,42 @@ const ranks = {
   today: rankToday,
 };
 
-// Tied: every floor as the game reads it; climbers run and jump with made-up inputs (with and without someone
-// on the other end of the thread, some time into the try, with some cracked ledges gone), written down every few
-// steps; and climbs as the host keeps them
+// Tied: every floor as the game reads it; climbers run and jump with made-up inputs (with and without someone on
+// the other end of the thread, standing or walking, some time into the try, with some cracked ledges gone), written
+// down every few steps; riding the moving ledges and someone's head; the critters' walks; and climbs as the host
+// keeps them
+const itemsOf = (xs: Item[]) => xs.map((x) => [x.c, x.r, x.block]);
 const tiedFloors = FLOORS.map((_, i) => {
   const f = floorAt(i);
   return {
     name: f.name,
     rows: f.rows,
+    cols: f.cols,
     spawn: f.spawn,
     door: f.door,
     plates: f.plates.map((p) => [p.c, p.r]),
     gates: f.gates.map((g) => [g.c, g.r]),
-    stars: f.stars.map((s) => [s.c, s.r]),
+    stars: itemsOf(f.stars),
+    coins: itemsOf(f.coins),
+    critters: f.critters,
     movers: f.movers,
     tide: f.tide,
   };
 });
-// (onHurt: after a fall, start again where the run began, stop, or carry on)
-type TiedRun = { floor: number; seat: Seat; other: Other | null; t0: number; gone: number[]; inputs: string; marks: Array<Record<string, unknown>>; start: Climber; onHurt: 'restart' | 'stop' | 'go' };
+// (onHurt: after a fall, start again where the run began, stop, or carry on; your person walks otherVx a second)
+type TiedRun = { floor: number; seat: Seat; other: Other | null; otherVx: number; t0: number; gone: number[]; inputs: string; marks: Array<Record<string, unknown>>; start: Body; onHurt: 'restart' | 'stop' | 'go' };
 const tiedRuns: TiedRun[] = [];
-const tiedMark = (i: number, c: Climber, o: ReturnType<typeof stepClimber>, open: boolean) => ({
+const tiedMark = (i: number, c: Body, o: StepOut, open: boolean) => ({
   i,
   c: { ...c },
   hurt: o.hurt,
-  drowned: o.drowned,
+  under: o.under,
   door: o.door,
   star: o.star,
+  coin: o.coin,
+  bump: o.bump,
+  stomp: o.stomp,
+  head: o.head,
   stand: o.stand,
   jumped: o.jumped,
   reeled: o.reeled,
@@ -1044,18 +1054,46 @@ const tiedMark = (i: number, c: Climber, o: ReturnType<typeof stepClimber>, open
   sprang: o.sprang,
   open,
 });
-for (let run = 0; run < 45; run++) {
+/** plays a run as the app would: the water, cracked ledges, squashed critters (back after a fall) */
+const tiedPlay = (run: Omit<TiedRun, 'marks'>, every: number) => {
+  const f = floorAt(run.floor);
+  let c: Body = { ...run.start };
+  let stomped: number[] = [];
+  const marks: Array<Record<string, unknown>> = [];
+  for (let i = 0; i < run.inputs.length; i++) {
+    const ch = run.inputs[i];
+    const dir = ch === 'l' || ch === 'L' ? -1 : ch === 'r' || ch === 'R' ? 1 : 0;
+    const jump = ch === 'L' || ch === 'R' || ch === 'J';
+    const other: Other | null = run.other ? { ...run.other, x: run.other.x + run.otherVx * i * STEP } : null;
+    const open = gatesOpen(f, c, other);
+    const o = stepClimber(f, c, { dir, jump }, other, open, tiedEnv(f, run.t0 + (i + 1) * STEP, run.gone, stomped));
+    c = o.c;
+    if (o.stomp >= 0) stomped = [...stomped, o.stomp].sort((a, b) => a - b);
+    const ev = o.hurt || o.door || o.jumped || o.landed || o.sprang || o.star >= 0 || o.coin >= 0 || o.bump >= 0 || o.stomp >= 0 || o.head || o.stand.length > 0;
+    if (i % every === every - 1 || ev) marks.push(tiedMark(i, c, o, open));
+    if (o.hurt) {
+      if (run.onHurt === 'stop') break;
+      if (run.onHurt === 'restart') {
+        c = { ...run.start };
+        stomped = [];
+      }
+    }
+  }
+  tiedRuns.push({ ...run, marks });
+};
+for (let run = 0; run < 54; run++) {
   const fi = run % FLOORS.length;
   const f = floorAt(fi);
   const seat: Seat = run % 2 ? 'b' : 'a';
   const sp = f.spawn[seat === 'a' ? 'b' : 'a'];
-  // your person: nowhere, standing at their start, or up on a ledge above you
+  // your person: nowhere, standing at their start, or up on a ledge above you (sometimes walking)
   const k = run % 3;
   const other: Other | null = k === 0 ? null : k === 1 ? { x: sp.x, y: sp.y, g: true } : { x: sp.x + 8 * (int(5) - 2), y: sp.y - 8 * (3 + int(4)), g: int(2) === 0 };
+  const otherVx = k === 1 && run % 4 === 1 ? 12 * (int(3) - 1) : 0;
   // some time into the try (the ledges have moved, the water may be up), and some cracked ledges already gone
   const t0 = int(4) + int(10) / 10;
   const cracked: number[] = [];
-  f.rows.forEach((row, rr) => [...row].forEach((ch, cc) => ch === '~' && cracked.push(rr * 20 + cc)));
+  f.rows.forEach((row, rr) => [...row].forEach((ch, cc) => ch === '~' && cracked.push(tileKey(cc, rr))));
   const gone = cracked.filter(() => r() < 0.3);
   let inputs = '';
   while (inputs.length < 900) {
@@ -1067,65 +1105,45 @@ for (let run = 0; run < 45; run++) {
     }
   }
   inputs = inputs.slice(0, 900);
-  // (two in three start on a ledge in the top half, clear of the water)
+  // (two in three start on top of something in the top half, clear of the water)
   const tops: Array<[number, number]> = [];
   for (let rr = 2; rr < f.height / 2; rr++) {
-    for (let cc = 1; cc < 19; cc++) if ('=#~'.includes(f.rows[rr][cc]) && f.rows[rr - 1][cc] === '.' && f.rows[rr - 2][cc] === '.') tops.push([cc, rr]);
+    for (let cc = 0; cc < f.cols; cc++) if ('=#~XP?Q'.includes(f.rows[rr][cc]) && f.rows[rr - 1][cc] === '.' && f.rows[rr - 2][cc] === '.') tops.push([cc, rr]);
   }
   const top = tops[int(tops.length)];
-  const start: Climber = run % 3 === 0 ? spawnOf(f, seat) : { ...spawnOf(f, seat), x: top[0] * 8 + 1, y: top[1] * 8 - CH };
-  let c: Climber = { ...start };
-  const marks: Array<Record<string, unknown>> = [];
-  for (let i = 0; i < inputs.length; i++) {
-    const ch = inputs[i];
-    const dir = ch === 'l' || ch === 'L' ? -1 : ch === 'r' || ch === 'R' ? 1 : 0;
-    const jump = ch === 'L' || ch === 'R' || ch === 'J';
-    const open = gatesOpen(f, c, other);
-    const o = stepClimber(f, c, { dir, jump }, other, open, { t: t0 + (i + 1) * STEP, gone });
-    c = o.c;
-    const ev = o.hurt || o.door || o.jumped || o.landed || o.sprang || o.star >= 0 || o.stand.length > 0;
-    if (i % 15 === 14 || ev) marks.push(tiedMark(i, c, o, open));
-    if (o.hurt) c = { ...start };
-  }
-  tiedRuns.push({ floor: fi, seat, other, t0, gone, inputs, marks, start, onHurt: 'restart' });
+  const start: Body = run % 3 === 0 ? spawnBody(f, seat) : { ...spawnBody(f, seat), x: top[0] * 8 + 1, y: top[1] * 8 - CH };
+  tiedPlay({ floor: fi, seat, other, otherVx, t0, gone, inputs, start, onHurt: 'restart' }, 15);
 }
 // riding the moving ledges: standing on each one (and walking off it) through a whole trip
-for (const fi of [3, 4, 7, 8]) {
+for (let fi = 0; fi < FLOORS.length; fi++) {
   const f = floorAt(fi);
   f.movers.forEach((m, mi) => {
     const t0 = 0.5 + mi * 0.7;
     const at = { x: m.x + m.dx * moverOut(m, t0), y: m.y + m.dy * moverOut(m, t0) };
-    const start: Climber = { ...spawnOf(f, 'a'), x: at.x + 4, y: at.y - CH, on: mi };
-    let c: Climber = { ...start };
+    const start: Body = { ...spawnBody(f, 'a'), x: at.x + 4, y: at.y - CH, on: mi };
     const inputs = '.'.repeat(240) + 'r'.repeat(30) + 'J' + '.'.repeat(120) + 'l'.repeat(40) + '.'.repeat(100);
-    const marks: Array<Record<string, unknown>> = [];
-    for (let i = 0; i < inputs.length; i++) {
-      const ch = inputs[i];
-      const open = gatesOpen(f, c, null);
-      const o = stepClimber(f, c, { dir: ch === 'l' ? -1 : ch === 'r' ? 1 : 0, jump: ch === 'J' }, null, open, { t: t0 + (i + 1) * STEP, gone: [] });
-      c = o.c;
-      if (i % 8 === 7 || o.jumped || o.landed || o.hurt) marks.push(tiedMark(i, c, o, open));
-      if (o.hurt) break;
-    }
-    tiedRuns.push({ floor: fi, seat: 'a', other: null, t0, gone: [], inputs, marks, start, onHurt: 'stop' });
+    tiedPlay({ floor: fi, seat: 'a', other: null, otherVx: 0, t0, gone: [], inputs, start, onHurt: 'stop' }, 8);
   });
 }
 // slipping off a ledge while your person stands on it: you hang from the thread, swing, and climb back up
 {
-  const f = floorAt(0);
-  const other: Other = { x: 7 * 8 + 1, y: 36 * 8 - CH, g: true };
-  const start: Climber = { ...spawnOf(f, 'b'), x: 8 * 8 + 1, y: 36 * 8 - CH };
-  let c: Climber = { ...start };
+  const other: Other = { x: 2 * 8 + 1, y: 28 * 8 - CH, g: true };
+  const start: Body = { ...spawnBody(floorAt(0), 'b'), x: 3 * 8 + 1, y: 28 * 8 - CH };
   const inputs = 'r'.repeat(90) + '.'.repeat(60) + 'l'.repeat(80) + ('J' + 'l'.repeat(23)).repeat(10) + '.'.repeat(60);
-  const marks: Array<Record<string, unknown>> = [];
-  for (let i = 0; i < inputs.length; i++) {
-    const ch = inputs[i];
-    const o = stepClimber(f, c, { dir: ch === 'l' ? -1 : ch === 'r' ? 1 : 0, jump: ch === 'J' }, other, false, { t: (i + 1) * STEP, gone: [] });
-    c = o.c;
-    if (i % 10 === 9 || o.jumped || o.landed || o.hurt) marks.push(tiedMark(i, c, o, false));
-  }
-  tiedRuns.push({ floor: 0, seat: 'b', other, t0: 0, gone: [], inputs, marks, start, onHurt: 'go' });
+  tiedPlay({ floor: 0, seat: 'b', other, otherVx: 0, t0: 0, gone: [], inputs, start, onHurt: 'go' }, 10);
 }
+// standing on your person's head, while they stand still and while they walk
+for (const [fi, vx] of [[0, 0], [0, 14], [0, -20], [1, 0], [2, 9]] as Array<[number, number]>) {
+  const f = floorAt(fi);
+  const sp = f.spawn.a;
+  // (they're under where you come down, and walk on with you on their head)
+  const other: Other = { x: sp.x + 10 - vx * 0.55, y: sp.y, g: true };
+  const start: Body = { ...spawnBody(f, 'b'), x: sp.x - 4, y: sp.y };
+  const inputs = 'r'.repeat(6) + 'R' + 'r'.repeat(10) + '.'.repeat(150) + 'J' + '.'.repeat(80) + 'l'.repeat(40) + '.'.repeat(60);
+  tiedPlay({ floor: fi, seat: 'b', other, otherVx: vx, t0: 1, gone: [], inputs, start, onHurt: 'go' }, 5);
+}
+// the critters' walks
+const tiedCritters = FLOORS.map((_, i) => floorAt(i).critters.map((kk) => [0, 1.3, 2.7, 5, 11.1, 40.25].map((t) => critterAt(kk, t))));
 // cracked ledges going and coming back
 const tiedCrumbles = [0, 0.2, 0.44, 0.45, 1.2, 3.44, 3.45, 3.46, 5].map((t) => ({ t, gone: crumbled(new Map([[41, 0], [57, 0.3], [100, 1]]), t) }));
 // climbs, as the host keeps them: the moves, the clock, and the game after each
@@ -1155,21 +1173,39 @@ const tiedScript = (opts: TiedOptions, script: (go: (op: 'act' | 'tick' | 'bot',
   });
   tiedGames.push({ opts, ops: JSON.parse(JSON.stringify(ops)), result: def.result(s) });
 };
-// the free floors, then the Plus ones locked
+// the free floors, then the Plus ones locked; stars, coins, blocks and critters on the way
 tiedScript({ plus: false, from: 0, demo: false }, (go) => {
-  go('act', 'a', { k: 'star', i: 1, tries: 0 });
-  go('act', 'b', { k: 'star', i: 1, tries: 0 });
-  go('act', 'b', { k: 'star', i: 0, tries: 3 });
+  const f0 = floorAt(0);
+  const loose = f0.stars.findIndex((x) => x.block < 0);
+  const inBlock = f0.stars.find((x) => x.block >= 0)!.block;
+  const coinBlock = f0.coins.find((x) => x.block >= 0)!.block;
+  go('act', 'a', { k: 'star', i: loose, tries: 0 });
+  go('act', 'b', { k: 'star', i: loose, tries: 0 });
+  go('act', 'b', { k: 'star', i: loose, tries: 3 });
   go('act', 'b', { k: 'star', i: 9, tries: 0 });
-  go('act', 'b', { k: 'star', i: 0, tries: 0 });
+  go('act', 'b', { k: 'star', i: f0.stars.findIndex((x) => x.block >= 0), tries: 0 });
+  go('act', 'a', { k: 'bump', key: inBlock, tries: 0 });
+  go('act', 'b', { k: 'bump', key: inBlock, tries: 0 });
+  go('act', 'b', { k: 'bump', key: coinBlock, tries: 0 });
+  go('act', 'b', { k: 'bump', key: tileKey(0, 0), tries: 0 });
+  go('act', 'a', { k: 'coin', i: 0, tries: 0 });
+  go('act', 'a', { k: 'coin', i: 0, tries: 0 });
+  go('act', 'a', { k: 'coin', i: f0.coins.findIndex((x) => x.block >= 0), tries: 0 });
+  go('act', 'b', { k: 'coin', i: 3, tries: 0 });
+  go('act', 'a', { k: 'stomp', i: 0, tries: 0 });
+  go('act', 'b', { k: 'stomp', i: 0, tries: 0 });
+  go('act', 'b', { k: 'stomp', i: 5, tries: 0 });
   let s = go('act', 'a', { k: 'pos', p: { ...doorPos(0, 0), y: 150 } });
   s = go('act', 'b', { k: 'pos', p: { ...doorPos(0, 0), x: 30, y: 180 } });
+  go('act', 'a', { k: 'fall', tries: 0 });
+  go('act', 'a', { k: 'stomp', i: 0, tries: 1 });
+  go('act', 'a', { k: 'coin', i: 1, tries: 1 });
   go('tick');
-  go('act', 'a', { k: 'pos', p: doorPos(0, 0) });
+  go('act', 'a', { k: 'pos', p: doorPos(0, 1) });
   go('tick');
-  go('act', 'b', { k: 'pos', p: doorPos(0, 0, 3) });
+  go('act', 'b', { k: 'pos', p: doorPos(0, 1, 3) });
   s = go('tick');
-  go('act', 'a', { k: 'pos', p: doorPos(0, 0) });
+  go('act', 'a', { k: 'pos', p: doorPos(0, 1) });
   go('tick', undefined, undefined, CLEAR_MS - 200);
   s = go('tick', undefined, undefined, 300);
   go('act', 'a', { k: 'pos', p: doorPos(1, s.tries - 1) });
@@ -1208,7 +1244,7 @@ tiedScript({ plus: true, from: 0, demo: true }, (go) => {
   go('act', 'a', { k: 'fall', tries: 0 });
   go('bot', 'b');
 });
-const tied = { step: STEP, floors: tiedFloors, runs: tiedRuns, games: tiedGames, crumbles: tiedCrumbles, tides: FLOORS.map((_, i) => [0, 2, 4.5, 9, 30].map((t) => tideAt(floorAt(i), t))) };
+const tied = { step: STEP, floors: tiedFloors, runs: tiedRuns, games: tiedGames, crumbles: tiedCrumbles, critters: tiedCritters, tides: FLOORS.map((_, i) => [0, 2, 4.5, 9, 30].map((t) => tideAt(floorAt(i), t))) };
 
 const out = process.argv[2] || 'native-fixtures.json';
 writeFileSync(out, JSON.stringify({ houseRules, cards, days, hashes, rngSeq, streaks, demo, same, chapters, games, live, doodle: { judges, brushes, fills, choices, games: doodles, olds, sizes }, coasters: coasterSteps, escape, record, watch: { looks, ...watch }, wall: { doodles: wallDoodles }, room: { scenes: roomScenes, fires, visits, seasons }, snaps, recaps: { cases: recaps, months: recapMonths }, wheres, buckets, voices, carromFrames, ranks, pet: { docs: pets, ...petWords }, tapes, tied }));
