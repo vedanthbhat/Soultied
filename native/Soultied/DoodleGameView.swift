@@ -53,20 +53,28 @@ struct DoodleGameView: View {
                 HStack {
                     Button("← All games") { dismiss() }.buttonStyle(.px(.paper, small: true))
                     Spacer()
-                    Text("Doodle Guess").font(.px(24, 700)).foregroundStyle(Color.paper)
+                    if session.match != nil { Text("Doodle Guess").font(.px(24, 700)).foregroundStyle(Color.paper) }
+                }
+                // before a game: its poster (the picture, the name, the three things to know)
+                if session.match == nil {
+                    GamePosterCard(kind: .doodle, title: "Doodle Guess", points: ["One of you draws a word on a little pixel page.", "The other guesses it, as quick as you can.", "Six drawings, taking turns, scored together."]) {
+                        GlyphView(glyph: GameArt.icon(.doodle), scale: 10)
+                    }
                 }
                 HStack(spacing: 14) {
                     chip(place.mySeat, st)
                     chip(place.mySeat.other, st)
                 }
                 .padding(4)
-                status(st, partner)
-                    .foregroundStyle(Color.inkSoft)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .pxBox()
+                if session.match != nil || !session.ready {
+                    status(st, partner)
+                        .foregroundStyle(Color.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .pxBox()
+                }
 
                 if let st, st.phase != "lobby" {
                     roundBar(st)

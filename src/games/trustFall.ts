@@ -81,8 +81,8 @@ export const POP_NEAR = 11;
 /** the seer's warnings last this long, and there are at most this many at once */
 export const PING_MS = 2500;
 export const PINGS = 4;
-/** heads to stand on, no thread */
-export const TRUST_RULES: Rules = { rope: 0, heads: 'stand' };
+/** no thread, and you pass through each other (heads to stand on were too jumpy over the network) */
+export const TRUST_RULES: Rules = { rope: 0, heads: 'none' };
 
 /** who can see the traps on a level: you take turns */
 export function seerOf(level: number): Seat {

@@ -133,12 +133,14 @@ private struct TrustBoard: View {
         let partner = place.theirName
         let L = TrustFall.level(s?.level ?? start.level())
         LiveFrame(place: place, session: session, title: "Trust Fall",
-                  howTo: "Climb to the door together, past traps only one of you can see: ledges that aren’t there, ledges that drop away, blocks you only find with your head, spikes that spring up, and a door that isn’t the door. The seer sees them all in pink and taps a tile to warn the other. Take turns. Hold ◀ ▶ to run and tap the big button to jump. If either of you gets hurt, you both start the level again.",
+                  points: [TrustFall.seerOf(L.index) == me ? "You see the traps first (in pink). \(partner) can’t: talk them up." : "\(partner) sees the traps first. You can’t: listen!",
+                           "The seer taps a tile to warn the other. You swap each level.",
+                           L.index == 0 ? "Anyone gets hurt, you both start the level again." : "Carrying on from level \(L.index + 1) of \(TrustFall.levelCount): \(L.name)."],
                   playing: playing(s, L, partner), now: now,
                   outcome: { r in outcome(r, s) },
                   coop: { side in note(side, s, L) },
                   fullBleed: true) {
-            poster(L)
+            GamePosterArt(kind: .trustfall, place: place)
         } content: {
             GeometryReader { g in
                 let top = Swift.max(g.safeAreaInsets.top, 44)
@@ -280,37 +282,6 @@ private struct TrustBoard: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: hint(s, L, partner))
-    }
-
-    /// before the game: the level you'll start on, as it looks (which isn't how it is)
-    private func poster(_ L: TrustFall.Level) -> some View {
-        VStack(spacing: 10) {
-            if let image = posterArt(L) {
-                Image(decorative: image, scale: 1).resizable().interpolation(.none)
-                    .aspectRatio(CGFloat(image.width) / CGFloat(image.height), contentMode: .fit)
-                    .frame(maxHeight: 340)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(hex: "#1b1411"), lineWidth: 3))
-            }
-            Text(L.index == 0 ? "Level 1 of \(TrustFall.levelCount): \(L.name)" : "Carrying on from level \(L.index + 1) of \(TrustFall.levelCount): \(L.name)")
-                .font(.px(15, 700)).foregroundStyle(Color.paper)
-            Text(TrustFall.seerOf(L.index) == me ? "You’ll see the traps first. \(place.theirName) has to trust you." : "\(place.theirName) sees the traps first. You have to trust them.")
-                .font(.pxSmall).foregroundStyle(Color(hex: "#ff8cc6"))
-            Text(place.plusOpen ? "\(TrustFall.levelCount) levels, and none of them is what it looks like." : "The first \(TrustFall.freeLevels) levels are free; the rest come with Plus.")
-                .font(.pxSmall).foregroundStyle(Color.paper.opacity(0.75))
-        }
-        .padding(.vertical, 6)
-    }
-
-    private func posterArt(_ L: TrustFall.Level) -> CGImage? {
-        var fr = PlatformArt.Frame(level: L.level, theme: TrustFall.theme(L.index), top: 0, height: L.height * PlatformArt.T, t: 0, clock: 0.3)
-        fr.trust = L
-        let a = TrustFall.spawn(L, me), b = TrustFall.spawn(L, me.other)
-        fr.runners = [
-            PlatformArt.Runner(look: place.seatLook(me) ?? Wardrobe.defaultA, x: a.x, y: a.y, f: a.f),
-            PlatformArt.Runner(look: place.seatLook(me.other) ?? Wardrobe.defaultB, x: b.x, y: b.y, f: b.f),
-        ]
-        return Pixels.image(memory.painter.paint(fr))
     }
 
     /// both at the door: on to the next level (or stop here)

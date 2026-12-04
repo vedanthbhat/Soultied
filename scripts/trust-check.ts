@@ -28,7 +28,7 @@ const ACTIONS: Array<[number, boolean]> = [
   [-1, false], [0, false], [1, false],
   [-1, true], [0, true], [1, true],
 ];
-const RULES = { rope: 0, heads: 'stand' as const };
+const RULES = { rope: 0, heads: 'none' as const };
 
 function play(L: TrustLevel, n: Node, dir: number, jump: boolean, goal: (c: Body) => boolean): { n: Node; won: boolean } | null {
   let c = n.c;

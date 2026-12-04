@@ -2,10 +2,11 @@ import SwiftUI
 import SoultiedCore
 
 /*
- * Play: the game that needs you, big, at the top (your move, or your person waiting to play live, or a pick
- * for tonight), and every game as a square tile under it, all on one screen: the ones you take turns at
- * (and the escape rooms), then the live ones. Decorating the room lives with the room now (the stitches on
- * Home, and Us).
+ * Play: the flagship games' posters along the top, one after another on their own (GameShowcase), the game that
+ * needs you under them (your move, or your person waiting to play live, or a pick for tonight), and every game as a
+ * tile: a big picture and a few words on what it is (the flagship games show their posters). The ones you take
+ * turns at (and the escape rooms), then the live ones. Decorating the room lives with the room now (the stitches
+ * on Home, and Us).
  */
 
 struct PlayView: View {
@@ -21,6 +22,7 @@ struct PlayView: View {
                 // (your person asking to go on the couples board comes first; otherwise the board waits at the end)
                 let asked = place.rankStage == .askedMe
                 if asked { RanksCard(place: place) { ranking = true }.popIn() }
+                GameShowcase(place: place) { play($0) }.popIn(0.03)
                 UpNextCard(place: place) { play($0) }.popIn(0.05)
                 GameGrid(place: place, open: { play($0) }, escape: {
                     Haptics.tap()
@@ -184,7 +186,7 @@ struct GameGrid: View {
     var open: (GameKind) -> Void
     var escape: () -> Void
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 2)
     private var ready: Bool { place.partnerHere || place.isDemo }
     private var here: Bool { place.them.map { place.status($0) == .online } ?? false }
 
@@ -206,7 +208,7 @@ struct GameGrid: View {
             .padding(.top, first ? 0 : 4)
         LazyVGrid(columns: columns, spacing: 10) {
             ForEach(TURN_GAMES) { k in tile(k) }
-            GameTile(title: "Escape rooms", glyph: Icons.door, color: GameColors.escape, tag: nil, action: escape)
+            GameTile(title: "Escape rooms", glyph: Icons.door, color: GameColors.escape, blurb: "Four rooms to get out of", tag: nil, action: escape)
         }
     }
 
@@ -231,7 +233,7 @@ struct GameGrid: View {
         let tag: String? = !ready || !line.hot ? nil : Play.isLiveInvite(k) || k == .doodle ? "JOIN" : "YOUR MOVE"
         // (a game that's in Plus says so, when the place doesn't have it)
         let at = Double(GameKind.allCases.firstIndex(of: k) ?? 0)
-        return GameTile(title: k.info.name, glyph: GameArt.icon(k), color: GameColors.of(k), tag: tag, plus: !place.hasPlus && !PlusRules.freeGames.contains(k) && !PlusRules.partlyFree.contains(k), phase: at * 0.13) { open(k) }
+        return GameTile(title: k.info.name, glyph: GameArt.icon(k), color: GameColors.of(k), blurb: GameBlurbs.of(k), poster: GamePosterArt.has(k) ? (kind: k, place: place) : nil, tag: tag, plus: !place.hasPlus && !PlusRules.freeGames.contains(k) && !PlusRules.partlyFree.contains(k), phase: at * 0.13) { open(k) }
             // (a game that's waiting on you wiggles now and then)
             .nudge(tag != nil, every: 4.5, phase: at * 0.21, angle: 3)
             .disabled(!ready)
@@ -240,11 +242,15 @@ struct GameGrid: View {
     }
 }
 
-/// a game's square: its picture and name on its colour, and a tag when it's waiting on you
+/// a game's tile: a big picture (a flagship game's poster, or its own little picture on its colour), its name and a
+/// few words on what it is, and a tag when it's waiting on you
 struct GameTile: View {
     let title: String
     let glyph: Glyph
     let color: Color
+    var blurb: String? = nil
+    /// a flagship game: its poster, with the two of you in it
+    var poster: (kind: GameKind, place: PlaceModel)? = nil
     var tag: String?
     /// in Soultied Plus (a small tag in the corner)
     var plus = false
@@ -255,32 +261,44 @@ struct GameTile: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 5) {
-                Spacer(minLength: 0)
-                GlyphView(glyph: glyph, scale: 3.5).frame(height: 32)
-                    .sway(lift: 1.5, tilt: 0, period: 3, phase: phase)
-                Text(title)
-                    .font(.px(12, 700))
-                    .foregroundStyle(Color.cream)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                    .shadow(color: .black.opacity(0.35), radius: 0, x: 0, y: 2)
-                    .padding(.horizontal, 4)
-                Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 0) {
+                ZStack {
+                    Rectangle().fill(color)
+                    if let p = poster {
+                        GamePosterArt(kind: p.kind, place: p.place, animated: false)
+                    } else {
+                        Circle().fill(Color.white.opacity(0.1)).frame(width: 74, height: 74).blur(radius: 14)
+                        GlyphView(glyph: glyph, scale: 6).frame(height: 56)
+                            .sway(lift: 2, tilt: 0, period: 3, phase: phase)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 92)
+                .clipped()
+                .overlay(alignment: .bottom) { Rectangle().fill(Color.ink).frame(height: 2) }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.px(15, 700))
+                        .foregroundStyle(Color.cream)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    if let blurb {
+                        Text(blurb)
+                            .font(.px(11, 500))
+                            .foregroundStyle(Color.cream.opacity(0.75))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.black.opacity(0.22))
             }
-            .frame(maxWidth: .infinity)
-            // (a little wider than tall, so every game fits on one screen)
-            .aspectRatio(1.38, contentMode: .fit)
             .background(
                 ZStack {
                     NotchedFrame(notch: PX).fill(tag != nil ? Color.butter : Color.ink).padding(-PX)
                     Rectangle().fill(color)
-                    VStack(spacing: 0) {
-                        Rectangle().fill(Color.white.opacity(0.14)).frame(height: PX)
-                        Spacer(minLength: 0)
-                        Rectangle().fill(Color.black.opacity(0.3)).frame(height: PX * 1.5)
-                    }
                 }
             )
             .padding(PX)
@@ -309,7 +327,7 @@ struct GameTile: View {
             .shadow(color: tag != nil && !reduceMotion ? Color.butter.opacity(0.35) : .clear, radius: 8)
         }
         .buttonStyle(.press)
-        .accessibilityLabel(tag.map { "\(title), \($0.lowercased())" } ?? (plus ? "\(title), in Soultied Plus" : title))
+        .accessibilityLabel((tag.map { "\(title), \($0.lowercased())" } ?? (plus ? "\(title), in Soultied Plus" : title)) + (blurb.map { ". \($0)" } ?? ""))
     }
 }
 

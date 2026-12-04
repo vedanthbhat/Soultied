@@ -1,0 +1,268 @@
+import SwiftUI
+import SoultiedCore
+
+/*
+ * The games as posters (Vedanth, 4 Dec: the games page's icons were too small to say what a game is, and a game's
+ * start screen was a box of text and a screenshot). Three pieces:
+ *
+ *   GamePosterArt   a flagship game's scene (SoultiedCore's GamePosters), with the two of you in it, gently alive
+ *   GamePosterCard  a game's start screen: its picture, its name, and the two or three things to know, numbered
+ *   GameShowcase    the games page's top: the flagship games' posters, one after another on their own
+ *
+ * and a few words on what each game is (GameBlurbs), for the tiles.
+ */
+
+/// a few words under each game's name on its tile: what you do in it
+enum GameBlurbs {
+    static func of(_ k: GameKind) -> String {
+        switch k {
+        case .fireflies: return "Four in a row"
+        case .boats: return "Find their boats"
+        case .noughts: return "Three in a row"
+        case .fence: return "Fence off the beds"
+        case .lanterns: return "Turn their lanterns"
+        case .tug: return "Tap to pull"
+        case .quickdraw: return "Fastest tap wins"
+        case .rps: return "Pick, then reveal"
+        case .doodle: return "Draw and guess"
+        case .coasters: return "Coffee-table hockey"
+        case .kitchen: return "Chop, cook, serve"
+        case .ludo: return "Race your tokens home"
+        case .chess: return "A move whenever"
+        case .carrom: return "Flick and sink"
+        case .tied: return "Climb together, tied"
+        case .trapswap: return "Trap them, then race"
+        case .trustfall: return "Only one sees the traps"
+        }
+    }
+
+    /// the line on a flagship game's poster in the showcase
+    static func poster(_ k: GameKind) -> String {
+        switch k {
+        case .tied: return "Tied by a red thread, up a tower of ledges, blocks and critters."
+        case .trustfall: return "Mean traps only one of you can see. Talk each other up."
+        case .trapswap: return "Hide traps on each other’s course, then race to the top."
+        default: return k.info.tagline
+        }
+    }
+}
+
+/// a flagship game's scene with the two of you in it, moving a little (still on the tiles, and with Reduce Motion)
+struct GamePosterArt: View {
+    let kind: GameKind
+    let place: PlaceModel
+    var animated = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static func has(_ k: GameKind) -> Bool { GamePosters.kinds.contains(k) }
+
+    /// the still ones, drawn once for each pair of looks
+    private static var stills: [String: CGImage] = [:]
+
+    var body: some View {
+        let me = place.seatLook(place.mySeat) ?? (place.mySeat == .a ? Wardrobe.defaultA : Wardrobe.defaultB)
+        let them = place.seatLook(place.mySeat.other) ?? (place.mySeat == .a ? Wardrobe.defaultB : Wardrobe.defaultA)
+        Group {
+            if animated && !reduceMotion {
+                TimelineView(.animation(minimumInterval: 1.0 / 10)) { ctx in
+                    let clock = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600)
+                    picture(GamePosters.art(kind, me: me, them: them, clock: clock).flatMap { Pixels.image($0) })
+                }
+            } else {
+                picture(still(me, them))
+            }
+        }
+        .aspectRatio(CGFloat(GamePosters.width) / CGFloat(GamePosters.height), contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+
+    private func still(_ me: AvatarConfig, _ them: AvatarConfig) -> CGImage? {
+        let key = "\(kind.rawValue)|\(me.hashValue)|\(them.hashValue)"
+        if let c = Self.stills[key] { return c }
+        let c = GamePosters.art(kind, me: me, them: them).flatMap { Pixels.image($0) }
+        if Self.stills.count > 24 { Self.stills.removeAll() }
+        Self.stills[key] = c
+        return c
+    }
+
+    @ViewBuilder
+    private func picture(_ image: CGImage?) -> some View {
+        if let image { Image(decorative: image, scale: 1).resizable().interpolation(.none) } else { GameColors.of(kind) }
+    }
+}
+
+/// a numbered square, in the game's colour
+private struct PointBadge: View {
+    let n: Int
+    let color: Color
+    var body: some View {
+        Text("\(n)")
+            .font(.px(15, 700))
+            .foregroundStyle(Color.cream)
+            .frame(width: 26, height: 26)
+            .background(color)
+            .overlay(Rectangle().strokeBorder(Color.ink, lineWidth: 2))
+            .accessibilityHidden(true)
+    }
+}
+
+/// a game's start screen: its picture (a scene for the flagship games; its own little picture for the rest), its name,
+/// and the two or three things to know
+struct GamePosterCard<Art: View>: View {
+    let kind: GameKind
+    let title: String
+    let points: [String]
+    @ViewBuilder var art: () -> Art
+
+    var body: some View {
+        let color = GameColors.of(kind)
+        VStack(spacing: 0) {
+            ZStack(alignment: .bottomLeading) {
+                Group {
+                    if GamePosterArt.has(kind) {
+                        art()
+                    } else {
+                        // (a game without a scene: its own picture on its colour, in a soft glow)
+                        ZStack {
+                            LinearGradient(colors: [color, color.opacity(0.7)], startPoint: .top, endPoint: .bottom)
+                            Circle().fill(GameColors.glow(kind).opacity(0.35)).frame(width: 200, height: 200).blur(radius: 40)
+                            art().padding(.bottom, 40).padding(.horizontal, 12)
+                        }
+                        .frame(height: 230)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .clipped()
+                LinearGradient(colors: [.black.opacity(0), .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+                    .allowsHitTesting(false)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(kind.info.style.uppercased())
+                        .font(.px(11, 700)).kerning(1.4)
+                        .foregroundStyle(Color.butter)
+                    Text(title)
+                        .font(.px(32, 700))
+                        .foregroundStyle(Color.cream)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .shadow(color: .black.opacity(0.5), radius: 0, x: 0, y: 3)
+                }
+                .padding(.horizontal, 14)
+                .padding(.bottom, 10)
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(points.prefix(3).enumerated()), id: \.offset) { i, p in
+                    HStack(alignment: .center, spacing: 12) {
+                        PointBadge(n: i + 1, color: color)
+                        Text(p)
+                            .font(.px(15, 600))
+                            .foregroundStyle(Color.inkSoft)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.paperHi)
+        }
+        .overlay(Rectangle().strokeBorder(Color.ink, lineWidth: PX))
+        .background(NotchedFrame(notch: PX).fill(Color.ink).padding(-PX))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title). " + points.prefix(3).enumerated().map { "\($0.offset + 1): \($0.element)" }.joined(separator: " "))
+    }
+}
+
+/// the flagship games, one after another along the top of the games page (it moves on by itself every few
+/// seconds, and you can swipe); tap one to play
+struct GameShowcase: View {
+    let place: PlaceModel
+    var open: (GameKind) -> Void
+    @State private var page = 0
+    /// the width it's given (the cards are as tall as their pictures need)
+    @State private var width: CGFloat = 358
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let games = GamePosters.kinds
+
+    var body: some View {
+        VStack(spacing: 8) {
+            TabView(selection: $page) {
+                ForEach(Array(games.enumerated()), id: \.offset) { i, k in
+                    card(k).tag(i).padding(.horizontal, PX)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: height)
+            .background(GeometryReader { g in
+                Color.clear
+                    .onAppear { width = g.size.width }
+                    .onChange(of: g.size.width) { _, w in width = w }
+            })
+            // the dots: which one you're on
+            HStack(spacing: 6) {
+                ForEach(games.indices, id: \.self) { i in
+                    Rectangle()
+                        .fill(i == page ? Color.butter : Color.paper.opacity(0.3))
+                        .frame(width: i == page ? 18 : 8, height: 8)
+                        .animation(.easeOut(duration: 0.2), value: page)
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        // on to the next one every few seconds (starting over whenever it changes, so a swipe isn't overtaken)
+        .task(id: page) {
+            guard !reduceMotion else { return }
+            try? await Task.sleep(nanoseconds: 4_800_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.45)) { page = (page + 1) % games.count }
+        }
+    }
+
+    /// the picture's height for the width, plus the words under it
+    private var height: CGFloat {
+        (width - 2 * PX) * CGFloat(GamePosters.height) / CGFloat(GamePosters.width) + 64 + 2 * PX
+    }
+
+    private func card(_ k: GameKind) -> some View {
+        let ready = place.partnerHere || place.isDemo
+        let plus = !place.hasPlus && !PlusRules.freeGames.contains(k) && !PlusRules.partlyFree.contains(k)
+        return Button {
+            Haptics.tap()
+            open(k)
+        } label: {
+            VStack(spacing: 0) {
+                ZStack(alignment: .topLeading) {
+                    GamePosterArt(kind: k, place: place)
+                    Text(plus ? "PLUS" : "NEW")
+                        .font(.px(10, 700)).kerning(0.8)
+                        .foregroundStyle(plus ? Color.butter : Color.cream)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(plus ? Color.ink.opacity(0.8) : Color.thread)
+                        .overlay(Rectangle().stroke(Color.ink, lineWidth: 2))
+                        .padding(8)
+                }
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(k.info.name).font(.px(20, 700)).foregroundStyle(Color.cream).lineLimit(1)
+                        Text(GameBlurbs.poster(k)).font(.px(12, 500)).foregroundStyle(Color.cream.opacity(0.8)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    Text(ready ? "Play →" : "Soon")
+                        .font(.px(14, 700))
+                        .foregroundStyle(Color.cream)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Color.terracotta)
+                        .overlay(Rectangle().stroke(Color.ink, lineWidth: 2))
+                }
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                .background(GameColors.of(k))
+            }
+            .overlay(Rectangle().strokeBorder(Color.ink, lineWidth: PX))
+        }
+        .buttonStyle(.press)
+        .disabled(!ready)
+        .accessibilityLabel("\(k.info.name). \(GameBlurbs.poster(k))")
+        .accessibilityHint(ready ? "Opens the game" : "Once \(place.theirName) has joined")
+    }
+}

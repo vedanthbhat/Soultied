@@ -4,8 +4,8 @@ import type { FloorDef } from './tied';
 export const TIED_FLOORS: FloorDef[] = [
   {
     name: "The garden wall",
-    line: "Climb to the door before the water gets you. Bump blocks from underneath, and jump on critters to squash them.",
-    tide: { wait: 4, speed: 16.5 },
+    line: "Climb up to the door together. Bump blocks from underneath, and jump on critters to squash them.",
+    tide: { wait: 0, speed: 0 },
     movers: [],
     rows: [
       '............',
@@ -49,8 +49,8 @@ export const TIED_FLOORS: FloorDef[] = [
   },
   {
     name: "Brick by brick",
-    line: "Bricks and blocks to climb around. A star too high for one of you? Stand on the other one’s head.",
-    tide: { wait: 3, speed: 19.1 },
+    line: "Bricks and blocks to climb around. A star up in the corner? Bounce up to it on the spring.",
+    tide: { wait: 0, speed: 0 },
     movers: [],
     rows: [
       '............',
@@ -95,14 +95,14 @@ export const TIED_FLOORS: FloorDef[] = [
       '==..........',
       '............',
       '..........PP',
-      'AB.....g..PP',
+      'AB.S...g..PP',
       '############',
     ],
   },
   {
     name: "The hatch",
     line: "A hatch in the floor above. One of you stands on the plate to open it; whoever gets through holds the next one.",
-    tide: { wait: 4, speed: 11.6 },
+    tide: { wait: 0, speed: 0 },
     movers: [],
     rows: [
       '............',
@@ -154,7 +154,7 @@ export const TIED_FLOORS: FloorDef[] = [
   {
     name: "Springs",
     line: "Bounce on the springs. The sliding ledge carries you over the spikes: hop on, ride, hop off.",
-    tide: { wait: 3, speed: 19.2 },
+    tide: { wait: 0, speed: 0 },
     movers: [
       { c: 0, r: 33, w: 3, dx: 6, dy: 0, period: 3.4, phase: 0 },
     ],
@@ -212,7 +212,7 @@ export const TIED_FLOORS: FloorDef[] = [
   {
     name: "The lift",
     line: "Ledges that rise and fall. Step on at the bottom, ride it up, step off at the top.",
-    tide: { wait: 3, speed: 12.3 },
+    tide: { wait: 0, speed: 0 },
     movers: [
       { c: 0, r: 33, w: 2, dx: 0, dy: -12, period: 6, phase: 0 },
       { c: 10, r: 17, w: 2, dx: 0, dy: -10, period: 5, phase: 0 },
@@ -267,7 +267,7 @@ export const TIED_FLOORS: FloorDef[] = [
   {
     name: "Crumbling stairs",
     line: "The cracked ledges fall a moment after you land, and come back a little later. Keep moving.",
-    tide: { wait: 3, speed: 21 },
+    tide: { wait: 0, speed: 0 },
     movers: [],
     rows: [
       '............',
@@ -318,7 +318,7 @@ export const TIED_FLOORS: FloorDef[] = [
   },
   {
     name: "Two plates",
-    line: "A gate in the wall and a hatch in the floor: one of you holds a plate, the other gets through and holds the next.",
+    line: "From here on, the water rises behind you. One of you holds a plate, the other gets through the gate and holds the next.",
     tide: { wait: 4, speed: 12.8 },
     movers: [],
     rows: [
@@ -364,7 +364,7 @@ export const TIED_FLOORS: FloorDef[] = [
       '*.....#===Q.',
       '......#.....',
       '......#.....',
-      '......#..===',
+      '==....#..===',
       '......G.....',
       'AB.o..G...o.',
       '############',

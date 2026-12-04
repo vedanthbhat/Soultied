@@ -134,12 +134,13 @@ private struct TiedBoard: View {
         let partner = place.theirName
         let f = Tied.floor(s?.floor ?? start.floor())
         LiveFrame(place: place, session: session, title: "Tied",
-                  howTo: "Climb the flooding tower together, tied by a red thread. Hold ◀ ▶ to run and tap the big button to jump. Bump the blocks from underneath, squash the critters by jumping on them, and stand on each other's heads to reach higher. If one of you slips, the other holds the thread: tap jump to climb back up it. Find the stars, beat the water, reach the door together.",
+                  points: ["Hold ◀ ▶ to run, and tap the big button to jump.", "You’re tied by a red thread: if one of you slips, the other holds on.",
+                           f.index == 0 ? "Reach the door together. From floor 7, the water rises." : "Carrying on from floor \(f.index + 1) of \(Tied.floorCount): \(f.name)\(Tied.floods(f) ? ", with the water rising" : "")."],
                   playing: playing(s, f, partner), now: now,
                   outcome: { r in outcome(r, s) },
                   coop: { side in note(side, s, f) },
                   fullBleed: true) {
-            poster(f)
+            GamePosterArt(kind: .tied, place: place)
         } content: {
             GeometryReader { g in
                 let top = Swift.max(g.safeAreaInsets.top, 44)
@@ -261,37 +262,6 @@ private struct TiedBoard: View {
         .animation(.easeOut(duration: 0.2), value: hint(s, f, partner))
     }
 
-    /// before the game: the floor you'll start on, all of it
-    private func poster(_ f: Tied.Floor) -> some View {
-        VStack(spacing: 10) {
-            if let image = posterArt(f) {
-                Image(decorative: image, scale: 1).resizable().interpolation(.none)
-                    .aspectRatio(CGFloat(image.width) / CGFloat(image.height), contentMode: .fit)
-                    .frame(maxHeight: 340)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(hex: "#1b1411"), lineWidth: 3))
-            }
-            Text(f.index == 0 ? "Floor 1 of \(Tied.floorCount): \(f.name)" : "Carrying on from floor \(f.index + 1) of \(Tied.floorCount): \(f.name)")
-                .font(.px(15, 700)).foregroundStyle(Color.paper)
-            Text(place.plusOpen ? "\(Tied.floorCount) floors to the top, and the water’s rising." : "The first \(Tied.freeFloors) floors are free; the rest come with Plus.")
-                .font(.pxSmall).foregroundStyle(Color.paper.opacity(0.75))
-        }
-        .padding(.vertical, 6)
-    }
-
-    /// the whole floor, with the two of you at the bottom
-    private func posterArt(_ f: Tied.Floor) -> CGImage? {
-        let L = f.level
-        var fr = PlatformArt.Frame(level: L, theme: PlatformArt.theme(f.index), top: 0, height: L.height * PlatformArt.T, t: 0, clock: 0.3)
-        let a = Tied.spawn(f, me), b = Tied.spawn(f, me.other)
-        fr.runners = [
-            PlatformArt.Runner(look: place.seatLook(me) ?? Wardrobe.defaultA, x: a.x, y: a.y, f: a.f),
-            PlatformArt.Runner(look: place.seatLook(me.other) ?? Wardrobe.defaultB, x: b.x, y: b.y, f: b.f),
-        ]
-        fr.rope = Tied.rope
-        return Pixels.image(memory.painter.paint(fr))
-    }
-
     /// both at the door: on to the next floor (or stop here)
     private func cleared(_ s: Tied.State) -> some View {
         let hostNow = session.hostTime(now)
@@ -363,7 +333,7 @@ private struct TiedBoard: View {
         // seconds into this try, by the host's clock (the water and the moving ledges go by it)
         var clock = (session.hostTime(t) - s.tryAt) / 1000
         // (the screenshots: the water held a little way below where you start, in view)
-        if Launch.tiedShot {
+        if Launch.tiedShot && Tied.floods(f) {
             let base = Double(f.height) * Tied.tile + Tied.tideBelow
             clock = Swift.min(clock, f.tide.wait + (base - (shotStart(f).y + Tied.ch + 64)) / f.tide.speed)
         }
@@ -442,7 +412,7 @@ private struct TiedBoard: View {
             return
         }
         // the water starts to rise
-        if !mem.rising && clock >= f.tide.wait {
+        if Tied.floods(f) && !mem.rising && clock >= f.tide.wait {
             mem.rising = true
             Chiptune.shared.game(.rise)
         }
@@ -678,7 +648,7 @@ private struct TiedBoard: View {
         .frame(width: size.width, height: CGFloat(viewH) * scale)
         .frame(width: size.width, height: size.height, alignment: .top)
         .clipped()
-        .accessibilityLabel("The tower. You and \(place.theirName), tied together by a red thread, with the water rising below.")
+        .accessibilityLabel(Tied.floods(f) ? "The tower. You and \(place.theirName), tied together by a red thread, with the water rising below." : "The tower. You and \(place.theirName), tied together by a red thread.")
     }
 
     private func picture(_ s: Tied.State?, _ f: Tied.Floor, viewH: Int, padUnits: Double) -> CGImage? {
@@ -705,7 +675,7 @@ private struct TiedBoard: View {
         let viewU = Double(viewH) / Double(PlatformArt.S)
         let tide = Tied.tideAt(f, t)
         var want = (my.y * 0.7 + their.y * 0.3) - (viewU - padUnits) * 0.55
-        if tide - my.y < viewU * 0.6 { want = Swift.max(want, tide - (viewU - padUnits) * 0.95) }
+        if Tied.floods(f) && tide - my.y < viewU * 0.6 { want = Swift.max(want, tide - (viewU - padUnits) * 0.95) }
         let maxTop = Swift.max(0, Double(f.height) * Tied.tile - viewU + padUnits)
         let target = Swift.max(0, Swift.min(maxTop, want))
         if mem.cam.isNaN { mem.cam = target } else { mem.cam += (target - mem.cam) * 0.12 }
@@ -736,7 +706,7 @@ private struct TiedBoard: View {
         } else if let st = s, st.phase == "climb", mem.inDoor || (them.map { Tied.inDoor(f, $0) } ?? false) {
             fr.door = 0.6
         }
-        fr.water = tide
+        fr.water = Tied.floods(f) ? tide : nil
         fr.rope = Tied.rope
         // the two of you (gone through the door once it shuts); you blink after a fall
         let inside = clearing && now - mem.clearAt > 700

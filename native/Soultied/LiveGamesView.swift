@@ -13,8 +13,8 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
     let place: PlaceModel
     let session: LiveSession<R>
     let title: String
-    /// a line on how to play, shown before the game starts
-    let howTo: String
+    /// the two or three things to know, on the game's poster before it starts (short: a line each)
+    let points: [String]
     /// the status while playing
     let playing: Text
     let now: Double
@@ -190,17 +190,18 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
         .transition(.opacity)
     }
 
-    /// before the game: how to play, the invitation, and something to look at
+    /// before the game: its poster (the picture, the name, the two or three things to know), the two of you, where
+    /// the invitation's got to, and the button
     private func before(_ stage: LiveStage, _ partner: String) -> some View {
         ScrollView {
-            VStack(spacing: 16) {
+            VStack(spacing: 14) {
                 HStack(spacing: 8) {
                     Button("← All games") { dismiss() }.buttonStyle(.px(.paper, small: true))
-                    MusicToggle()
                     Spacer()
-                    Text(title).font(.px(24, 700)).foregroundStyle(Color.paper).lineLimit(1).minimumScaleFactor(0.6)
+                    MusicToggle()
                 }
-                HStack(spacing: 14) {
+                GamePosterCard(kind: session.kind, title: title, points: points) { poster() }
+                HStack(spacing: 12) {
                     if let coop {
                         CoopChip(place: place, side: place.mySeat, note: coop(place.mySeat))
                         CoopChip(place: place, side: place.mySeat.other, note: coop(place.mySeat.other))
@@ -209,20 +210,21 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
                         PlayerChip(place: place, side: place.mySeat.other, match: session.raw)
                     }
                 }
-                .padding(4)
-                status(stage, partner)
-                    .foregroundStyle(Color.inkSoft)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .pxBox()
+                .padding(.horizontal, 4)
+                // (only when there's something to say: the poster says how to play)
+                if stage != .idle || !session.ready {
+                    status(stage, partner)
+                        .foregroundStyle(Color.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .pxBox()
+                }
                 if !session.demo, session.match?.status == .playing, !session.mode.words.isEmpty {
                     Text(session.mode.words).font(.pxTiny).foregroundStyle(Color.paper.opacity(0.7)).frame(maxWidth: .infinity).padding(.top, -8)
                 }
                 if let r = session.rule, stage == .inviting || stage == .invited || stage == .waiting { ruleCard(r) }
-                poster()
-                    .frame(maxWidth: .infinity)
                 actions(stage, partner)
             }
             .padding(16)
@@ -257,14 +259,14 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
     private func status(_ stage: LiveStage, _ partner: String) -> Text {
         if !session.ready { return say(("Live games need two. Once \(partner) has joined your place, you can play here together.", false)) }
         switch stage {
-        case .idle: return say((howTo, false))
+        case .idle: return say(("Ready when you are.", false))
         case .inviting: return say(("Waiting for ", false), (partner, true), (" to join. They’ll see your invitation in the room (or here, if they’re already looking).", false))
-        case .invited: return say(("\(partner) wants to play \(title) with you, right now. ", true), (howTo, false))
+        case .invited: return say(("\(partner) wants to play \(title) with you, right now.", true))
         case .waiting: return session.partnerHere ? say(("Getting the game ready…", false)) : say(("Waiting for ", false), (partner, true), (" to open \(title)…", false))
-        case .count: return say(("Get ready… \(howTo)", false))
+        case .count: return say(("Get ready…", false))
         case .play: return session.partnerHere ? playing : say(("\(partner)’s screen has gone quiet. Waiting for them to come back…", false))
         case .over:
-            guard let r = session.result else { return say(("That game was stopped. \(howTo)", false)) }
+            guard let r = session.result else { return say(("That game was stopped.", false)) }
             if let outcome { return outcome(r) }
             if r.winner == "draw" { return say(("A draw!", true)) }
             if r.winner == place.mySeat.rawValue { return say(("You win!", true), (" You \(r.line).", false)) }
@@ -437,9 +439,9 @@ private struct TugBoard: View {
         // + towards me: on my screen I'm always on the left
         let pos = s.map { me == .a ? $0.pos : -$0.pos } ?? 0
         LiveFrame(place: place, session: session, title: "Tug of War",
-                  howTo: "Tap the big pad as fast as you can. Pull the ribbon all the way to your side, or be ahead when 20 seconds are up.",
+                  points: ["Tap the big pad as fast as you can.", "Pull the ribbon over to your side.", "Twenty seconds. No mercy."],
                   playing: say(("Tap, tap, tap!", true), (" \(secs)s left.", false)), now: now) {
-            TugField(pos: 0, me: place.seatLook(me), you: place.seatLook(me.other))
+            TugField(pos: 0, me: place.seatLook(me), you: place.seatLook(me.other)).frame(height: 170)
         } content: {
             VStack(spacing: 14) {
                 TugField(pos: pos, me: place.seatLook(me), you: place.seatLook(me.other))
@@ -560,7 +562,7 @@ private struct RpsBoard: View {
         let shown = s?.phase == "show" ? s?.last : nil
         let left = s.map { max(0, session.local($0.pickUntil) - now) } ?? 0
         LiveFrame(place: place, session: session, title: "Paper, Scissors, Stone",
-                  howTo: "Each round you’ve \(Int(Rps.pickMs / 1000)) seconds to pick. You’ll see theirs once you’ve both chosen. First to \(Rps.toWin).",
+                  points: ["Pick paper, scissors or stone: \(Int(Rps.pickMs / 1000)) seconds a round.", "You both see the picks at once.", "First to \(Rps.toWin) rounds wins."],
                   playing: playing(s, shown, myPick, theyPicked, partner), now: now) {
             HStack(spacing: 22) { ForEach(Rps.hands, id: \.self) { GlyphView(glyph: HandArt.glyph($0), scale: 8) } }.padding(.vertical, 20)
         } content: {
@@ -694,7 +696,7 @@ private struct QuickDrawBoard: View {
         let fake = (s?.fakeAt ?? 0) > 0 ? session.local(s?.fakeAt ?? 0) : 0
         let flick = playingRound && !lit && fake > 0 && now >= fake && now < fake + QuickDraw.fakeMs
         LiveFrame(place: place, session: session, title: "Quick Draw",
-                  howTo: "When the lantern lights, tap. Quickest wins the round; tap while it’s dark and you lose it. First to \(QuickDraw.toWin).",
+                  points: ["Wait for the lantern to light.", "Then tap, fast: the quickest wins the round.", "Tap while it’s dark and you lose it."],
                   playing: playing(s, partner), now: now) {
             GlyphView(glyph: LanternArt.dark, scale: 14).padding(.vertical, 20)
         } content: {

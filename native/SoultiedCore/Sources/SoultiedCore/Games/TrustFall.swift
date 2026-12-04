@@ -33,8 +33,8 @@ public struct TrustFall: LiveRules {
     /// the seer's warnings last this long, and there are at most this many at once
     public static let pingMs: Double = 2500
     public static let pingsMax = 4
-    /// heads to stand on, no thread
-    public static let rules = Platform.Rules(rope: 0, heads: .stand)
+    /// no thread, and you pass through each other (heads to stand on were too jumpy over the network)
+    public static let rules = Platform.Rules(rope: 0, heads: .none)
 
     /* ---------- the levels ---------- */
 

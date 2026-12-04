@@ -91,9 +91,9 @@ private struct TrapSwapBoard: View {
         let s = session.state
         let partner = place.theirName
         LiveFrame(place: place, session: session, title: "Trap Swap",
-                  howTo: "Best of three rounds. Each round, set three traps for \(partner) on the course: spikes, a trapdoor or a hidden block. Then race to the door at the top while the floor closes in from below. Whoever it catches first loses the round. Land on \(partner)’s head to make them dizzy.",
+                  points: ["Hide 3 traps on \(place.theirName)’s course.", "Race to the door while the floor closes in from below.", "Whoever it catches loses the round. Best of three."],
                   playing: playing(s, partner), now: now, fullBleed: true) {
-            poster()
+            GamePosterArt(kind: .trapswap, place: place)
         } content: {
             GeometryReader { g in
                 let top = Swift.max(g.safeAreaInsets.top, 44)
@@ -323,33 +323,6 @@ private struct TrapSwapBoard: View {
         .padding(.horizontal, 30)
         .transition(.scale(scale: 0.9).combined(with: .opacity))
         .allowsHitTesting(false)
-    }
-
-    /// before the game: the first course, all of it
-    private func poster() -> some View {
-        VStack(spacing: 10) {
-            if let image = posterArt() {
-                Image(decorative: image, scale: 1).resizable().interpolation(.none)
-                    .aspectRatio(CGFloat(image.width) / CGFloat(image.height), contentMode: .fit)
-                    .frame(maxHeight: 340)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(hex: "#1b1411"), lineWidth: 3))
-            }
-            Text("Best of three races. Set 3 traps each, then run.").font(.px(15, 700)).foregroundStyle(Color.paper)
-            Text("The floor closes in from below: don’t be the one it catches.").font(.pxSmall).foregroundStyle(Color.paper.opacity(0.75))
-        }
-        .padding(.vertical, 6)
-    }
-
-    private func posterArt() -> CGImage? {
-        let L = TrapSwap.course(0)
-        var fr = PlatformArt.Frame(level: L.level, theme: PlatformArt.garden, top: 0, height: L.height * PlatformArt.T, t: 0, clock: 0.3)
-        let a = TrapSwap.spawn(L, .a), b = TrapSwap.spawn(L, .b)
-        fr.runners = [
-            PlatformArt.Runner(look: place.seatLook(.a) ?? Wardrobe.defaultA, x: a.x, y: a.y, f: 1),
-            PlatformArt.Runner(look: place.seatLook(.b) ?? Wardrobe.defaultB, x: b.x, y: b.y, f: -1),
-        ]
-        return Pixels.image(memory.painter.paint(fr))
     }
 
     /* ---------- a frame of the game ---------- */

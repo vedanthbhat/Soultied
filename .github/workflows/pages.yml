@@ -40,6 +40,11 @@ jobs:
       # AI Studio doesn't keep a package-lock.json, so install from package.json
       - run: npm install --no-audit --no-fund
       - run: npm run lint
+      # the pixel font's 5 was the same drawing as its S: redrawn before the build (scripts/pixel-five.py)
+      - name: Redraw the pixel font's 5
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ft" && "$RUNNER_TEMP/ft/bin/pip" install -q fonttools
+          "$RUNNER_TEMP/ft/bin/python" scripts/pixel-five.py public/fonts/PixelifySans-Variable.ttf public/fonts/PixelifySans-Variable.ttf
       # the record shelf's songs (scripts/shelf-audio.mjs, run before the build): made once, then kept between runs,
       # so only a song that's new or changed in src/music/shelf.json is downloaded and made again
       - id: shelf

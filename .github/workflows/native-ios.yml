@@ -67,6 +67,12 @@ jobs:
       # AI Studio doesn't keep a package-lock.json, so install from package.json
       - run: npm install --no-audit --no-fund
 
+      # the pixel font's 5 was the same drawing as its S: redrawn here, where the app is built (scripts/pixel-five.py)
+      - name: Redraw the pixel font's 5
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ft" && "$RUNNER_TEMP/ft/bin/pip" install -q fonttools
+          "$RUNNER_TEMP/ft/bin/python" scripts/pixel-five.py public/fonts/PixelifySans-Variable.ttf public/fonts/PixelifySans-Variable.ttf
+
       - name: Write the questions and the escape rooms for the app, and what the website's engines say
         run: |
           node --experimental-strip-types scripts/native-decks.mjs
@@ -208,6 +214,9 @@ jobs:
           shot trustfall-poster -demo -game trustfall
           shot trustfall -demo -game trustfall -invite
           shot trustfall-runner -demo -game trustfall -invite -trustLevel 2
+          # a start screen for one of the other live games (its poster), and Doodle Guess's
+          shot rps-poster -demo -game rps
+          shot doodle-poster -demo -game doodle
           shot escape -demo -escape
           shot escape-attic -demo -escape attic -escapeStep 1 -escapeOpen trunk
           shot escape-music -demo -escape attic -escapeStep 3 -escapeOpen musicbox

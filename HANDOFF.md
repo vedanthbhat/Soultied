@@ -20,13 +20,44 @@ the website catches up later):
    rises and whoever it catches first loses; you set traps for each other; **done, 3 Dec**) and Trust Fall (co-op,
    Unfair Mario style traps, and only one of you can see them; **done, 3 Dec**). **The unfair traps are Trust
    Fall's alone:** Tied and Trap Swap stay fair. Then anything left on the plan.
+4. Vedanth, 4 Dec: no standing on each other's heads in Tied (it jumped about over the network); Tied's water only
+   from floor 7; every game's start screen a real poster with two or three points, not a box of text; the games
+   page with a showcase of the flagship games' posters and bigger tiles; and a pixel font 5 that reads as a 5.
+   **Done (4 Dec).**
 
 ## What changed
+
+Claude, 4 Dec (polish after Vedanth tried the three games):
+
+- **Tied:** you pass through each other now (`TIED_RULES.heads = 'none'` / `Tied.rules`: standing on your person's
+  head was jumpy, since their place on your screen is always a moment old). Trust Fall the same, for the same
+  reason; Trap Swap keeps its head-bounce (a quick knock, not something you stand on). The two stars that needed a
+  boost don't: floor 2 has a spring under its corner star (`AB.S...g..PP`), floor 7 a ledge up to its star. **The
+  water only rises from floor 7** (`tide` speed 0 on floors 1–6, `Tied.floods(f)`); the floor lines say so, and the
+  screen leaves out the water, its warning and its sound on the dry floors.
+- **Posters** (`GamePosters.swift` in SoultiedCore, `GamePosterViews.swift` in the app): a scene for each flagship
+  game drawn with the kit's own art and the two of you in it (Tied: tied by the thread, one jumping up after the
+  other; Trust Fall: the seer's pink eye, the other jumping for a painted-on ledge; Trap Swap: a night race over
+  spikes with the floor closing in). **Every live game's start screen** is now `GamePosterCard`: the picture, the
+  name, and two or three numbered points (`LiveFrame(points:)` replaces the long `howTo`); the status line only
+  shows when there's something to say (waiting, invited). Doodle Guess gets the same card.
+- **The games page:** `GameShowcase` along the top (the three flagship posters, moving on by themselves every
+  ~5 s, swipeable, tap to play), and the grid is two columns of bigger tiles: a big picture (the flagship games
+  show their poster) and a few words on what each game is (`GameBlurbs`).
+- **The pixel font's 5** was the same drawing as its S. `scripts/pixel-five.py` redraws it (a flat, square top, a
+  straight stem, the middle bar and the bowl, at both weights) in `PixelifySans-Variable.ttf`. AI Studio's sync
+  only carries text, so the font in the repo is unchanged and **the builds redraw it** (`native-ios.yml` and
+  `pages.yml`, a step before building). To bake it into the repo from a machine with git:
+  `python3 scripts/pixel-five.py public/fonts/PixelifySans-Variable.ttf public/fonts/PixelifySans-Variable.ttf`
+  (running it again changes nothing), then the build steps can go.
+- CI keeps the app's crash reports from the screenshots on `native-shots` (`crashes/`), so a crash shows without
+  signing in to GitHub; new shots `rps-poster` and `doodle-poster`. (The `trustfall-poster` shot from `deb71aa` was
+  an empty dark screen; the start screen is all new now, so check it again.)
 
 Claude, 3 Dec (Trust Fall, iPhone):
 
 - **The game** (`src/games/trustFall.ts`, `TrustFall.swift`, fixture-checked): co-op on the platformer kit, untied
-  (`Rules(rope: 0, heads: .stand)`), ten levels. Six kinds of unfair trap, new tiles in the kit: `f` a ledge that's
+  (`Rules(rope: 0, heads: .none)` since 4 Dec), ten levels. Six kinds of unfair trap, new tiles in the kit: `f` a ledge that's
   only painted on (air), `v` a ledge that drops away `TrustFall.dropAfter` (0.3 s) after anyone stands on it (it
   goes by `touched` → `Env.gone`), `h` a block that's only there from below (`Platform` stops you going up through
   it; once bumped it's laid over as bricks), `i` a ledge you can't see (landable all along), `p` spikes that spring
@@ -290,6 +321,11 @@ Claude, 23 Nov, first checkpoint (`95ee153`): PR #1 went onto `main` with these 
 
 ## What was actually tested
 
+- **The 4 Dec polish, in a cloud session:** `tsc` is clean; `tied-check.ts` passes all nine floors without heads
+  (floor 2's spring star at 0.7 s; floors 1–6 dry), `trust-check.ts` all ten levels. The core tests pass against
+  fresh fixtures (104 on Linux), and the posters were drawn and looked at. The redrawn 5 was rendered at both weights
+  beside the other digits. The SwiftUI screens (the poster card, the showcase, the tiles) build only on CI.
+- **`deb71aa` (Trust Fall) and `3aaef86` (Trap Swap), iPhone CI:** built first time, all 115 core tests passed.
 - **Trust Fall (this checkpoint), in a cloud session:** `tsc` is clean, `trust-check.ts` passes all ten levels
   (and `tied-check.ts` and `trap-check.ts` still pass after the kit's new tiles). `TrustFallTests` (the levels
   and their traps, 178 runs with about 7,600 checked steps and 445 traps going off, four whole climbs) pass against
@@ -387,9 +423,9 @@ The new games ship as an update after the App Store submission.
 
 ## Next unfinished step
 
-1. Check the Trap Swap and Trust Fall pushes on CI: they compile, and the `trapswap*` and `trustfall*`
-   screenshots look right. Then two phones on a level of Trust Fall, to tune the traps (how near pop-up spikes
-   spring, how soon a drop-away goes) by feel.
+1. Check the 4 Dec push on CI: it compiles, the `*-poster` and `play` screenshots look right (the poster cards,
+   the showcase, the tiles), the 5s read as 5s, and `trustfall-poster` isn't empty (if it is, `crashes/` says why).
+   Then two phones on a level of Trust Fall, to tune the traps by feel.
 2. Vedanth: submit 2.1 for review in App Store Connect once a TestFlight build has the look you want for Tied
    (a new version, 2.1; "What's new": the Christmas look and Tied).
 3. Later: Tied on the website (`src/games/tied.ts` has the rules; it needs a screen and `'tied'` in `GameKind`).

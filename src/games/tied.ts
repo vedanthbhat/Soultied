@@ -4,14 +4,15 @@ import { CH, CW, TILE, readLevel, stepBody, type Body, type Env, type Input, typ
 import { TIED_FLOORS } from './tiedFloors';
 
 /**
- * Tied: the two of you, tied together by a red thread, climbing a flooding tower floor by floor (the iPhone has it
+ * Tied: the two of you, tied together by a red thread, climbing a tower floor by floor (the iPhone has it
  * first: native/SoultiedCore/Sources/SoultiedCore/Games/Tied.swift is the same arithmetic, checked against fixtures).
  *
  * Each floor is a level of the little platformer in platform.ts, taller than the screen, climbed from the bottom to
- * the door at the top while the water rises behind you. Each of you runs and jumps your own climber on your own
- * screen and tells the other screen where you are, about fifteen times a second. The thread is ROPE long: stretch
- * it and it pulls you back. Slip off a ledge while your person is standing and the thread holds you; tap jump to
- * climb back up it. Stand on your person's head to reach higher. Bump the blocks from underneath for coins and
+ * the door at the top (from floor 7 the water rises behind you). Each of you runs and jumps your own climber on
+ * your own screen and tells the other screen where you are, about fifteen times a second. The thread is ROPE long:
+ * stretch it and it pulls you back. Slip off a ledge while your person is standing and the thread holds you; tap
+ * jump to climb back up it. You pass through each other (standing on heads was too jumpy over the network, with
+ * your person's place always a moment old). Bump the blocks from underneath for coins and
  * stars, squash the critters by jumping on them. If either of you lands on the spikes, walks into a critter or
  * goes under the water, you both start the floor again. When you're both at the door, the floor's done.
  *
@@ -28,10 +29,10 @@ export const FREE_FLOORS = 3;
 /** after you've both reached the door, the next floor starts on its own after this long */
 export const CLEAR_MS = 4000;
 
-export const TIED_RULES: Rules = { rope: ROPE, heads: 'stand' };
+export const TIED_RULES: Rules = { rope: ROPE, heads: 'none' };
 
 export interface FloorDef extends LevelDef {
-  /** the water: it waits this many seconds, then rises this many units a second */
+  /** the water: it waits this many seconds, then rises this many units a second (speed 0: no water) */
   tide: { wait: number; speed: number };
 }
 
@@ -54,7 +55,12 @@ export function floorAt(index: number): Floor {
   return f;
 }
 
-/** the water's surface, t seconds into the try (it stops just under the door) */
+/** whether the water rises on a floor (from floor 7) */
+export function floods(f: Floor): boolean {
+  return f.tide.speed > 0;
+}
+
+/** the water's surface, t seconds into the try (it stops just under the door; on a dry floor it stays below) */
 export function tideAt(f: Floor, t: number): number {
   const y = f.height * TILE + TIDE_BELOW - Math.max(0, t - f.tide.wait) * f.tide.speed;
   return Math.max(f.door.y1 + 4, y);

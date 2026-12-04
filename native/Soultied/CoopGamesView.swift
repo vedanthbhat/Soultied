@@ -179,9 +179,9 @@ private struct CoastersBoard: View {
         let live = session.stage(now: now) == .play && s != nil && s?.winner == nil
         let serving = s.map { now < session.local($0.serveAt) && ($0.score[.a] ?? 0) + ($0.score[.b] ?? 0) > 0 } ?? false
         LiveFrame(place: place, session: session, title: "Coasters",
-                  howTo: "Air hockey on the coffee table. Move your finger on your half to move your coaster, and knock the bottle cap into \(partner)’s goal. First to \(Coasters.toWin).",
+                  points: ["Drag your coaster around your half.", "Knock the bottle cap into \(place.theirName)’s goal.", "First to \(Coasters.toWin) wins."],
                   playing: say(("You \(s?.score[me] ?? 0) · \(s?.score[them] ?? 0) \(partner)", true), (serving ? " · next serve in a moment…" : "", false)), now: now) {
-            table(nil, live: false).frame(height: 440).frame(maxWidth: .infinity)
+            table(nil, live: false).frame(height: 180).frame(maxWidth: .infinity)
         } content: {
             VStack(spacing: 10) {
                 HStack {
@@ -380,7 +380,7 @@ private struct KitchenBoard: View {
         let role = s == nil ? "" : chopper ? "You’re chopping. \(partner)’s cooking." : "You’re cooking. \(partner)’s chopping."
         let tally = s.map { $0.missed + $0.burnt > 0 ? " (\($0.missed) gave up, \($0.burnt) burnt.)" : "" } ?? ""
         LiveFrame(place: place, session: session, title: "Kitchen Rush",
-                  howTo: "One of you chops, the other cooks. Chop what the tickets need, put it in the pot, cook it and serve it before the ticket runs out. Ninety seconds, on the same side.",
+                  points: ["One of you chops, the other cooks.", "Fill each ticket before it runs out.", "Ninety seconds, on the same side."],
                   playing: say((role, true), (" Served \(s?.served ?? 0) · \(clock(left)) left", false)), now: now,
                   outcome: { r in say(("Shift over!", true), (" You \(r.line).\(tally)", false)) },
                   coop: { side in note(side, s, hostNow) }, scrolls: true) {

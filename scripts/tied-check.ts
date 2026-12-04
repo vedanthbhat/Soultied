@@ -101,9 +101,8 @@ function inDoor(f: Floor, c: Body): boolean {
 }
 
 /** the boost spots: (star column, star row, where the partner stands) from the floor drawings */
-const BOOSTS: Array<Array<{ c: number; r: number; pc: number; pr: number }>> = [
-  [], [{ c: 0, r: 37, pc: 0, pr: 43 }], [], [], [], [], [{ c: 0, r: 39, pc: 0, pr: 45 }], [], [],
-];
+// (none now: you pass through each other, so every star is for one of you on your own)
+const BOOSTS: Array<Array<{ c: number; r: number; pc: number; pr: number }>> = [[], [], [], [], [], [], [], [], []];
 
 /** sanity: every critter has ground to walk, nothing sits inside a wall */
 function lint(f: Floor): string[] {
@@ -150,7 +149,7 @@ for (let i = 0; i < FLOORS.length; i++) {
   const ok = solo !== null && ratio >= 1.35 && stars.every((s) => s.t !== null && !s.note.includes('!')) && (f.plates.length === 0 || shut === null) && lints.length === 0;
   if (!ok) bad++;
   console.log(
-    `${ok ? 'ok ' : 'BAD'} ${i + 1}. ${f.name.padEnd(18)} door ${solo === null ? 'NO' : solo.toFixed(1) + 's'}, water ${doorTide.toFixed(1)}s (x${ratio.toFixed(2)}), stars ${stars.map((s) => (s.t === null ? 'NO' : s.t.toFixed(1)) + (s.note ? ` (${s.note})` : '')).join(' ')}` +
+    `${ok ? 'ok ' : 'BAD'} ${i + 1}. ${f.name.padEnd(18)} door ${solo === null ? 'NO' : solo.toFixed(1) + 's'}, ${f.tide.speed > 0 ? `water ${doorTide.toFixed(1)}s (x${ratio.toFixed(2)})` : 'no water'}, stars ${stars.map((s) => (s.t === null ? 'NO' : s.t.toFixed(1)) + (s.note ? ` (${s.note})` : '')).join(' ')}` +
       (f.plates.length ? `, gates shut: ${shut === null ? 'no way' : 'door at ' + shut.toFixed(1) + 's!'}` : '') +
       (lints.length ? ` ${lints.join('; ')}` : '') +
       `  (${((Date.now() - t0) / 1000).toFixed(0)}s)`,

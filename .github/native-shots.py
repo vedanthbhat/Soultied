@@ -45,10 +45,21 @@ if os.path.exists(build):
                 keep.append(short)
     open(os.path.join(out, 'build.txt'), 'w').write('\n'.join(keep[:3000]) + '\n')
 
+# the app's crash reports from the screenshots, if it crashed (the start of each: enough for the stack)
+reports = os.path.expanduser('~/Library/Logs/DiagnosticReports')
+crashes = sorted(p for p in glob.glob(os.path.join(reports, '*')) if 'soultied' in os.path.basename(p).lower())[:4]
+if crashes:
+    os.makedirs(os.path.join(out, 'crashes'), exist_ok=True)
+    for p in crashes:
+        text = open(p, errors='replace').read()[:80000]
+        open(os.path.join(out, 'crashes', os.path.basename(p) + '.txt'), 'w').write(text)
+
 with open(os.path.join(out, 'README.md'), 'w') as f:
     f.write(f'# The iPhone app, as of {sha[:7]}\n\nFrom {run}\n\n')
     if store:
         f.write('The App Store screenshots (6.9-inch iPhone, full size) are in [appstore/](appstore/).\n\n')
+    if crashes:
+        f.write(f'**The app crashed {len(crashes)} time(s) while the screenshots were taken:** see [crashes/](crashes/).\n\n')
     for png in shots:
         name = os.path.splitext(os.path.basename(png))[0]
         f.write(f'## {name}\n\n![{name}]({name}.jpg)\n\n')
