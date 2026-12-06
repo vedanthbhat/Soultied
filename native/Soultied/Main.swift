@@ -100,8 +100,8 @@ struct MainView: View {
                     if tab == .us { UsView(app: app, place: place) }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                // on a call: every tab sits under a band with a frame where FaceTime's window fits (CallWatch.swift)
-                .callBand(place)
+                // on a call: FaceTime's window gets a frame of its own on every tab (CallWatch.swift)
+                .callAware(place)
                 // Soultied Plus, when something under the tabs asks for it (Plus.swift)
                 .plusSheet(place)
                 if !tvSideways { TabBar(tab: $tab, place: place) }
@@ -119,7 +119,7 @@ struct MainView: View {
             FloatingCardHost()
         }
         .onChange(of: tab) { _, _ in FloatingCard.shared.close() }
-        .fullScreenCover(isPresented: $escape) { EscapeScreen(place: place).callBand(place) }
+        .fullScreenCover(isPresented: $escape) { EscapeScreen(place: place).callAware(place, style: .game) }
         // a page (letters, the wall, games, Us, watch) opens as a sheet; a menu floats up as a card
         .sheet(item: Binding(get: { sheet.flatMap { $0.isMenu ? nil : $0 } }, set: { sheet = $0 })) { s in
             sheetView(s)
@@ -133,7 +133,7 @@ struct MainView: View {
             // (opened straight away, for the screenshots)
             if let s = sheet, s.isMenu { DispatchQueue.main.async { showMenu(s) } }
         }
-        .fullScreenCover(item: $game) { k in GameScreen(place: place, kind: k).callBand(place) }
+        .fullScreenCover(item: $game) { k in GameScreen(place: place, kind: k).callAware(place, style: .game) }
         // the record player: its sound follows the place's record, whichever tab you're on
         .onAppear {
             RecordDeck.shared.attach(place)

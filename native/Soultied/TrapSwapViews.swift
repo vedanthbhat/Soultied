@@ -79,6 +79,8 @@ private final class TrapMemory {
 }
 
 private struct TrapSwapBoard: View {
+    /// on FaceTime: the line along the top stops short of its window (CallWatch.swift)
+    @Environment(\.callSlot) private var call
     let place: PlaceModel
     let session: LiveSession<TrapSwap>
     let now: Double
@@ -103,6 +105,7 @@ private struct TrapSwapBoard: View {
                         course(s, size: g.size, padBottom: s.phase == "set" ? bottom + 118 : bottom + 104)
                         hud(s, partner)
                             .padding(.top, top + 54)
+                            .padding(.trailing, call.map { $0.width + 4 } ?? 0)
                             .padding(.horizontal, 12)
                         if s.phase == "set" {
                             tray(s, partner)

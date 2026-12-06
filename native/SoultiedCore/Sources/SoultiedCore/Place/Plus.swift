@@ -2,17 +2,19 @@ import Foundation
 
 /*
  * Soultied Plus (src/plus/rules.ts says the same for the website). One of you having it covers you both.
- *   Free: daily letters, YouTube together, three Netflix / Prime Video nights a month, five quick games,
+ *   Free: daily letters, YouTube together, three Netflix / Prime Video nights a month, five quick games (and on
+ *         the iPhone Copy Me and Guess Which, and the first levels of the bigger games),
  *         the first escape room, and decorating with stitches.
  *   Plus: every Netflix / Prime Video night, cameras, voice and karaoke, every game and escape room,
  *         After dark's Hot cards, and bonus stitches every month.
  */
 public enum PlusRules {
     /// the games anyone can play; the rest come with Plus
-    public static let freeGames: Set<GameKind> = [.rps, .tug, .quickdraw, .doodle, .fireflies]
+    public static let freeGames: Set<GameKind> = [.rps, .tug, .quickdraw, .doodle, .fireflies, .copyme, .guesswho]
     /// the games anyone can start, with the rest of them in Plus (Tied's first floors: Tied.freeFloors; Trust Fall's
-    /// first levels: TrustFall.freeLevels)
-    public static let partlyFree: Set<GameKind> = [.tied, .trustfall]
+    /// first levels: TrustFall.freeLevels; Meet Me Halfway's first levels, Midnight Snack's first houses and Moving
+    /// In's first floors)
+    public static let partlyFree: Set<GameKind> = [.tied, .trustfall, .halfway, .snack, .movein]
     /// the escape room anyone can play
     public static let freeRooms: Set<RoomId> = [.attic]
     /// Netflix / Prime Video nights a month without Plus

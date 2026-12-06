@@ -30,8 +30,52 @@ the website catches up later):
 6. Vedanth, 6 Dec (from the ideas brief): an invite kit, what your person sees when the link arrives, and knowing
    how invites do. **Done (6 Dec)**, below. Five more games approved for later (end of this file).
 7. Vedanth, 6 Dec: take out holding the couch (it wasn't adding anything). **Done (6 Dec).**
+8. Vedanth, 6 Dec: build the five approved games, then make FaceTime part of the scene (render C), then push; and the
+   invite messages should sound like a person texting, not a feature list. **Done in the app (6 Dec)**, below; not
+   built on a Mac before pushing, so check CI.
 
 ## What changed
+
+Claude, 6 Dec (later still: five new games, and FaceTime as part of the scene):
+
+- **Five live games, iPhone only for now** (each one's rules in SoultiedCore with tests in `NewGamesTests.swift`, the
+  pictures drawn in SoultiedCore too, the screens in the app; all have the demo room's partner, so `-game X -invite`
+  plays them):
+  - **Moving In** (`MoveIn.swift`, `MoveInArt.swift`, `MoveInViews.swift`): Tetris for two. A 12-wide well, a piece
+    each falling at once (furniture: sofa, bed, table, plant stand, shelf, wardrobe, lamp), your own bag of seven.
+    Each phone moves its own piece (it bumps into your person's where they last said it was) and says where it
+    landed; the host puts it in the well, clears rows, and every 4 rows is a floor of your home, drawn beside the well.
+    Every second floor is moving day: your pieces wait and a piano comes down that either of you slides, and it only
+    turns when you both press ↻ within 0.9 s. Free to floor 3.
+  - **Midnight Snack** (`Snack.swift`, `SnackArt.swift`, `SnackViews.swift`): Pac-Man in the dark. Three houses
+    (kitchen, living room, attic; five levels with more and faster things in the dark). Your lantern lights the
+    hallway you face and freezes whatever's in it; stand within 2.6 squares of each other for one big glow; warm milk
+    flares both. Three hearts a house. The host moves the things in the dark (20 times a second); each phone runs its
+    own person and says what it ate and when it was caught. Free for two houses.
+  - **Meet Me Halfway** (`Halfway.swift`, `HalfwayArt.swift`, `HalfwayViews.swift`): Crossy Road for two. 9 × 13,
+    roads and rivers between your two sides; land on the same square to meet. Eight levels, three free. Your own side
+    is always at the bottom (your person's screen is the strip upside down).
+  - **Guess Which** (`GuessWhich.swift`, `GuessWhichViews.swift`): Guess Who with your wall's photos (twelve, dealt
+    again each round) once you have twelve, else pixel people with names. Ask out loud or typed, they answer yes/no,
+    flip cards down, guess (a wrong guess flips that card and passes). First to two. Free.
+  - **Copy Me** (`CopyMe.swift`, `CopyMeViews.swift`): Simon with the touches. Copy the chain, add one; 10 s a tap; the
+    chain's length is your score together. Free.
+  - Wired in everywhere a game is (tiles, colours, icons, tunes, the up-next card, results on the shelf), and
+    `COOP_GAMES` in `Games.swift` for the ones you play on the same side. CI screenshots: `movein*`, `snack*`,
+    `halfway*`, `guesswho`, `copyme`.
+- **FaceTime, part of the scene** (`CallWatch.swift`, render C): no more band across the top. While a call's on,
+  FaceTime's window gets a place at its usual size in the top right (`CallSize`, about 31% of the width, 1.6 tall),
+  given to every screen as `callSlot`, with a frame drawn round it ("Drag Rohan here" until it's in): **Home** puts
+  the room right at the top, the place's name on a sign on its wall and the window in a wooden picture frame on the
+  wall; **Letters, Watch, Play, Us, the wall**: `DarkHeading` grows to the window's height beside it; **games**: the
+  bar stops short of it and your person's card sits under it (`underCall`), framed games start under it, the new
+  games' boards start under it, and the climbing games' line along the top stops short of it. The frame can still be
+  put away for the call. New screenshots: `facetime-game`, `facetime-halfway`, `facetime-guess`. The window's real
+  size is a guess until Vedanth sends a screenshot of FaceTime over the app.
+- **Invite messages** sound like you texting now (`InviteKit.message`, and the website's): "Rohan 🥺 i made us a tiny
+  little home online, and there's a seat on the couch with your name on it. come sit with me?", "movie night? 🍿
+  found this cute app…", "ok Rohan don't laugh but i made little pixel versions of us 🙈…". The seat page's preview
+  text too.
 
 Claude, 6 Dec (last): **holding the couch is gone**, on iPhone and the website: the hold bar under the touches on
 Home, the cushion on the seat card and the note when your person held it, sitting side by side while you both held,
@@ -481,7 +525,9 @@ The new games ship as an update after the App Store submission.
 
 ## Next unfinished step
 
-0. Check the 6 Dec pushes on CI (the free starts and looks, then the invite kit): the app builds, `trapswap*` and
+0. Check the last 6 Dec push on CI first: it adds five games' screens and the new FaceTime layout, none of it
+   built on a Mac. Then the new screenshots (`movein*`, `snack*`, `halfway*`, `guesswho`, `copyme`, `facetime*`),
+   and two phones on each new game. Then check the earlier 6 Dec pushes on CI (the free starts and looks, then the invite kit): the app builds, `trapswap*` and
    `trustfall*` screenshots show neon and paper, and Deploy to Firebase is green (the invite rule has to be out for
    the website to show who saved the seat). Then send yourself an invite on WhatsApp to see the preview card.
 1. Check the 4 Dec push on CI: it compiles, the `*-poster` and `play` screenshots look right (the poster cards,
@@ -496,7 +542,7 @@ The new games ship as an update after the App Store submission.
 6. Done: 2.0 (build 1090) with both Plus plans was submitted on 25 Nov and is live on the App Store.
 7. Later: a direct line for live games on iPhone (WebRTC), so air hockey between two iPhones skips the cloud.
 
-### Games Vedanth approved, for later (6 Dec: familiar games, the Soultied way; not to build yet)
+### Games Vedanth approved (6 Dec: familiar games, the Soultied way). **Built 6 Dec** (above); the website doesn't have them yet
 
 1. **Moving In** (Tetris, for two): one shared well, two pieces falling at once, one each. The pieces are furniture
    (a sofa is the long one, a bed the square). Lines you clear stack up into a little building of rooms beside the

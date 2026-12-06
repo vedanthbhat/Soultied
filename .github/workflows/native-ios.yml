@@ -214,6 +214,15 @@ jobs:
           shot trustfall-poster -demo -game trustfall
           shot trustfall -demo -game trustfall -invite
           shot trustfall-runner -demo -game trustfall -invite -trustLevel 2
+          # the five new games: each one's start screen, then playing with the demo room's partner
+          shot movein-poster -demo -game movein
+          shot movein -demo -game movein -invite
+          shot snack-poster -demo -game snack
+          shot snack -demo -game snack -invite
+          shot halfway-poster -demo -game halfway
+          shot halfway -demo -game halfway -invite
+          shot guesswho -demo -game guesswho -invite
+          shot copyme -demo -game copyme -invite
           # a start screen for one of the other live games (its poster), and Doodle Guess's
           shot rps-poster -demo -game rps
           shot doodle-poster -demo -game doodle
@@ -249,6 +258,10 @@ jobs:
           shot facetime -demo -tab home -onCall
           shot facetime-play -demo -tab play -onCall
           shot facetime-letters -demo -tab letters -onCall
+          # on FaceTime in a game: the bar beside its window and your person's card under it; a board starting under it
+          shot facetime-game -demo -game tied -invite -tiedShot -onCall
+          shot facetime-halfway -demo -game halfway -invite -onCall
+          shot facetime-guess -demo -game guesswho -invite -onCall
           # notifications: the switches in Us (on a fresh simulator, the button to turn them on)
           shot us-notifications -demo -tab us -scrollUs notifications
           # turned sideways as a show starts: Netflix stays up (it used to close for the room)

@@ -50,6 +50,12 @@ enum Launch {
         return args[i + 1]
     }
     /// -game fireflies   open one of the games
+    /// a number after a flag (-snackHouse 3)
+    static func number(_ flag: String) -> Int? {
+        guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
+        return Int(args[i + 1])
+    }
+
     static var game: String? {
         guard let i = args.firstIndex(of: "-game"), i + 1 < args.count else { return nil }
         return args[i + 1]

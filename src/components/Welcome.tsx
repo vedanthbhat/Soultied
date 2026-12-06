@@ -20,9 +20,9 @@ interface Props {
 }
 
 const empty = (name = ''): Seat => ({ avatar: null, name, status: 'empty' });
-/** the invite, as a message (the same words as the iPhone app's "Sweet" one: native InviteKit.swift) */
+/** the invite, as a message you'd text yourself (the same words as the iPhone app's "Sweet" one: native InviteKit.swift) */
 const seatMessage = (name: string, link: string) =>
-  `${name.trim() ? `${name.trim()}, I` : 'I'} made us a little place in Soultied: a couch, a letter each day, games for two, and a seat saved just for you. Come sit with me? ${link}`;
+  `${name.trim() ? `${name.trim()} ` : ''}🥺 i made us a tiny little home online, and there’s a seat on the couch with your name on it. come sit with me? ${link}`;
 /** a dark placeholder the size of the watch-party picture, until it's here */
 const BLANK = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22480%22 height=%22300%22%3E%3Crect width=%22480%22 height=%22300%22 fill=%22%231d1518%22/%3E%3C/svg%3E';
 

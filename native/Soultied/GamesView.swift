@@ -64,6 +64,16 @@ enum GameArt {
         case .trapswap: return Glyph(["...hh...", "...ss...", "..kkkk..", "...kk...", "..b..b..", "........", "w.w.w.w.", "wwwwwwww"], ["h": "#4a2e22", "s": "#e8b48a", "k": "#c4453f", "b": "#2b3a5a", "w": "#dfe4ee"])
         // a pink eye over a ledge that isn't there
         case .trustfall: return Glyph(["..kkkk..", ".kwwwwk.", "kwwppwwk", "kwpkkpwk", "kwwppwwk", ".kwwwwk.", "..kkkk..", "........", "dddd.d.d", ".d......"], ["k": "#5a1f3c", "w": "#fbf6ec", "p": "#ff4fa3", "d": "#c98a4b"])
+        // a little house going up
+        case .movein: return Glyph(["...rr...", "..rrrr..", ".rrrrrr.", "rrrrrrrr", ".wwwwww.", ".wbwwbw.", ".wwddww.", ".wwddww."], ["r": "#c4453f", "w": "#efe2c4", "b": "#ffd76a", "d": "#8a4b3a"])
+        // a lantern, lit
+        case .snack: return Glyph(["..kk..", ".k..k.", "kkkkkk", "kyyyyk", "kyWyyk", "kyyyyk", "kkkkkk"], ["k": "#3a2a1a", "y": "#ffd96a", "W": "#fff8d8"])
+        // a heart over the road between you
+        case .halfway: return Glyph([".rr.rr.", "rrrrrrr", ".rrrrr.", "..rrr..", "...r...", "wwwwwww", "k.k.k.k", "wwwwwww"], ["r": "#e0485f", "w": "#5a5560", "k": "#e2d08e"])
+        // a card with a question on it
+        case .guesswho: return Glyph([".kkkkkk.", "kwwwwwwk", "kwwkkwwk", "kwkwwkwk", "kwwwwkwk", "kwwwkwwk", "kwwwwwwk", "kwwwkwwk", ".kkkkkk."], ["k": "#5a3f2c", "w": "#fbf6ec"])
+        // a heart, and its echo
+        case .copyme: return Glyph([".rr.rr....", "rrrrrrr...", ".rrrrr....", "..rrr.pp.p", "...r.ppppp", ".....ppppp", "......ppp.", ".......p.."], ["r": "#e0485f", "p": "#f2a0b8"])
         }
     }
 }
@@ -244,6 +254,11 @@ struct GameScreen: View {
         case .tied: TiedGameView(place: place)
         case .trapswap: TrapSwapGameView(place: place)
         case .trustfall: TrustFallGameView(place: place)
+        case .movein: MoveInGameView(place: place)
+        case .snack: SnackGameView(place: place)
+        case .halfway: HalfwayGameView(place: place)
+        case .guesswho: GuessWhichGameView(place: place)
+        case .copyme: CopyMeGameView(place: place)
         }
     }
 }

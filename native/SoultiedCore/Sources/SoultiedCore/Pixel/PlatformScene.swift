@@ -484,6 +484,17 @@ public extension PlatformArt {
             var headDrop: Int
         }
 
+        /// one of you on your own, for the other games' boards: a 28 × 40 picture with your box's top-left 8 in and
+        /// 8 down (so your feet are at y 32, and your shadow under them when you're on the ground)
+        public func figure(_ r: Runner, clock: Double) -> PixelBuffer {
+            let out = PixelBuffer(28, 40)
+            var q = r
+            q.x = 8 / Double(S)
+            q.y = 8 / Double(S)
+            runner(out, q, camY: 0, clock: clock)
+            return out
+        }
+
         static func pose(_ r: Runner, clock: Double) -> Pose {
             if !r.g {
                 if r.hanging { return Pose(kind: .hang, step: 0, headDrop: 0) }

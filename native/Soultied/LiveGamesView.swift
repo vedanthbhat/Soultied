@@ -30,6 +30,8 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
     @ViewBuilder var poster: () -> Poster
     @ViewBuilder var content: () -> Content
     @Environment(\.dismiss) private var dismiss
+    /// on FaceTime: the bar stops short of its window, and your person's name goes under it (CallWatch.swift)
+    @Environment(\.callSlot) private var call
 
     /// the number in the countdown
     private var count: Int { max(1, Int(((session.startAt - now) / 1000).rounded(.up))) }
@@ -83,8 +85,10 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
                 .buttonStyle(.px(.paper, small: true))
                 .accessibilityLabel("Leave the game, back to all games")
             MiniChip(place: place, side: place.mySeat, note: coop?(place.mySeat))
-            Text(coop != nil ? "&" : "vs").font(.px(13, 700)).foregroundStyle(Color.paper.opacity(0.6))
-            MiniChip(place: place, side: place.mySeat.other, note: coop?(place.mySeat.other))
+            if call == nil {
+                Text(coop != nil ? "&" : "vs").font(.px(13, 700)).foregroundStyle(Color.paper.opacity(0.6))
+                MiniChip(place: place, side: place.mySeat.other, note: coop?(place.mySeat.other))
+            }
             Spacer(minLength: 0)
             if let r = session.rule {
                 Text(r.name)
@@ -98,6 +102,15 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
             }
             MusicToggle()
         }
+        .padding(.trailing, call.map { $0.width + 6 } ?? 0)
+    }
+
+    /// on FaceTime, under its window: your person, as their player card
+    private var theirCard: some View {
+        MiniChip(place: place, side: place.mySeat.other, note: coop?(place.mySeat.other))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(Color.black.opacity(0.55)))
     }
 
     /// the game under everything, edge to edge; the bar over its top on a soft dark band
@@ -114,20 +127,26 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
             if stage == .over { result(stage, partner) }
             if let c = cheer { Confetti().id(c).allowsHitTesting(false) }
         }
+        .underCall { theirCard }
         .animation(.easeOut(duration: 0.2), value: stage == .count)
         .animation(.easeOut(duration: 0.2), value: stage == .over)
     }
 
     private func framed(_ stage: LiveStage, _ partner: String) -> some View {
         VStack(spacing: 8) {
-            bar(partner)
-            if stage != .over {
-                (stage == .count ? Text("Get ready…") : status(stage, partner))
-                    .font(.pxSmall)
-                    .foregroundStyle(Color.paper.opacity(0.9))
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            // (on FaceTime the bar and the line under it sit beside its window, and the board starts under it)
+            VStack(spacing: 8) {
+                bar(partner)
+                if stage != .over {
+                    (stage == .count ? Text("Get ready…") : status(stage, partner))
+                        .font(.pxSmall)
+                        .foregroundStyle(Color.paper.opacity(0.9))
+                        .lineLimit(call == nil ? 2 : 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.trailing, call.map { $0.width + 6 } ?? 0)
+                }
             }
+            .frame(minHeight: call.map { $0.height + 40 } ?? 0, alignment: .top)
             ZStack {
                 Group {
                     if scrolls { ScrollView { content().padding(.bottom, 12) }.scrollBounceBehavior(.basedOnSize) } else { content() }
@@ -144,6 +163,7 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
         .padding(.horizontal, 12)
         .padding(.top, 8)
         .padding(.bottom, 6)
+        .underCall { theirCard }
     }
 
     /// the number in the middle, before the game starts

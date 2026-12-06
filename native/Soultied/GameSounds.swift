@@ -220,6 +220,16 @@ struct GameTune {
         case .trapswap: return GameTune(bpm: 150, root: 246.94, minor: true, chords: [0, 5, 3, 4], line: [0, 2, 3, 2, 4, 3, 2, 1], lead: .square, ticks: true)
         // careful steps, and a little mischief
         case .trustfall: return GameTune(bpm: 96, root: 207.65, minor: true, chords: [0, 3, 5, 4], line: [0, nil, 2, 1, nil, 3, 2, nil], lead: .triangle, ticks: true)
+        // bouncy, like carrying boxes up the stairs
+        case .movein: return GameTune(bpm: 120, root: 261.63, chords: [0, 5, 3, 4], line: [0, 2, 4, 2, 3, 1, 2, nil], lead: .square, ticks: true)
+        // tiptoeing round a dark house
+        case .snack: return GameTune(bpm: 92, root: 196, minor: true, chords: [0, 5, 3, 4], line: [0, nil, 3, 2, nil, 1, nil, 2], lead: .triangle)
+        // hop, hop, hop
+        case .halfway: return GameTune(bpm: 128, root: 233.08, chords: [0, 4, 5, 3], line: [0, 2, 4, nil, 4, 2, 1, nil], lead: .square, ticks: true)
+        // a parlour game
+        case .guesswho: return GameTune(bpm: 96, root: 246.94, chords: [0, 3, 4, 0], line: [0, nil, 2, 1, nil, 3, nil, 2])
+        // call and answer
+        case .copyme: return GameTune(bpm: 104, root: 293.66, chords: [0, 5, 3, 4], line: [0, 1, 2, nil, 2, 1, 0, nil], lead: .triangle)
         }
     }
 

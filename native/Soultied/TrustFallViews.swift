@@ -118,6 +118,8 @@ private final class TrustMemory {
 }
 
 private struct TrustBoard: View {
+    /// on FaceTime: the line along the top stops short of its window (CallWatch.swift)
+    @Environment(\.callSlot) private var call
     let place: PlaceModel
     let session: LiveSession<TrustFall>
     let now: Double
@@ -149,6 +151,7 @@ private struct TrustBoard: View {
                     course(s, L, size: g.size, padBottom: bottom + 104)
                     hud(s, L, partner)
                         .padding(.top, top + 54)
+                        .padding(.trailing, call.map { $0.width + 4 } ?? 0)
                         .padding(.horizontal, 12)
                     if let s, s.phase == "clear", now - memory.clearAt > 1100 { cleared(s, partner).frame(maxHeight: .infinity) }
                     controls(live: session.stage(now: now) == .play && s?.phase == "climb")

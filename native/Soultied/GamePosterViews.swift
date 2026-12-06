@@ -33,6 +33,11 @@ enum GameBlurbs {
         case .tied: return "Climb together, tied"
         case .trapswap: return "Trap them, then race"
         case .trustfall: return "Only one sees the traps"
+        case .movein: return "Fit the furniture in"
+        case .snack: return "Lanterns in the dark"
+        case .halfway: return "Hop to meet"
+        case .guesswho: return "Find their photo"
+        case .copyme: return "Copy the chain"
         }
     }
 

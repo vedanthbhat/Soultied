@@ -15,6 +15,7 @@ public enum Side: String, Sendable, Hashable, CaseIterable {
 
 public enum GameKind: String, CaseIterable, Sendable, Identifiable {
     case fireflies, boats, doodle, noughts, fence, lanterns, tug, quickdraw, rps, coasters, kitchen, ludo, chess, carrom, tied, trapswap, trustfall
+    case movein, snack, halfway, guesswho, copyme
     public var id: String { rawValue }
     public var info: GameInfo { GAMES[self]! }
     public var docName: String { "game-\(rawValue)" }
@@ -49,6 +50,11 @@ public let GAMES: [GameKind: GameInfo] = {
         GameInfo(kind: .tied, name: "Tied", tagline: "Climb a tower together, tied by a red thread. Find the stars and reach the door together; from floor 7, the water rises behind you.", style: "Together, live", mode: .live),
         GameInfo(kind: .trustfall, name: "Trust Fall", tagline: "Climb a course full of mean traps together. Only one of you can see them, so the other has to trust you. Take turns being the one who can.", style: "Together, live", mode: .live),
         GameInfo(kind: .trapswap, name: "Trap Swap", tagline: "Set three secret traps for your person, then race them up the course while the floor closes in from below. Whoever it catches first loses. First to two.", style: "Live", mode: .live),
+        GameInfo(kind: .movein, name: "Moving In", tagline: "Fit the furniture into your new place together: two pieces falling at once, one each. Every line you fill builds a floor of your home; on moving day, carry the big one together.", style: "Together, live", mode: .live),
+        GameInfo(kind: .snack, name: "Midnight Snack", tagline: "Sneak round a dark house for every snack. Your lantern freezes whatever’s chasing you, but only where it’s pointing. Stand together for one big glow; split up to clear the house.", style: "Together, live", mode: .live),
+        GameInfo(kind: .halfway, name: "Meet Me Halfway", tagline: "Start on opposite sides of busy roads and rivers and hop toward each other. Land on the same square to clear the level.", style: "Together, live", mode: .live),
+        GameInfo(kind: .guesswho, name: "Guess Which", tagline: "You each pick one of your photos in secret. Ask yes-or-no questions, flip the rest down, and find theirs first. First to two; best on FaceTime.", style: "Live", mode: .live),
+        GameInfo(kind: .copyme, name: "Copy Me", tagline: "Take turns: copy the whole chain of hugs, kisses and boops, then add one. Slip and it’s over. How long can you go together?", style: "Together, live", mode: .live),
         GameInfo(kind: .carrom, name: "Carrom", tagline: "Flick the striker and sink your nine before they sink theirs. Sink one and you go again; the red queen needs covering.", style: "Take turns", mode: .turns),
     ]
     return Dictionary(uniqueKeysWithValues: all.map { ($0.kind, $0) })
@@ -56,8 +62,10 @@ public let GAMES: [GameKind: GameInfo] = {
 
 /// the games you take turns at, in the order the shelf shows them
 public let TURN_GAMES: [GameKind] = [.fireflies, .boats, .noughts, .fence, .lanterns, .ludo, .chess, .carrom]
+/// the live games you play on the same side (a result is how far you got together, not who won)
+public let COOP_GAMES: Set<GameKind> = [.kitchen, .tied, .trustfall, .movein, .snack, .halfway, .copyme]
 /// the games you play at the same moment
-public let LIVE_GAMES: [GameKind] = [.tied, .trustfall, .trapswap, .tug, .quickdraw, .rps, .doodle, .coasters, .kitchen]
+public let LIVE_GAMES: [GameKind] = [.tied, .trustfall, .trapswap, .movein, .snack, .halfway, .guesswho, .copyme, .tug, .quickdraw, .rps, .doodle, .coasters, .kitchen]
 
 public enum MatchStatus: String, Sendable { case setup, playing, over }
 
@@ -447,6 +455,10 @@ public enum Play {
             if kind == .trustfall, let l = m, l.status == .over, let n = liveResult(l)?.score?[me] {
                 return (n >= TrustFall.levelCount ? "You cleared every level" : "Last climb: level \(n)", false)
             }
+            // the ones you play on the same side: how it went last time
+            if COOP_GAMES.contains(kind), let l = m, l.status == .over, let line = liveResult(l)?.line {
+                return ("Last time: \(line)", false)
+            }
             guard let l = m, l.status == .over, let w = l.winner else { return ("Invite \(partner)", false) }
             return (w == "draw" ? "Last game: a draw" : "\(name(Side(rawValue: w) ?? .a)) won last time", false)
         }
@@ -462,7 +474,7 @@ public enum Play {
     public static func endLine(_ m: Match, name: (Side) -> String) -> String {
         let game = m.kind.info.name
         if isLiveInvite(m.kind) && m.winner == nil { return "" }
-        if m.kind == .kitchen || m.kind == .tied || m.kind == .trustfall {
+        if COOP_GAMES.contains(m.kind) {
             guard let line = m.state.map("result").str("line"), let first = line.first else { return "" }
             return "\(first.uppercased())\(line.dropFirst()) at \(game)."
         }

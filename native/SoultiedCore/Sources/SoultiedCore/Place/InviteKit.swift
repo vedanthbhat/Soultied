@@ -21,22 +21,25 @@ public enum InviteKit {
         public var label: String {
             switch self {
             case .sweet: "Sweet"
-            case .plan: "A plan"
+            case .plan: "Movie night"
             case .playful: "Playful"
             }
         }
     }
 
-    /// the message, with the link at the end (`name`: what you call your person; empty for no name)
+    /// the message, with the link at the end (`name`: what you call your person; empty for no name). Written the way
+    /// you'd text it yourself: they don't know what Soultied is yet, so it says what it is to the two of you, not
+    /// what it does
     public static func message(_ tone: Tone, name: String, link: String) -> String {
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hey = n.isEmpty ? "" : "\(n) "
         switch tone {
         case .sweet:
-            return "\(n.isEmpty ? "I" : "\(n), I") made us a little place in Soultied: a couch, a letter each day, games for two, and a seat saved just for you. Come sit with me? \(link)"
+            return "\(hey)🥺 i made us a tiny little home online, and there’s a seat on the couch with your name on it. come sit with me? \(link)"
         case .plan:
-            return "Watch something with me tonight? I set us up in Soultied, so our show plays in sync, with a little couch and games for after. Take your seat: \(link)"
+            return "movie night? 🍿 found this cute app where we can watch the same thing at the same time, even when we’re not together. get in here: \(link)"
         case .playful:
-            return "\(n.isEmpty ? "I" : "\(n), I") built us a tiny pixel home and your character is missing. Come make yourself before I pick your outfit: \(link)"
+            return "\(n.isEmpty ? "ok" : "ok \(n)") don’t laugh but i made little pixel versions of us 🙈 yours is missing though. come make yourself before i pick your outfit: \(link)"
         }
     }
 

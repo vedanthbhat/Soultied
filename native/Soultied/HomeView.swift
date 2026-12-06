@@ -19,17 +19,24 @@ struct HomeView: View {
     var invite: () -> Void
     var openGame: (GameKind) -> Void = { _ in }
     @Environment(\.displayScale) private var displayScale
-    /// on FaceTime: its little window sits in the top corner, so the jar of stitches moves out of its way
+    /// on FaceTime: the room goes up to the top with the place's name on a sign on its wall, and FaceTime's window
+    /// hangs in a picture frame on the other side (CallWatch.swift)
+    @Environment(\.callSlot) private var call
 
     var body: some View {
         GeometryReader { geo in
             ScrollViewReader { scroller in
                 ScrollView {
                     VStack(spacing: 0) {
-                        header
-                            .id("top")
+                        Group {
+                            if call == nil { header } else { Color.clear.frame(height: 0) }
+                        }
+                        .id("top")
                         RoomScene(place: place, couchOnly: true, crop: .home, paused: paused, tourSpots: true, onTap: onRoom)
                             .frame(height: heroHeight(geo.size))
+                            .overlay(alignment: .topLeading) {
+                                if let c = call { sign.frame(maxWidth: max(140, geo.size.width - c.width - 44), alignment: .leading).padding(10) }
+                            }
                             .overlay(alignment: .bottom) { Rectangle().fill(Color.ink).frame(height: PX) }
                             // (added to the spots inside it, which a plain anchorPreference would replace)
                             .transformAnchorPreference(key: TourSpots.self, value: .bounds) { $0["room"] = $1 }
@@ -90,6 +97,31 @@ struct HomeView: View {
     private func heroHeight(_ size: CGSize) -> CGFloat {
         let below: CGFloat = 52 + 58 + 70
         return RoomCrop.home.viewHeight(width: size.width, maxHeight: max(200, size.height - below), displayScale: displayScale)
+    }
+
+    /// on FaceTime: the place's name on a little sign on the room's wall, and the jar of stitches under it
+    private var sign: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(place.space?.name ?? "Our Little Place").font(.px(17, 700)).foregroundStyle(Color.inkSoft).lineLimit(1).minimumScaleFactor(0.7)
+                if let d = place.daysTogether, d > 0 { Text("\(d.formatted()) days together").font(.pxTiny).foregroundStyle(Color.muted) }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .pxBox()
+            Button {
+                onRoom(.decor)
+            } label: {
+                HStack(spacing: 6) {
+                    GlyphView(glyph: Icons.stitch, scale: 2)
+                    Text("\(place.stitches)").font(.px(13, 700)).foregroundStyle(Color.inkSoft)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .pxBox()
+            }
+            .accessibilityLabel("\(place.stitches) stitches. Decorate the room.")
+        }
     }
 
     private var header: some View {

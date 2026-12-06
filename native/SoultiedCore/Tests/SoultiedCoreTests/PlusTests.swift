@@ -4,7 +4,9 @@ import XCTest
 /// What Soultied Plus opens (the website's src/plus/rules.ts says the same).
 final class PlusTests: XCTestCase {
     func testRules() {
-        XCTAssertEqual(PlusRules.freeGames.count, 5)
+        // the website's five, and Copy Me and Guess Which (iPhone only, for now)
+        XCTAssertEqual(PlusRules.freeGames.count, 7)
+        XCTAssertTrue(PlusRules.freeGames.isSuperset(of: [.rps, .tug, .quickdraw, .doodle, .fireflies]))
         XCTAssertTrue(PlusRules.freeGames.contains(.rps))
         XCTAssertFalse(PlusRules.freeGames.contains(.coasters))
         XCTAssertEqual(PlusRules.freeRooms, [.attic])

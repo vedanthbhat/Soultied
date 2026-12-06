@@ -77,13 +77,18 @@ enum GameColors {
         case .tied: return Color(hex: "#7a2f36")
         case .trapswap: return Color(hex: "#34506e")
         case .trustfall: return Color(hex: "#6a2f5a")
+        case .movein: return Color(hex: "#a0584a")
+        case .snack: return Color(hex: "#2a2442")
+        case .halfway: return Color(hex: "#4a7a3a")
+        case .guesswho: return Color(hex: "#7a4a6a")
+        case .copyme: return Color(hex: "#b04a5a")
         }
     }
     static let escape = Color(hex: "#2a1d18")
     /// the glow behind a game's picture
     static func glow(_ k: GameKind) -> Color {
         switch k {
-        case .fireflies, .lanterns, .quickdraw, .rps: return Color.butter
+        case .fireflies, .lanterns, .quickdraw, .rps, .snack: return Color.butter
         case .noughts, .tug, .kitchen, .tied, .trapswap: return Color(hex: "#f39a5a")
         case .trustfall: return Color(hex: "#ff8cc6")
         default: return Color(hex: "#c4dcef")

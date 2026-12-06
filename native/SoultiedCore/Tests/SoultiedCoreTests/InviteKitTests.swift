@@ -10,8 +10,9 @@ final class InviteKitTests: XCTestCase {
             XCTAssertTrue(m.hasSuffix(link), "\(t) ends with the link")
             XCTAssertLessThan(m.count, 260)
         }
-        XCTAssertTrue(InviteKit.message(.sweet, name: "Rohan", link: link).hasPrefix("Rohan, I made us"))
-        XCTAssertTrue(InviteKit.message(.sweet, name: " ", link: link).hasPrefix("I made us"))
+        XCTAssertTrue(InviteKit.message(.sweet, name: "Rohan", link: link).hasPrefix("Rohan 🥺 i made us"))
+        XCTAssertTrue(InviteKit.message(.sweet, name: " ", link: link).hasPrefix("🥺 i made us"))
+        XCTAssertTrue(InviteKit.message(.playful, name: "", link: link).hasPrefix("ok don’t laugh"))
         let wa = InviteKit.whatsApp("Hi & come: \(link)")?.absoluteString ?? ""
         XCTAssertTrue(wa.hasPrefix("https://wa.me/?text=Hi%20%26%20come"), wa)
     }

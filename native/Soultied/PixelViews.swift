@@ -209,16 +209,26 @@ struct RoomBackground: View {
 struct DarkHeading: View {
     var title: String
     var sub: String?
+    /// on FaceTime: the heading grows to its window's height, beside it, so the page starts under it (CallWatch.swift)
+    @Environment(\.callSlot) private var call
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.pxTitle).foregroundStyle(Color.paper)
-            if let sub { Text(sub).font(.pxSmall).foregroundStyle(Color.paper.opacity(0.7)) }
+            if let sub { Text(sub).font(.pxSmall).foregroundStyle(Color.paper.opacity(0.7)).fixedSize(horizontal: false, vertical: true) }
+            if call != nil {
+                Text("On FaceTime").font(.px(11, 700)).kerning(1).foregroundStyle(Color.butter).padding(.top, 8)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.trailing, call.map { $0.width + 8 } ?? 0)
+        .frame(minHeight: call.map { $0.height + 4 } ?? 0, alignment: .topLeading)
         // Starlight: the moon, up beside the title; Christmas: a sprig of holly
         .overlay(alignment: .topTrailing) {
-            if Looks.shared.look == .starlight { PixelMoon().offset(x: 14, y: -22) }
-            if Looks.shared.look == .christmas { PixelHolly().offset(x: -2, y: 4) }
+            if call == nil {
+                if Looks.shared.look == .starlight { PixelMoon().offset(x: 14, y: -22) }
+                if Looks.shared.look == .christmas { PixelHolly().offset(x: -2, y: 4) }
+            }
         }
     }
 }
