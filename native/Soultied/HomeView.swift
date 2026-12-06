@@ -172,7 +172,6 @@ struct HomeView: View {
                     }
                 }
                 TouchButtons(place: place, compact: true)
-                HoldBar(place: place).padding(.top, 4)
             }
         }
     }

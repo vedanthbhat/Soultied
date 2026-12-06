@@ -56,12 +56,6 @@ public final class PlaceModel {
     @ObservationIgnored private var rankKey: String?
     @ObservationIgnored private var bestsSent: String?
     @ObservationIgnored private var escapesSynced = false
-    /// holding the couch: who's holding, and when your person's last beat arrived here
-    public internal(set) var holdDoc = HoldDoc()
-    public internal(set) var theirHoldSeen: Date?
-    /// you're holding the couch now
-    public private(set) var holding = false
-    @ObservationIgnored private var holdTimer: Timer?
     public internal(set) var touch = TouchDoc()
     public internal(set) var board = BoardDoc()
     /// the notes and doodles up on the wall, newest first
@@ -206,13 +200,6 @@ public final class PlaceModel {
                 self?.aboutDoc = by
                 self?.loaded.insert("about")
             },
-            db.listen(meta("hold")) { [weak self] d in
-                guard let self else { return }
-                let doc = HoldDoc(d)
-                // (when a new beat of theirs arrives, by this phone's clock)
-                if let t = self.them, let e = doc.by[t], e.holding, e != self.holdDoc.by[t] { self.theirHoldSeen = Date() }
-                self.holdDoc = doc
-            },
             // (today's; listening starts again at midnight, for the next day's)
             db.listen(meta(snapDocName(today))) { [weak self] d in
                 self?.snapDoc = SnapDoc(d)
@@ -286,7 +273,6 @@ public final class PlaceModel {
     }
 
     public func stop() {
-        if holding { hold(false) }
         listeners.forEach { $0.stop() }
         listeners = []
         timer?.invalidate()
@@ -554,30 +540,6 @@ public final class PlaceModel {
             notes: notes.filter { !$0.gone }.map { (day($0.at), $0.kind == .doodle) }
         )
         return monthRecap(input, month: recapMonth(today).month)
-    }
-
-    /* ---------- holding the couch ---------- */
-
-    /// your person's holding the couch, as of `now`
-    public func theyHold(now: Date = Date()) -> Bool { isHolding(them.flatMap { holdDoc.by[$0] }, seen: theirHoldSeen, now: now) }
-
-    /// press and hold (true), or let go (false): while you hold, a beat goes out about once a second
-    public func hold(_ on: Bool) {
-        guard on != holding else { return }
-        holding = on
-        holdTimer?.invalidate()
-        holdTimer = nil
-        beat()
-        if on {
-            let t = Timer(timeInterval: HOLD_BEAT, repeats: true) { [weak self] _ in self?.beat() }
-            RunLoop.main.add(t, forMode: .common)
-            holdTimer = t
-        }
-        if isDemo { demoPartner?.held(on) }
-    }
-
-    private func beat() {
-        save(meta("hold"), ["by": [me: ["holding": holding, "beat": Values.nowMs()] as Doc]], "holding the couch")
     }
 
     /* ---------- today's photo ---------- */

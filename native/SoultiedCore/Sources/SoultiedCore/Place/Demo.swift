@@ -270,26 +270,6 @@ final class DemoPartner {
         }
     }
 
-    /// holds the couch back a moment after you do, and lets go when you do
-    private var holdTimer: Timer?
-    func held(_ on: Bool) {
-        holdTimer?.invalidate()
-        holdTimer = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + (on ? 1.2 : 0.4)) { [weak self] in
-            guard let self, let p = self.place, p.holding == on else { return }
-            let beat = {
-                guard let p = self.place, let db = p.db as? MemoryBackend else { return }
-                db.apply(Write("spaces/\(p.sid)/meta/hold", ["by": [Demo.them: ["holding": p.holding, "beat": Values.nowMs()] as Doc]], merge: true))
-            }
-            beat()
-            if on {
-                let t = Timer(timeInterval: HOLD_BEAT, repeats: true) { _ in beat() }
-                RunLoop.main.add(t, forMode: .common)
-                self.holdTimer = t
-            }
-        }
-    }
-
     func touched(_ kind: TouchKind) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) { [weak self] in
             guard let p = self?.place, let db = p.db as? MemoryBackend else { return }

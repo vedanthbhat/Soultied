@@ -278,8 +278,7 @@ jobs:
           shot home-countdown -demo -tab home -scrollHome
           # today's photo: Rohan's is in, yours to take
           shot home-snap -demo -tab home -scrollHome snap
-          # holding the couch, and your month together (the picture to share)
-          shot home-hold -demo -tab home -scrollHome touches -hold
+          # your month together (the picture to share)
           shot recap-share -demo -tab us -scrollUs recap -recapShare
           # the five questions when you move in
           shot about -demo -about

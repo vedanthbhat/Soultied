@@ -28,9 +28,16 @@ the website catches up later):
    a look of its own for each flagship game (Tied stays as it is). **Done in the app (6 Dec)**; the free starts
    need setting up in App Store Connect (below).
 6. Vedanth, 6 Dec (from the ideas brief): an invite kit, what your person sees when the link arrives, and knowing
-   how invites do. **Done (6 Dec)**, below. Three more games ideated for later (end of this file).
+   how invites do. **Done (6 Dec)**, below. Five more games approved for later (end of this file).
+7. Vedanth, 6 Dec: take out holding the couch (it wasn't adding anything). **Done (6 Dec).**
 
 ## What changed
+
+Claude, 6 Dec (last): **holding the couch is gone**, on iPhone and the website: the hold bar under the touches on
+Home, the cushion on the seat card and the note when your person held it, sitting side by side while you both held,
+the heartbeat, `meta/hold` (`Hold.swift`, `HoldViews.swift`, `HoldTests.swift`, `hold.ts`, `HoldCouch.tsx`) and
+the `home-hold` screenshot. The "what you miss most: touch" tip says "Send a touch" now. Hold hands (a touch) and
+the escape rooms' hold-together locks stay.
 
 Claude, 6 Dec (later: saving your person a seat, properly):
 
@@ -489,20 +496,25 @@ The new games ship as an update after the App Store submission.
 6. Done: 2.0 (build 1090) with both Plus plans was submitted on 25 Nov and is live on the App Store.
 7. Later: a direct line for live games on iPhone (WebRTC), so air hockey between two iPhones skips the cloud.
 
-### Three more games, for later (Vedanth, 6 Dec: familiar games, the Soultied way; not to build yet)
+### Games Vedanth approved, for later (6 Dec: familiar games, the Soultied way; not to build yet)
 
 1. **Moving In** (Tetris, for two): one shared well, two pieces falling at once, one each. The pieces are furniture
    (a sofa is the long one, a bed the square). Lines you clear stack up into a little building of rooms beside the
    well, floor by floor. Every so often a moving-day piece comes that's too big for one of you: you each steer one
-   end, and it only turns if you both press turn together. Plays live, or as a daily for a shared best.
-2. **Two Halves** (Wordle, split): one word a day for both of you, six guesses between you, but each of you sees
-   half the colours: you see which letters are right and in place, your person sees which are in the word somewhere.
-   You only get it by telling each other (the chat, a voice note, a call). A shared streak, and the day's word can
-   come from the day's letter prompt.
-3. **Lantern Light** (Pac-Man, in the dark): a dark house at midnight, snacks along the halls. Each of you carries
+   end, and it only turns if you both press turn together.
+2. **Midnight Snack** (Pac-Man, in the dark): a dark house at midnight, snacks along the halls. Each of you carries
    a lantern that lights a small circle, and whatever's chasing freezes in the light. Stand together and the two
-   lights make one big safe glow, but you only clear the house by splitting up. Short levels, a new house each
-   time.
+   lights make one big safe glow, but you only clear the house by splitting up. (Not "Lanterns": that name's taken.)
+3. **Meet Me Halfway** (Crossy Road / Frogger): you start on opposite sides of busy roads and rivers and hop
+   toward each other. Land on the same tile to clear the level; the lanes get faster each time.
+4. **Guess Which** (Guess Who): one of you picks a photo from your own wall in Soultied; the other asks yes/no
+   questions to find it. Your memories are the board.
+5. **Copy Me** (Simon): take turns adding one beat (a hug, a kiss, a boop) to a growing sequence, and repeat the
+   whole thing back without slipping. Works one turn at a time.
+
+Offered and not picked: Brick by Brick (Breakout, a paddle each with the wall between you), Two Halves (Wordle,
+each sees half the colours), Code Words (Codenames Duet), Tangled (Snake with a head at each end), Milestones
+(2048 in turns), Duet (Guitar Hero, a part each), Paper Planes (Angry Birds, window to window).
 
 ### Two-iPhone checklist for Our song
 

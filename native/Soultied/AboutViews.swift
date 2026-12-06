@@ -39,7 +39,7 @@ private let ABOUT: [AboutQuestion] = [
 /// what in Soultied fits what they miss most
 private func fits(_ miss: String?, _ name: String) -> (title: String, line: String) {
     switch miss {
-    case "touch": return ("Send a touch, or hold the couch", "A hug, a kiss or a boop buzzes in \(name)’s pocket. Hold the couch together and you’ll feel each other’s heartbeat.")
+    case "touch": return ("Send a touch", "A hug, a kiss or a boop buzzes in \(name)’s pocket, and plays out on the couch.")
     case "watch": return ("Watch together", "The TV in your room plays YouTube, Netflix and Prime Video in sync, with your chat and reactions over it.")
     case "nothing": return ("Just be in the room", "Your little place is always there: the fire, the record player, the two of you on the couch. Open it and they’ll see you’re here.")
     default: return ("Today’s letter", "Five little questions a day, answered in secret and opened together. They’re what you’ll end up talking about for hours.")

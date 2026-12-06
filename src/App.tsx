@@ -30,7 +30,6 @@ import { PetCard } from './components/PetCard';
 import { christmasForced, christmasOff, christmasSeason, setChristmasOff } from './season';
 import { type TouchKind, moodGlyph, moodLine, touchDef, touchSummary } from './together/moods';
 import { MeCard, ThemCard, ago } from './components/SeatCard';
-import { HoldCouch } from './components/HoldCouch';
 import { AboutUs } from './components/AboutUs';
 import type { SlotId } from './decor/catalogue';
 import { PixelIcon } from './components/letters/PixelIcon';
@@ -185,9 +184,6 @@ const Home: React.FC = () => {
   // "they took today's photo": once you've said later, not again today
   const [snapLater, setSnapLater] = useState('');
   const snapNote = !!partnerUser && snap.stage === 'theirs' && snapLater !== snap.day;
-  // holding the couch: their hold shows a note with a cushion to hold back; both holding, you sit side by side
-  const { hold } = together;
-  const holdNote = !!partnerUser && (hold.theirs || hold.mine);
   const pinnedWhat = wallNews ? (wallNews.kind === 'doodle' ? 'a doodle' : wallNews.kind === 'photo' ? 'a photo' : wallNews.kind === 'voice' ? 'a voice note' : 'a note') : '';
   const [joinCode] = useState(readJoinCode);
   const [welcomeOpen, setWelcomeOpen] = useState(() => !setupComplete || !!joinCode);
@@ -506,7 +502,7 @@ const Home: React.FC = () => {
         dim={panel && panel !== 'decor' ? 0.25 : 0}
         decor={decor.shown}
         focusX={panel === 'decor' ? DECOR_FOCUS[decor.slot] : undefined}
-        closeness={hold.together ? 1 : closeness}
+        closeness={closeness}
         moods={roomMoods}
         wallArt={welcomeOpen ? null : board.art}
         wallNews={!welcomeOpen && !!wallNews}
@@ -528,7 +524,7 @@ const Home: React.FC = () => {
       {!welcomeOpen && !veil && panel !== 'decor' && <StreamChip />}
       {!welcomeOpen && !veil && panel !== 'decor' && <NowPlaying />}
 
-      {touchNote && !welcomeOpen && !veil && !couchNote && !seatCard && !panel && !holdNote && (
+      {touchNote && !welcomeOpen && !veil && !couchNote && !seatCard && !panel && (
         <div className="fixed left-1/2 bottom-5 z-30 -translate-x-1/2 px-ui w-[min(92vw,520px)]" role="status">
           <div className="px-box px-shadow px-fade px-3 py-2 flex items-center gap-3 flex-wrap justify-center">
             <span className="inline-flex mo-beat">
@@ -551,7 +547,7 @@ const Home: React.FC = () => {
         </div>
       )}
 
-      {moodNote && !touchNote && !welcomeOpen && !veil && !couchNote && !seatCard && !panel && !holdNote && (
+      {moodNote && !touchNote && !welcomeOpen && !veil && !couchNote && !seatCard && !panel && (
         <div className="fixed left-1/2 bottom-5 z-30 -translate-x-1/2 px-ui w-[min(92vw,520px)]" role="status">
           <div className="px-box px-shadow px-fade px-3 py-2 flex items-center gap-3 flex-wrap justify-center">
             <span className="text-sm leading-snug flex-1 min-w-[180px]">{moodNote}</span>
@@ -571,7 +567,7 @@ const Home: React.FC = () => {
         </div>
       )}
 
-      {wallNews && partnerUser && !touchNote && !moodNote && !welcomeOpen && !veil && !couchNote && !seatCard && !panel && !holdNote && (
+      {wallNews && partnerUser && !touchNote && !moodNote && !welcomeOpen && !veil && !couchNote && !seatCard && !panel && (
         <div className="fixed left-1/2 bottom-5 z-30 -translate-x-1/2 px-ui w-[min(92vw,520px)]" role="status">
           <div className="px-box px-shadow px-fade px-3 py-2 flex items-center gap-3 flex-wrap justify-center">
             <PixelIcon name="envelope" scale={2} />
@@ -594,15 +590,7 @@ const Home: React.FC = () => {
         </div>
       )}
 
-      {holdNote && !seatCard && partnerUser && !welcomeOpen && !veil && !panel && (
-        <div className="fixed left-1/2 bottom-5 z-40 -translate-x-1/2 px-ui w-[min(92vw,520px)]">
-          <div className="px-box px-shadow px-fade px-3 py-2">
-            <HoldCouch name={partnerUser.name} compact />
-          </div>
-        </div>
-      )}
-
-      {snapNote && !(holdNote && !seatCard) && !wallNews && partnerUser && !touchNote && !moodNote && !welcomeOpen && !veil && !couchNote && !seatCard && !panel && (
+      {snapNote && !wallNews && partnerUser && !touchNote && !moodNote && !welcomeOpen && !veil && !couchNote && !seatCard && !panel && (
         <div className="fixed left-1/2 bottom-5 z-30 -translate-x-1/2 px-ui w-[min(92vw,520px)]" role="status">
           <div className="px-box px-shadow px-fade px-3 py-2 flex items-center gap-3 flex-wrap justify-center">
             <PixelIcon name="camera" scale={2} />

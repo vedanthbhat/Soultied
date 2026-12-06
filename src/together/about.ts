@@ -55,7 +55,7 @@ export const ABOUT_STEPS = ABOUT.length + 1;
 export function aboutFit(miss: string | undefined, name: string): { title: string; line: string } {
   switch (miss) {
     case 'touch':
-      return { title: 'Send a touch, or hold the couch', line: `A hug, a kiss or a boop pops up on ${name}’s screen. Hold the couch together and you’ll sit side by side.` };
+      return { title: 'Send a touch', line: `A hug, a kiss or a boop pops up on ${name}’s screen, and plays out on the couch.` };
     case 'watch':
       return { title: 'Watch together', line: 'The TV in your room plays YouTube in sync, and the extension does Netflix and Prime Video, with your chat and reactions over it.' };
     case 'nothing':
