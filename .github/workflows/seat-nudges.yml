@@ -1,0 +1,32 @@
+# Each hour, asks Soultied's server to look at the invites that are still open (functions/seat.js): it nudges
+# whoever sent one while their person's seat is empty (three times at most, never at night where they are), and
+# keeps the totals in Firestore (stats/seat). The function does nothing if it ran in the last 20 minutes, so a
+# late or doubled run is harmless. Until the function is deployed (it goes out with the others: see
+# functions/README.md), this just says so.
+name: Seat nudges
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: seat-nudges
+  cancel-in-progress: false
+
+jobs:
+  nudge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Look at the open invites
+        run: |
+          code=$(curl -s -o out.json -w '%{http_code}' --max-time 150 -X POST https://asia-south1-soultied-c1543.cloudfunctions.net/seatNudges || echo 000)
+          echo "HTTP $code"; cat out.json 2>/dev/null || true; echo
+          case "$code" in
+            200) ;;
+            404) echo "::notice::seatNudges isn't deployed yet: it goes out with Soultied's other functions (functions/README.md)." ;;
+            *) echo "::warning::seatNudges answered $code" ;;
+          esac

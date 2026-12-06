@@ -9,7 +9,7 @@ const SITE = 'https://soultied.app';
 const STORE = 'https://chromewebstore.google.com/detail/soultied-watch-together/hcfmbadgbnfdkebllinmonemahalikcn';
 const DIST = new URL('../dist/', import.meta.url);
 
-// the link preview images (og/home.png, og/watch.png) and the logo
+// the link preview images (og/home.png, og/watch.png, og/seat.png for invite links) and the logo
 const IMAGES = JSON.parse(readFileSync(new URL('./og-images.json', import.meta.url), 'utf8'));
 mkdirSync(new URL('og/', DIST), { recursive: true });
 for (const [path, b64] of Object.entries(IMAGES)) writeFileSync(new URL(path, DIST), Buffer.from(b64, 'base64'));

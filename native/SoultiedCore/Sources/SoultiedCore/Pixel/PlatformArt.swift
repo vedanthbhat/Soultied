@@ -32,6 +32,8 @@ public enum PlatformArt {
         public let ink: RGB
         public let snow: Bool
         public let night: Bool
+        /// the drawing itself: the classic one (Tied), neon (Trap Swap) or paper (Trust Fall); see PlatformStyles
+        public var style: Style = .classic
     }
 
     public static let garden = Theme(
@@ -122,7 +124,7 @@ public enum PlatformArt {
                 case Platform.bricks: brick(b, x, y, th, top: !Platform.solid(L.at(c, r - 1)) && L.at(c, r - 1) != Platform.ledge)
                 case Platform.pipe: pipe(b, L, th, c, r)
                 case Platform.ledge: ledge(b, x, y, th, left: !ledgy(L.at(c - 1, r)), right: !ledgy(L.at(c + 1, r)), crumbly: false)
-                case Platform.spikes: spikes(b, x, y)
+                case Platform.spikes: spikes(b, x, y, th)
                 default: break
                 }
             }
@@ -131,6 +133,8 @@ public enum PlatformArt {
     }
 
     static func ground(_ b: PixelBuffer, _ L: Platform.Level, _ th: Theme, _ c: Int, _ r: Int) {
+        if th.style == .neon { return neonGround(b, L, th, c, r) }
+        if th.style == .paper { return paperGround(b, L, th, c, r) }
         let x = c * T, y = r * T
         let up = !isGround(L, c, r - 1), down = !isGround(L, c, r + 1)
         let left = !isGround(L, c - 1, r), right = !isGround(L, c + 1, r)
@@ -189,6 +193,8 @@ public enum PlatformArt {
     }
 
     static func brick(_ b: PixelBuffer, _ x: Int, _ y: Int, _ th: Theme, top: Bool) {
+        if th.style == .neon { return neonBrick(b, x, y, th, top: top) }
+        if th.style == .paper { return paperBrick(b, x, y, th, top: top) }
         b.rect(x, y, T, T, th.mortar)
         for row in 0..<2 {
             let by = y + row * 8
@@ -218,6 +224,8 @@ public enum PlatformArt {
     }
 
     static func pipe(_ b: PixelBuffer, _ L: Platform.Level, _ th: Theme, _ c: Int, _ r: Int) {
+        if th.style == .neon { return neonPipe(b, L, th, c, r) }
+        if th.style == .paper { return paperPipe(b, L, th, c, r) }
         let x = c * T, y = r * T
         let leftEnd = L.at(c - 1, r) != Platform.pipe, rightEnd = L.at(c + 1, r) != Platform.pipe
         let lip = L.at(c, r - 1) != Platform.pipe
@@ -245,6 +253,8 @@ public enum PlatformArt {
 
     /// a ledge you can jump up through: a plank (or a cracked slab) with brackets under its ends
     static func ledge(_ b: PixelBuffer, _ x: Int, _ y: Int, _ th: Theme, left: Bool, right: Bool, crumbly: Bool, alpha: Double = 255) {
+        if th.style == .neon { return neonLedge(b, x, y, th, left: left, right: right, crumbly: crumbly, alpha: alpha) }
+        if th.style == .paper { return paperLedge(b, x, y, th, left: left, right: right, crumbly: crumbly, alpha: alpha) }
         let base = crumbly ? RGB("#c4a07a") : th.wood, light = crumbly ? RGB("#e6c8a0") : th.woodLight, dark = crumbly ? RGB("#8a6a4c") : th.woodDark
         let x0 = left ? 1 : 0, x1 = right ? T - 1 : T
         b.rect(x + x0, y, x1 - x0, 6, base, alpha)
@@ -271,7 +281,9 @@ public enum PlatformArt {
     }
 
     /// a sliding ledge: metal-edged boards, w pixels wide
-    public static func mover(_ b: PixelBuffer, _ x: Int, _ y: Int, _ w: Int, _ th: Theme) {
+    public static func mover(_ b: PixelBuffer, _ x: Int, _ y: Int, _ w: Int, _ th: Theme, t: Double = 0) {
+        if th.style == .neon { return neonMover(b, x, y, w, th, t: t) }
+        if th.style == .paper { return paperMover(b, x, y, w, th) }
         b.rect(x, y, w, 7, th.woodDark)
         b.rect(x, y, w, 1, th.ink)
         b.rect(x, y + 1, w, 2, steelLight)
@@ -285,6 +297,15 @@ public enum PlatformArt {
         b.rect(x + w / 2 - 2, y + 7, 4, 3, steelDark)
         b.rect(x + w / 2 - 1, y + 8, 2, 1, steel)
         if th.snow { for i in 0..<w where h2(x + i, 3) > 0.35 { b.set(x + i, y - 1, white) } }
+    }
+
+    /// spikes in a look's own drawing
+    static func spikes(_ b: PixelBuffer, _ x: Int, _ y: Int, _ th: Theme) {
+        switch th.style {
+        case .neon: neonSpikes(b, x, y, th)
+        case .paper: paperSpikes(b, x, y, th)
+        case .classic: spikes(b, x, y)
+        }
     }
 
     static func spikes(_ b: PixelBuffer, _ x: Int, _ y: Int) {
@@ -307,7 +328,8 @@ public enum PlatformArt {
     /* ---------- the things drawn each frame ---------- */
 
     /// a ? block (or a star block, or an empty one), `lift` pixels up while it's being bumped
-    public static func block(_ b: PixelBuffer, _ x: Int, _ y: Int, kind: UInt8, empty: Bool, t: Double) {
+    public static func block(_ b: PixelBuffer, _ x: Int, _ y: Int, kind: UInt8, empty: Bool, t: Double, _ th: Theme? = nil) {
+        if let th, th.style == .neon { return neonBlock(b, x, y, kind: kind, empty: empty, t: t, th) }
         let base: RGB, light: RGB, dark: RGB, ink: RGB
         if empty { (base, light, dark, ink) = (used, usedLight, usedDark, RGB("#3e240e")) }
         else if kind == Platform.starBlock { (base, light, dark, ink) = (lilac, lilacLight, lilacDark, lilacInk) }
@@ -444,10 +466,12 @@ public enum PlatformArt {
         } else if fall < 1 {
             let d = Int(fall * fall * 40)
             let a = 255 * (1 - fall)
+            let piece = th.style == .classic ? RGB("#c4a07a") : th.style == .neon ? th.woodLight : th.wood
+            let pieceDark = th.style == .classic ? RGB("#8a6a4c") : th.woodDark
             for k in 0..<4 {
                 let px = x + 1 + k * 4 + (k % 2 == 0 ? -d / 6 : d / 6)
-                b.rect(px, y + d + (k % 2) * 2, 3, 3, RGB("#c4a07a"), a)
-                b.rect(px, y + d + (k % 2) * 2 + 2, 3, 1, RGB("#8a6a4c"), a)
+                b.rect(px, y + d + (k % 2) * 2, 3, 3, piece, a)
+                b.rect(px, y + d + (k % 2) * 2 + 2, 3, 1, pieceDark, a)
             }
         }
     }
@@ -484,6 +508,8 @@ public enum PlatformArt {
 
     /// the door: two tiles square, in a stone arch; `open` swings it in (0 shut, 1 open)
     public static func door(_ b: PixelBuffer, _ x: Int, _ y: Int, open: Double, t: Double, _ th: Theme) {
+        if th.style == .neon { return neonDoor(b, x, y, open: open, t: t, th) }
+        if th.style == .paper { return paperDoor(b, x, y, open: open, t: t, th) }
         let W = 32, H = 32
         // the arch
         let stone = RGB("#9c8c80"), stoneLight = RGB("#c8b8a8"), stoneDark = RGB("#5c4e46")

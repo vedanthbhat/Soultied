@@ -34,16 +34,21 @@ service cloud.firestore {
         && request.time < p.until;
     }
 
-    // An invite code points at a place. Anyone signed in who has the code can
-    // read it (to see whose invite it is); nobody can list them.
+    // An invite code points at a place. Anyone who has the code can read it (to see
+    // who saved them a seat, before they sign in); nobody can list them.
     match /invites/{code} {
-      allow get: if signedIn();
+      allow get: if true;
       allow list: if false;
       allow create: if request.resource.data.spaceId is string
         && isMemberAfter(request.resource.data.spaceId);
-      // only the place a code already belongs to can touch it again
-      allow update: if isMember(resource.data.spaceId)
-        && request.resource.data.spaceId == resource.data.spaceId;
+      // only the place a code already belongs to can touch it again, except to note
+      // the first time it was opened (just that, once, and the time now)
+      allow update: if (isMember(resource.data.spaceId)
+          && request.resource.data.spaceId == resource.data.spaceId)
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['openedAtMs'])
+          && !('openedAtMs' in resource.data)
+          && request.resource.data.openedAtMs is number
+          && math.abs(request.resource.data.openedAtMs - request.time.toMillis()) < 600000);
       allow delete: if false;
     }
 

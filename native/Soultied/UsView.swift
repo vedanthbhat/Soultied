@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import UIKit
 import SoultiedCore
 
@@ -228,32 +229,93 @@ struct SettingsMenu: View {
 }
 
 /// the code and link your person joins with
+/// Saving your person a seat: three ways to ask (the message as they'll get it), WhatsApp, any other app or a copy,
+/// the code for typing in, and how it's going ("Sent on WhatsApp 2 hours ago", "Rohan opened it"). Sending it is
+/// noted for Soultied's server, which nudges you while the seat's empty (InviteKit.swift, functions/seat.js).
 struct InviteCard: View {
     let place: PlaceModel
-    @State private var copied = false
+    @State private var tone: InviteKit.Tone = .sweet
+    @State private var copied: String?
+    @State private var push = Push.shared
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Save the seat for \(place.theirName)").font(.pxHeading).foregroundStyle(Color.inkSoft)
-            Text("Send them the link. They sign in, make their character, and take the empty seat next to you.").font(.pxBody).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
             if place.inviteExpired {
+                Text("Send them a link. They sign in, make their character, and take the empty seat next to you.").font(.pxBody).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                 Text("This invite has run out.").font(.pxBodyBold).foregroundStyle(Color(hex: "#7f3835"))
                 Button("Make a fresh invite") { place.newInvite() }.buttonStyle(.px(.sage, small: true, wide: true))
             } else if let code = place.space?.inviteCode, let link = place.inviteLink {
-                Text(code).font(.px(22, 700)).foregroundStyle(Color.inkSoft).textSelection(.enabled)
-                    .padding(10).frame(maxWidth: .infinity).pxInset()
-                HStack(spacing: 10) {
-                    ShareLink(item: URL(string: link)!, message: Text("Come sit with me on our little couch in Soultied: \(link)")) {
-                        Text("Invite your person")
+                let text = InviteKit.message(tone, name: place.theirName, link: link)
+                Text("Pick how to ask. They tap the link, make their character and sit down next to you.").font(.pxBody).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    ForEach(InviteKit.Tone.allCases) { t in
+                        Button(t.label) {
+                            tone = t
+                            copied = nil
+                            Haptics.select()
+                        }
+                        .buttonStyle(ChipStyle(on: tone == t))
+                        .accessibilityAddTraits(tone == t ? .isSelected : [])
                     }
-                    .buttonStyle(.px(.terracotta, small: true, wide: true))
-                    Button(copied ? "Copied" : "Copy the code") {
-                        UIPasteboard.general.string = code
-                        copied = true
+                }
+                // the message, as they'll get it
+                Text(text).font(.pxBody).foregroundStyle(Color.inkSoft).fixedSize(horizontal: false, vertical: true)
+                    .padding(10).frame(maxWidth: .infinity, alignment: .leading).pxInset()
+                    .textSelection(.enabled)
+                    .accessibilityLabel("Your message: \(text)")
+                if let line = place.inviteStatus?.line(name: place.theirName, now: Date()) {
+                    Text(line).font(.pxSmall).foregroundStyle(Color.sageD).fixedSize(horizontal: false, vertical: true)
+                }
+                // sent it: notifications on, to hear when they sit down (and the nudges while they haven't)
+                if place.inviteStatus?.sharedAtMs != nil, push.status == .notDetermined {
+                    HStack(spacing: 10) {
+                        Text("Know the moment \(place.theirName) sits down?").font(.pxSmall).foregroundStyle(Color.inkSoft)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Button("Turn on") {
+                            Haptics.tap()
+                            Task { await push.ask() }
+                        }
+                        .buttonStyle(.px(.sage, small: true))
+                    }
+                }
+                Button("Send on WhatsApp") {
+                    guard let u = InviteKit.whatsApp(text) else { return }
+                    place.seatShared(.whatsapp)
+                    Haptics.tap()
+                    openURL(u)
+                }
+                .buttonStyle(.px(.terracotta, small: true, wide: true))
+                HStack(spacing: 10) {
+                    ShareLink(item: text, preview: SharePreview("A seat saved for you in Soultied")) {
+                        Text("Other apps")
+                    }
+                    .buttonStyle(.px(.paper, small: true, wide: true))
+                    .simultaneousGesture(TapGesture().onEnded { place.seatShared(.share) })
+                    Button(copied == "text" ? "Copied" : "Copy it") {
+                        UIPasteboard.general.string = text
+                        copied = "text"
+                        place.seatShared(.copy)
                         Haptics.tap()
                     }
                     .buttonStyle(.px(.paper, small: true, wide: true))
                 }.evenRow()
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Or they type the code").font(.pxTiny).foregroundStyle(Color.muted)
+                        Text(code).font(.px(17, 700)).foregroundStyle(Color.inkSoft).textSelection(.enabled)
+                    }
+                    Spacer(minLength: 0)
+                    Button(copied == "code" ? "Copied" : "Copy code") {
+                        UIPasteboard.general.string = code
+                        copied = "code"
+                        Haptics.tap()
+                    }
+                    .buttonStyle(.px(.paper, small: true))
+                }
+                .padding(10).pxInset()
                 Button("Leave them a doodle") {
                     FloatingCard.shared.show(boxed: true) { DoodlePanel(place: place) { FloatingCard.shared.close() }.padding(16) }
                 }
@@ -262,6 +324,7 @@ struct InviteCard: View {
             }
         }
         .pxCard()
+        .onAppear { place.loadSeat() }
     }
 }
 

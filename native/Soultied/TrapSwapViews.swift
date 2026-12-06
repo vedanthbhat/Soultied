@@ -166,12 +166,13 @@ private struct TrapSwapBoard: View {
             if let h = hint {
                 Text(h)
                     .font(.px(13, 600))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(GameChrome.neon.text)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.45)))
+                    .background(RoundedRectangle(cornerRadius: 10).fill(GameChrome.neon.fill))
+                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(GameChrome.neon.stroke.opacity(0.5), lineWidth: 1))
                     .frame(maxWidth: 320)
             }
         }
@@ -185,8 +186,8 @@ private struct TrapSwapBoard: View {
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 12)
             .frame(height: 30)
-            .background(Capsule().fill(Color.black.opacity(0.42)))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
+            .background(Capsule().fill(GameChrome.neon.fill))
+            .overlay(Capsule().strokeBorder(GameChrome.neon.stroke, lineWidth: 1))
     }
 
     private func name(_ k: TrapSwap.TrapKind) -> String {
@@ -280,10 +281,10 @@ private struct TrapSwapBoard: View {
 
     private func controls(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 14) {
-            GamePad(glyph: GamePad.left, label: "Run left", size: 68) { memory.left = $0 }
-            GamePad(glyph: GamePad.right, label: "Run right", size: 68) { memory.right = $0 }
+            GamePad(glyph: GamePad.left, label: "Run left", size: 68, chrome: .neon) { memory.left = $0 }
+            GamePad(glyph: GamePad.right, label: "Run right", size: 68, chrome: .neon) { memory.right = $0 }
             Spacer(minLength: 8)
-            GamePad(glyph: GamePad.up, label: "Jump", size: 88) { down in if down { memory.jump = true } }
+            GamePad(glyph: GamePad.up, label: "Jump", size: 88, chrome: .neon) { down in if down { memory.jump = true } }
                 .padding(.bottom, 10)
         }
         .opacity(live ? 1 : 0.45)
@@ -697,7 +698,8 @@ private struct TrapSwapBoard: View {
             if mem.cam.isNaN { mem.cam = target } else { mem.cam += (target - mem.cam) * 0.12 }
             top = mem.cam
         }
-        let theme = [PlatformArt.garden, PlatformArt.castle, PlatformArt.snowy][s.round % 3]
+        // (its own look: a neon arcade, a different one each round)
+        let theme = PlatformArt.trapTheme(s.round)
         var fr = PlatformArt.Frame(level: L.level, theme: theme, top: top, height: viewH, t: t, clock: ck)
         fr.touched = mem.touched
         for k in s.bumped { fr.bumped[k] = mem.bumpAt[k] ?? -1 }

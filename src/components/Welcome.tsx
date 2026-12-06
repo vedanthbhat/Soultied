@@ -20,11 +20,14 @@ interface Props {
 }
 
 const empty = (name = ''): Seat => ({ avatar: null, name, status: 'empty' });
+/** the invite, as a message (the same words as the iPhone app's "Sweet" one: native InviteKit.swift) */
+const seatMessage = (name: string, link: string) =>
+  `${name.trim() ? `${name.trim()}, I` : 'I'} made us a little place in Soultied: a couch, a letter each day, games for two, and a seat saved just for you. Come sit with me? ${link}`;
 /** a dark placeholder the size of the watch-party picture, until it's here */
 const BLANK = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22480%22 height=%22300%22%3E%3Crect width=%22480%22 height=%22300%22 fill=%22%231d1518%22/%3E%3C/svg%3E';
 
 export const Welcome: React.FC<Props> = ({ initialJoinCode, nudge = 0, onDraftSeats, onDone }) => {
-  const { createSpace, lookupInvite, joinWithCode, loadDemo, inviteLink, space, cloudEnabled, cloudStatus, signIn, authError, signedInEmail } = useApp();
+  const { createSpace, lookupInvite, joinWithCode, loadDemo, inviteLink, noteInviteSent, space, cloudEnabled, cloudStatus, signIn, authError, signedInEmail } = useApp();
   const [asked, setAsked] = useState(false);
   const [step, setStep] = useState<Step>(initialJoinCode ? 'join' : 'welcome');
   // online, you sign in with Google before building a place or taking a seat
@@ -72,9 +75,10 @@ export const Welcome: React.FC<Props> = ({ initialJoinCode, nudge = 0, onDraftSe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nudge]);
 
+  // (anyone with the code can read whose invite it is, so it shows before you sign in; looked up again after)
   const [invite, setInvite] = useState<InvitePreview | null>(null);
   useEffect(() => {
-    if (!code.trim() || needSignIn || cloudStatus === 'checking') {
+    if (!code.trim() || cloudStatus === 'checking') {
       setInvite(null);
       return;
     }
@@ -117,6 +121,7 @@ export const Welcome: React.FC<Props> = ({ initialJoinCode, nudge = 0, onDraftSe
 
   const copy = async (what: 'link' | 'code') => {
     const text = what === 'link' ? inviteLink : space?.inviteCode || '';
+    if (what === 'link') noteInviteSent('copy');
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -143,10 +148,16 @@ export const Welcome: React.FC<Props> = ({ initialJoinCode, nudge = 0, onDraftSe
         <div className="text-sm font-semibold tracking-[0.16em] uppercase text-[var(--terracotta-d)]">
           {step === 'join' ? "You're invited" : 'One quick thing'}
         </div>
-        <h2 className="text-3xl font-bold leading-tight mt-1">{step === 'join' ? 'Sign in to take your seat.' : 'Sign in to save your place.'}</h2>
+        <h2 className="text-3xl font-bold leading-tight mt-1">
+          {step === 'join' ? (invite ? `${invite.hostName} saved you a seat.` : 'Sign in to take your seat.') : 'Sign in to save your place.'}
+        </h2>
         <p className="text-[var(--muted)] mt-1">
           {step === 'join'
-            ? `Your seat is saved to your ${apple ? '' : 'Google '}account, so you can come back from any phone or laptop.`
+            ? invite
+              ? invite.expired
+                ? `This invite has run out. Ask ${invite.hostName} for a fresh link.`
+                : `It's right next to them, in ${invite.spaceName}. Sign in to take it: your seat is saved to your ${apple ? '' : 'Google '}account, so you can come back from any phone or laptop.`
+              : `Your seat is saved to your ${apple ? '' : 'Google '}account, so you can come back from any phone or laptop.`
             : `Your place is saved to your ${apple ? '' : 'Google '}account, so your person can join you from their own phone, and you can come back from anywhere.`}
         </p>
       </div>
@@ -391,6 +402,15 @@ export const Welcome: React.FC<Props> = ({ initialJoinCode, nudge = 0, onDraftSe
                 </div>
                 <p className="text-sm text-[var(--muted)] mt-2">Valid for 7 days. You can find it again under “Invite” in the menu.</p>
               </div>
+              <a
+                className="px-btn px-btn--paper text-center"
+                href={`https://wa.me/?text=${encodeURIComponent(seatMessage(partnerName, inviteLink))}`}
+                target="_blank"
+                rel="noopener"
+                onClick={() => noteInviteSent('whatsapp')}
+              >
+                Send it on WhatsApp
+              </a>
               <InviteDoodle />
               <button className="px-btn text-lg mt-1" onClick={onDone}>
                 Step inside →

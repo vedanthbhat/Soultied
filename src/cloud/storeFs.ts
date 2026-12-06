@@ -45,7 +45,9 @@ import { newId, type CloudData, type CloudJoinResult, type InviteDoc, type Membe
  *   spaces/{spaceId}/meta/decor          stitches earned, pieces bought, and what's out in the room
  *   spaces/{spaceId}/activities/{id}     the little "what happened" feed
  *   spaces/{spaceId}/live/{topic}/events play/pause, chat, calls, escape rooms, doodle ink (short-lived)
- *   invites/{code}                       lets a partner find the place from an invite code
+ *   spaces/{spaceId}/meta/seat           while the other seat's empty: when the invite was first sent, and how
+ *   invites/{code}                       lets a partner find the place from an invite code (anyone with the code
+ *                                        can read it, and note the first time it was opened: openedAtMs)
  */
 
 const spaceRef = (db: Firestore, sid: string) => doc(db, 'spaces', sid);
@@ -98,6 +100,27 @@ export async function lookupInvite(db: Firestore, code: string): Promise<InviteD
     return snap.exists() ? (snap.data() as InviteDoc) : null;
   } catch {
     return null;
+  }
+}
+
+/** Someone opened the invite (the first time only; the server counts it, and tells whoever sent it). */
+export async function markInviteOpened(db: Firestore, code: string) {
+  try {
+    await updateDoc(inviteRef(db, code), { openedAtMs: Date.now() });
+  } catch {
+    // already noted, or offline: it doesn't matter
+  }
+}
+
+/** You sent the invite (copied it, or on WhatsApp): noted for the server's nudges and totals (functions/seat.js). */
+export async function noteSeatShared(db: Firestore, sid: string, via: 'whatsapp' | 'share' | 'copy') {
+  const ref = doc(db, 'spaces', sid, 'meta', 'seat');
+  const now = Date.now();
+  try {
+    const had = (await getDoc(ref)).data()?.sharedAtMs;
+    await setDoc(ref, { ...(had ? {} : { sharedAtMs: now }), lastSharedAtMs: now, via }, { merge: true });
+  } catch {
+    // offline: the invite still went
   }
 }
 

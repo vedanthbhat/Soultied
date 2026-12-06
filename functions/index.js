@@ -14,6 +14,10 @@
  *   pushNote    POST {sid, kind, args} from the app or soultied.app, signed in: a notification on your
  *               person's iPhone (you sealed today's letter, sent a hug, made your move…); push.js decides
  *               whether, and what it says
+ *   seatNudges  any method, no sign-in: the hourly look at every invite that's still open (a GitHub Action
+ *               asks for it each hour, and it does nothing if it ran in the last 20 minutes). Nudges the
+ *               one who sent it while their person's seat is empty, and keeps the totals in stats/seat;
+ *               seat.js decides when, and what it says
  *
  * Keys live in Google's Secret Manager (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and
  * DODO_API_KEY); the GitHub Action that deploys this puts them there ("unset" for a
@@ -31,6 +35,7 @@ import { dodoApi, PlusError, plusService, razorpayApi } from './plus.js';
 import { APPLE, AppleError, checkTransaction, verifyAppleJws } from './apple.js';
 import { getMessaging } from 'firebase-admin/messaging';
 import { PUSH_GROUP, pushMessage, pushPlan, pushText } from './push.js';
+import { daysLeft, RUN_GAP, seatMessage, seatPlan, seatTally, seatText } from './seat.js';
 
 initializeApp();
 
@@ -290,6 +295,88 @@ export const pushNote = onRequest(PUSH_OPTS, async (req, res) => {
     return res.json({ ok: true, sent: out.successCount });
   } catch (e) {
     logger.error('pushNote', e);
+    return res.status(500).json({ error: 'failed' });
+  }
+});
+
+/* ---------- your person's seat, while it's empty: nudges to whoever sent the invite, and the totals ---------- */
+
+const SEAT_OPTS = { region: 'asia-south1', maxInstances: 1, memory: '256MiB', timeoutSeconds: 120 };
+
+/** one place with a live invite: the notes and totals, and a nudge if one's due. Adds to `stats`. */
+async function seatOne(db, inv, now, stats) {
+  const d = inv.data();
+  const sid = typeof d.spaceId === 'string' ? d.spaceId : '';
+  if (!sid) return 'no place';
+  const spaceRef = db.collection('spaces').doc(sid);
+  const space = await spaceRef.get();
+  if (!space.exists) return 'no place';
+  const s = space.data();
+  // an older invite of a place that has made a fresh one
+  if (String(s.inviteCode || '').toUpperCase() !== inv.id.toUpperCase()) return 'old';
+  const joined = !!s.partnerId || (s.members || []).length > 1;
+  const seatRef = spaceRef.collection('meta').doc('seat');
+  const seat = (await seatRef.get()).data() || {};
+  const expiresAtMs = d.expiresAt?.toMillis ? d.expiresAt.toMillis() : 0;
+  const openedAtMs = Number(d.openedAtMs) || 0;
+
+  let nudged;
+  if (!joined) {
+    const pushRef = spaceRef.collection('meta').doc('push');
+    const push = (await pushRef.get()).data() || {};
+    const who = s.creatorId;
+    const devices = Object.entries((push.devices && push.devices[who]) || {}).filter(([, v]) => v && typeof v.token === 'string' && v.token);
+    const tz = devices.map(([, v]) => v).sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0))[0]?.tz ?? null;
+    const off = push.prefs && push.prefs[who] && push.prefs[who].seat === false;
+    const plan = seatPlan({ seat, expiresAtMs, joined, tz, phone: devices.length > 0 && !off, now });
+    if (plan.send) {
+      const text = seatText(plan.n, { partner: s.partnerPlaceholderName, shared: !!seat.sharedAtMs, opened: !!openedAtMs, daysLeft: daysLeft(expiresAtMs, now) });
+      const out = await getMessaging().sendEachForMulticast({ ...seatMessage(text, sid), tokens: devices.map(([, v]) => v.token) });
+      const gone = {};
+      out.responses.forEach((r, i) => {
+        const c = r.error?.code || '';
+        if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') gone[devices[i][0]] = FieldValue.delete();
+      });
+      if (Object.keys(gone).length) await pushRef.set({ devices: { [who]: gone } }, { merge: true });
+      if (out.successCount > 0) nudged = plan.n;
+    }
+  }
+  const t = seatTally({ seat, openedAtMs, joined, nudged, now });
+  if (Object.keys(t.note).length) await seatRef.set(t.note, { merge: true });
+  for (const [k, v] of Object.entries(t.stats)) stats[k] = (stats[k] || 0) + v;
+  return nudged !== undefined ? `nudge ${nudged + 1}` : joined ? 'joined' : 'waiting';
+}
+
+export const seatNudges = onRequest(SEAT_OPTS, async (req, res) => {
+  const db = getFirestore();
+  const now = Date.now();
+  const statsRef = db.collection('stats').doc('seat');
+  try {
+    // once at a time, and not more than every 20 minutes, however often it's asked
+    const go = await db.runTransaction(async (tx) => {
+      const last = Number((await tx.get(statsRef)).data()?.lastRunMs) || 0;
+      if (now - last < RUN_GAP) return false;
+      tx.set(statsRef, { lastRunMs: now }, { merge: true });
+      return true;
+    });
+    if (!go) return res.json({ ok: true, ran: false });
+    const live = await db.collection('invites').where('expiresAt', '>', Timestamp.fromMillis(now)).limit(1000).get();
+    const stats = {};
+    const seen = {};
+    for (const inv of live.docs) {
+      try {
+        const r = await seatOne(db, inv, now, stats);
+        seen[r] = (seen[r] || 0) + 1;
+      } catch (e) {
+        logger.warn('seatNudges', inv.id, e);
+      }
+    }
+    const add = Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, FieldValue.increment(v)]));
+    // (update, so lastRun is this run's alone)
+    await statsRef.update({ ...add, lastRun: seen });
+    return res.json({ ok: true, ran: true, invites: live.size, ...seen });
+  } catch (e) {
+    logger.error('seatNudges', e);
     return res.status(500).json({ error: 'failed' });
   }
 });

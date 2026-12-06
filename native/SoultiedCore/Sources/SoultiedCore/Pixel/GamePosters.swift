@@ -7,8 +7,9 @@ import Foundation
  *
  *   Tied        the two of you tied by the red thread: one up on a ledge, the other jumping up after, a star and
  *               the door above
- *   Trap Swap   a race at night: one leaping a row of spikes, the other close behind, the floor closing in below
- *   Trust Fall  one of you (the pink eye) sees the ledge that isn't there; the other is jumping for it
+ *   Trap Swap   a neon race: one leaping a row of laser spikes, the other close behind, the floor closing in below
+ *   Trust Fall  in a paper storybook, one of you (the pink eye) sees the ledge that isn't there; the other is
+ *               jumping for it
  *
  * Twelve tiles by seven (192 × 112 pixels), so a scene reads at a glance on a card the width of the phone. `clock`
  * (seconds) turns the coins and moves the glints, for a poster that's gently alive.
@@ -83,7 +84,7 @@ public enum GamePosters {
 
     static func trapSwap(_ me: AvatarConfig, _ them: AvatarConfig, _ clock: Double) -> PixelBuffer {
         let L = trapLevel
-        var fr = PlatformArt.Frame(level: L, theme: PlatformArt.snowy, top: 0, height: height, t: 1.2, clock: clock)
+        var fr = PlatformArt.Frame(level: L, theme: PlatformArt.neon, top: 0, height: height, t: 1.2, clock: clock)
         // you, leaping the spikes; your person right behind
         let a = at(6.4, feet: 4, lift: 13), b = at(3.4, feet: 4)
         fr.runners = [
@@ -116,7 +117,7 @@ public enum GamePosters {
 
     static func trustFall(_ me: AvatarConfig, _ them: AvatarConfig, _ clock: Double) -> PixelBuffer {
         let TL = trustLevel
-        var fr = PlatformArt.Frame(level: TL.level, theme: PlatformArt.castle, top: 0, height: height, t: 1.2, clock: clock)
+        var fr = PlatformArt.Frame(level: TL.level, theme: PlatformArt.paperDusk, top: 0, height: height, t: 1.2, clock: clock)
         fr.trust = TL
         fr.seer = true
         // the seer's warning on the ledge that's only painted on

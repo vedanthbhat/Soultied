@@ -9,7 +9,7 @@ import { cloud } from './firebase';
 
 const ENDPOINT = 'https://asia-south1-soultied-c1543.cloudfunctions.net/pushNote';
 
-export type NudgeKind = 'letter' | 'ask' | 'answer' | 'touch' | 'turn' | 'live' | 'watch' | 'wall' | 'voice' | 'snap' | 'pet';
+export type NudgeKind = 'letter' | 'ask' | 'answer' | 'touch' | 'turn' | 'live' | 'watch' | 'wall' | 'voice' | 'snap' | 'pet' | 'joined';
 
 export function nudge(sid: string | null | undefined, kind: NudgeKind, args: Record<string, string | number | boolean> = {}) {
   const user = sid ? cloud()?.auth.currentUser : null;

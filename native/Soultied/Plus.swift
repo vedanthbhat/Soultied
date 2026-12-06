@@ -5,7 +5,8 @@ import SwiftUI
 import SoultiedCore
 
 /*
- * Soultied Plus in the iPhone app: an App Store subscription (a month or a year, a week free the first time),
+ * Soultied Plus in the iPhone app: an App Store subscription (a month or a year; the first time, a month starts
+ * with a free week and a year with a free month: the App Store's introductory offers, read from each plan),
  * and the sheet that sells it. Whoever subscribes, the place gets Plus, so it covers you both: the app sends
  * Apple's signed transaction to Soultied's server (functions/index.js, plusApple), which checks Apple's
  * signature and writes the place's Plus and when it runs to. Renewals arrive the same way (and from Apple to
@@ -27,8 +28,9 @@ final class PlusStore {
     private(set) var loading = false
     /// buying or restoring
     private(set) var busy = false
-    /// a week free, for an Apple ID that hasn't had it
-    private(set) var trial = false
+    /// each plan's free start (a week for the month, a month for the year), for an Apple ID that hasn't had one:
+    /// as the App Store has it set up, so what's shown is always what's given
+    private(set) var trials: [String: Product.SubscriptionPeriod] = [:]
     var problem: String?
     /// just bought: say thanks
     var thanks = false
@@ -38,6 +40,23 @@ final class PlusStore {
 
     var year: Product? { products.first { $0.id == Self.ids[0] } }
     var month: Product? { products.first { $0.id == Self.ids[1] } }
+
+    /// a plan's free start, if this Apple ID gets one
+    func trial(year: Bool) -> Product.SubscriptionPeriod? { trials[Self.ids[year ? 0 : 1]] }
+
+    /// a free start in words: "week" / "month" for one of them (for "your free week"), otherwise "7 days" and so on
+    static func words(_ p: Product.SubscriptionPeriod) -> (one: String?, span: String) {
+        let unit: String
+        switch p.unit {
+        case .day: unit = "day"
+        case .week: unit = "week"
+        case .month: unit = "month"
+        case .year: unit = "year"
+        @unknown default: unit = "day"
+        }
+        if p.value == 1 { return (unit, "1 \(unit)") }
+        return (nil, "\(p.value) \(unit)s")
+    }
 
     /// the app's open on a place: listen for purchases (renewals, Ask to Buy, other devices) and catch up
     @MainActor
@@ -65,8 +84,13 @@ final class PlusStore {
             products = Self.ids.compactMap { id in ps.first { $0.id == id } }
             // (nothing's locked until Plus can actually be bought)
             place?.plusForSale = !products.isEmpty
-            if let s = year?.subscription ?? month?.subscription {
-                trial = await s.isEligibleForIntroOffer && s.introductoryOffer?.paymentMode == .freeTrial
+            // (one free start per Apple ID, across both plans: the App Store says whether this one's had it)
+            if let s = year?.subscription ?? month?.subscription, await s.isEligibleForIntroOffer {
+                var t: [String: Product.SubscriptionPeriod] = [:]
+                for p in products {
+                    if let o = p.subscription?.introductoryOffer, o.paymentMode == .freeTrial { t[p.id] = o.period }
+                }
+                trials = t
             }
         } catch {
             problem = "The App Store didn’t answer. Check your connection and try again."
@@ -633,19 +657,21 @@ struct PlusSheet: View {
     private var plans: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack { planCard(year: true); planCard(year: false) }
+            let free = store.trial(year: yearly).map(PlusStore.words)
+            let price = yearly ? "\(yearPrice) a year" : "\(monthPrice) a month"
             Button {
                 Haptics.tap()
                 guard !place.isDemo, let p = yearly ? store.year : store.month else { return }
                 Task { await store.buy(p) }
             } label: {
                 VStack(spacing: 2) {
-                    Text(yearly && store.trial ? "Start 7 days free" : "Get Soultied Plus")
-                    Text(yearly ? (store.trial ? "then \(yearPrice) a year · cancel any time" : "\(yearPrice) a year · cancel any time") : "\(monthPrice) a month · cancel any time")
+                    Text(free.map { f in f.one.map { "Start my free \($0)" } ?? "Start \(f.span) free" } ?? "Get Soultied Plus")
+                    Text(free != nil ? "then \(price) · cancel anytime" : "\(price) · cancel anytime")
                         .font(.px(12, 500)).opacity(0.85)
                 }
             }
             .buttonStyle(.px(.terracotta, wide: true))
-            .nudge(!reduceMotion && yearly && store.trial, every: 3)
+            .nudge(!reduceMotion && free != nil, every: 3)
             .disabled(store.busy || (!place.isDemo && (yearly ? store.year : store.month) == nil))
             if place.isDemo {
                 Text("This is the demo room, so everything’s open to try. In your own place, either of you can get Plus, and it covers you both.")
@@ -665,11 +691,11 @@ struct PlusSheet: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
                     Text(year ? "A year" : "A month").font(.pxSmall).foregroundStyle(Color.inkSoft)
-                    if year && store.trial { PixelTag(text: "7 days free") }
+                    if let f = store.trial(year: year) { PixelTag(text: "\(PlusStore.words(f).span) free") }
                 }
                 Text(year ? "\(yearPrice) a year" : "\(monthPrice) a month").font(.px(16, 700)).foregroundStyle(Color.inkSoft)
                     .lineLimit(1).minimumScaleFactor(0.7)
-                Text(year ? "works out at \(yearMonthly) a month" : "cancel any time").font(.pxTiny).foregroundStyle(Color.muted)
+                Text(year ? "works out at \(yearMonthly) a month" : "cancel anytime").font(.pxTiny).foregroundStyle(Color.muted)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }.frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
@@ -698,7 +724,10 @@ struct PlusSheet: View {
     }
 
     private var fineprint: String {
-        let trial = store.trial ? "The first 7 days are free, then it’s \(yearPrice) a year unless you cancel before they end. " : ""
+        var trial = ""
+        if let m = store.trial(year: false) { trial += "A month starts with \(PlusStore.words(m).span) free, then it’s \(monthPrice) a month. " }
+        if let y = store.trial(year: true) { trial += "A year starts with \(PlusStore.words(y).span) free, then it’s \(yearPrice) a year. " }
+        if !trial.isEmpty { trial += "Cancel before the free time ends and you pay nothing. " }
         return "One of you subscribing covers you both. \(trial)Payment is charged to your Apple ID. It renews automatically for the same price and length unless you turn it off at least 24 hours before the period ends; manage or cancel any time in Settings › your name › Subscriptions."
     }
 }

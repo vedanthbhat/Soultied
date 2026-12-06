@@ -24,8 +24,59 @@ the website catches up later):
    from floor 7; every game's start screen a real poster with two or three points, not a box of text; the games
    page with a showcase of the flagship games' posters and bigger tiles; and a pixel font 5 that reads as a 5.
    **Done (4 Dec).**
+5. Vedanth, 6 Dec: free starts for Plus (a week free on the month, a month free on the year, cancel anytime), and
+   a look of its own for each flagship game (Tied stays as it is). **Done in the app (6 Dec)**; the free starts
+   need setting up in App Store Connect (below).
+6. Vedanth, 6 Dec (from the ideas brief): an invite kit, what your person sees when the link arrives, and knowing
+   how invites do. **Done (6 Dec)**, below. Three more games ideated for later (end of this file).
 
 ## What changed
+
+Claude, 6 Dec (later: saving your person a seat, properly):
+
+- **The invite card on iPhone** (`InviteCard` in `UsView.swift`, words and link in `InviteKit.swift`): three ways to
+  ask (Sweet, A plan: "Watch something with me tonight?", Playful), the message shown as they'll get it, **Send on
+  WhatsApp** (wa.me with the message ready), Other apps (the share sheet) and Copy it, then the code for typing in
+  and the doodle. Under the message, how it's going: "Sent on WhatsApp 2 hours ago. Not opened yet." or "Rohan
+  opened it 30 minutes ago. Nearly there." Once sent, if notifications were never asked about: "Know the moment
+  Rohan sits down? Turn on". A pasted link or whole message works as a code in the app now (`Places.cleanCode`).
+- **The link is `soultied.app/seat/?c=CODE`** (`public/seat/index.html`), with its own preview in WhatsApp and
+  Messages: `og/seat.png` (the couch at sunset, one of you on it and a pink + over the empty seat, "I saved you a
+  seat. Come sit with me.") and "I saved you a seat in Soultied". It goes straight on to `/?join=CODE`. Old
+  `?join=` links still work.
+- **Who saved the seat, before signing in** (website): the invite is readable by anyone with the code now
+  (`firestore.rules`), so the join screen says "Aanya saved you a seat." with them on the couch behind it, before the
+  Google button. The website's invite step has Send it on WhatsApp too.
+- **Knowing how invites do:** sending notes `spaces/{sid}/meta/seat` (first sent, how); opening the link notes
+  `invites/{code}.openedAtMs` (once; the rules allow only that). When your person sits down, their app or the
+  website tells you (`joined` in `push.js`: "Rohan took the seat next to you"). **`seatNudges`** (`functions/seat.js`)
+  runs hourly from a GitHub Action (`seat-nudges.yml`): up to three nudges to whoever sent the invite while the
+  seat's empty (≈2 h, a day, two days after sending; 10am–9pm their time; a different reason each), and the totals
+  in Firestore `stats/seat` (invited, shared by way, opened, joined, joined after a nudge, average hours to join).
+  Details in `functions/README.md`. It deploys with the other functions; until then the Action just says it's not
+  there.
+
+Claude, 6 Dec (free starts for Plus, and each game its own look):
+
+- **Free starts** (`Plus.swift`): the paywall reads each plan's own introductory offer from the App Store
+  (`PlusStore.trials`, per product, for an Apple ID that's eligible) and says it: "1 week free" on the month's card,
+  "1 month free" on the year's, the button "Start my free week / month", "then ₹149 a month · cancel anytime", and the
+  fine print. Nothing is hard-coded, so what's shown is what Apple gives. **Vedanth, in App Store Connect** (Apps ›
+  Soultied › Subscriptions › the Plus group): on `app.soultied.plus.month`, Subscription Prices › Introductory
+  Offers › set up: all countries, starts today, no end, **Free, 1 week**; on `app.soultied.plus.year`, end the old
+  7-day offer and set up **Free, 1 month** the same way. No app review needed; it shows within the hour. (One free
+  start per Apple ID across the group, Apple's rule.) The website sells one-off passes (Razorpay, Dodo) that don't
+  renew, so a free start there would need card-on-file subscriptions first: not done.
+- **Each game its own look** (`PlatformStyles.swift`, a `Style` on `PlatformArt.Theme`): Tied keeps the classic
+  one. **Trap Swap is a neon arcade** (`neon`, `neonSunset`, `neonMint`, a round each): dark panels edged in glowing
+  tubes, ledges that are bars of light, laser-pink spikes, glowing ? blocks, a neon arch for the door, a striped sun
+  over a skyline and a grid floor at the bottom, an aurora going up, scanlines over everything, and the glows drawn
+  each frame over the sky. **Trust Fall is a paper storybook** (`paperDawn` levels 1–4, `paperDusk` 5–7, `paperNight`
+  8–10): kraft-paper ground under a torn coloured strip, ledges that are paper strips with washi tape at the ends (a
+  cracked one torn part way), cardboard boxes for blocks, folded-paper spikes, a paper arch and cardboard door, a
+  watercolour wash with cut-paper clouds (star stickers and a paper moon at night), cut-paper hills, soft shadows
+  under everything and darker page edges. The HUD and the pads match (`GameChrome`: neon cyan edges; paper cream
+  with brown ink). The posters use the new looks.
 
 Claude, 4 Dec (polish after Vedanth tried the three games):
 
@@ -423,6 +474,9 @@ The new games ship as an update after the App Store submission.
 
 ## Next unfinished step
 
+0. Check the 6 Dec pushes on CI (the free starts and looks, then the invite kit): the app builds, `trapswap*` and
+   `trustfall*` screenshots show neon and paper, and Deploy to Firebase is green (the invite rule has to be out for
+   the website to show who saved the seat). Then send yourself an invite on WhatsApp to see the preview card.
 1. Check the 4 Dec push on CI: it compiles, the `*-poster` and `play` screenshots look right (the poster cards,
    the showcase, the tiles), the 5s read as 5s, and `trustfall-poster` isn't empty (if it is, `crashes/` says why).
    Then two phones on a level of Trust Fall, to tune the traps by feel.
@@ -434,6 +488,21 @@ The new games ship as an update after the App Store submission.
    person, and add both new widgets.
 6. Done: 2.0 (build 1090) with both Plus plans was submitted on 25 Nov and is live on the App Store.
 7. Later: a direct line for live games on iPhone (WebRTC), so air hockey between two iPhones skips the cloud.
+
+### Three more games, for later (Vedanth, 6 Dec: familiar games, the Soultied way; not to build yet)
+
+1. **Moving In** (Tetris, for two): one shared well, two pieces falling at once, one each. The pieces are furniture
+   (a sofa is the long one, a bed the square). Lines you clear stack up into a little building of rooms beside the
+   well, floor by floor. Every so often a moving-day piece comes that's too big for one of you: you each steer one
+   end, and it only turns if you both press turn together. Plays live, or as a daily for a shared best.
+2. **Two Halves** (Wordle, split): one word a day for both of you, six guesses between you, but each of you sees
+   half the colours: you see which letters are right and in place, your person sees which are in the word somewhere.
+   You only get it by telling each other (the chat, a voice note, a call). A shared streak, and the day's word can
+   come from the day's letter prompt.
+3. **Lantern Light** (Pac-Man, in the dark): a dark house at midnight, snacks along the halls. Each of you carries
+   a lantern that lights a small circle, and whatever's chasing freezes in the light. Stand together and the two
+   lights make one big safe glow, but you only clear the house by splitting up. Short levels, a new house each
+   time.
 
 ### Two-iPhone checklist for Our song
 

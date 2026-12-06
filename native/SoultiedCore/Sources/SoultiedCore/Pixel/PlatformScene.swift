@@ -154,10 +154,17 @@ public extension PlatformArt {
             let H = Swift.max(1, fr.height)
             let b = PixelBuffer(W, H)
             let camY = Int((fr.top * Double(S)).rounded())
-            PlatformArt.backdrop(b, th, camY: camY, levelH: L.height * T, clock: fr.clock)
-            // the level's fixed tiles
+            switch th.style {
+            case .neon: PlatformArt.neonBackdrop(b, th, camY: camY, levelH: L.height * T, clock: fr.clock)
+            case .paper:
+                PlatformArt.paperBackdrop(b, th, camY: camY, levelH: L.height * T, clock: fr.clock)
+                PlatformArt.paperShadows(b, L, th, camY: camY, over: fr.over)
+            case .classic: PlatformArt.backdrop(b, th, camY: camY, levelH: L.height * T, clock: fr.clock)
+            }
+            // the level's fixed tiles (and, in neon, the glow round them)
             let tl = tiles(L, th)
             blend(tl, into: b, fromRow: camY)
+            if th.style == .neon { PlatformArt.neonGlows(b, L, th, camY: camY, over: fr.over, clock: fr.clock) }
             // what changes: in view (a tile above or below, for what pokes out)
             let r0 = Swift.max(0, camY / T - 2), r1 = Swift.min(L.height - 1, (camY + H) / T + 2)
             if r0 <= r1 {
@@ -174,7 +181,7 @@ public extension PlatformArt {
                                 let a = (fr.clock - at) / 0.22
                                 if a >= 0 && a < 1 { lift = Int((7 * (1 - abs(2 * a - 1))).rounded()) }
                             }
-                            PlatformArt.block(b, x, y - lift, kind: t, empty: at != nil, t: fr.clock + Double(c) * 0.13)
+                            PlatformArt.block(b, x, y - lift, kind: t, empty: at != nil, t: fr.clock + Double(c) * 0.13, th)
                         case Platform.crumble:
                             let left = L.at(c - 1, r) != Platform.crumble, right = L.at(c + 1, r) != Platform.crumble
                             if let at = fr.touched[k] {
@@ -210,7 +217,7 @@ public extension PlatformArt {
                                 switch t {
                                 case Platform.bricks: PlatformArt.brick(b, x, y, th, top: true)
                                 case Platform.ledge: PlatformArt.ledge(b, x, y, th, left: true, right: true, crumbly: false)
-                                case Platform.spikes: PlatformArt.spikes(b, x, y)
+                                case Platform.spikes: PlatformArt.spikes(b, x, y, th)
                                 default: PlatformArt.brick(b, x, y, th, top: true)
                                 }
                             }
@@ -284,7 +291,7 @@ public extension PlatformArt {
             for m in L.movers {
                 let p = Platform.moverAt(m, fr.t)
                 let y = Int((p.y * Double(S)).rounded()) - camY
-                if y > -16 && y < H + 16 { PlatformArt.mover(b, Int((p.x * Double(S)).rounded()), y, Int(m.w) * S, th) }
+                if y > -16 && y < H + 16 { PlatformArt.mover(b, Int((p.x * Double(S)).rounded()), y, Int(m.w) * S, th, t: fr.clock) }
             }
             // the loose coins and stars
             for (i, it) in L.coins.enumerated() where it.block < 0 && !fr.coinsTaken.contains(i) {
@@ -324,6 +331,9 @@ public extension PlatformArt {
             if let rise = fr.rising { PlatformArt.closing(b, edge: Int((rise * Double(S)).rounded()) - camY, clock: fr.clock) }
             if let w = fr.water { PlatformArt.water(b, surface: Int((w * Double(S)).rounded()) - camY, t: fr.clock, th) }
             if th.snow { PlatformArt.snowfall(b, camY: camY, clock: fr.clock) }
+            // each look's finish: the arcade's scanlines, the page's darker edges
+            if th.style == .neon { PlatformArt.scanlines(b) }
+            if th.style == .paper { PlatformArt.paperVignette(b, th) }
             return b
         }
 
@@ -931,7 +941,7 @@ public extension PlatformArt {
     static func ghost(_ b: PixelBuffer, _ x: Int, _ y: Int, _ t: UInt8, _ th: Theme, clock: Double, outline: RGB? = RGB("#ffffff")) {
         let tmp = PixelBuffer(T, T)
         switch t {
-        case Platform.spikes: spikes(tmp, 0, 0)
+        case Platform.spikes: spikes(tmp, 0, 0, th)
         case Platform.ledge: ledge(tmp, 0, 0, th, left: true, right: true, crumbly: false)
         case Platform.air: trapdoor(tmp, 0, 0, th)
         default: brick(tmp, 0, 0, th, top: true)

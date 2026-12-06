@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { PixelAvatarRenderer } from './PixelAvatarRenderer';
 
 export const SpacePanel: React.FC = () => {
-  const { space, currentUser, partnerUser, inviteLink, regenerateInvite, resetAll, switchActiveUser } = useApp();
+  const { space, currentUser, partnerUser, inviteLink, noteInviteSent, regenerateInvite, resetAll, switchActiveUser } = useApp();
   const { cloudEnabled, cloudMode, demo, signedInEmail, signOut, moveOnline, authError } = useApp();
   const [copied, setCopied] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -56,7 +56,13 @@ export const SpacePanel: React.FC = () => {
             <span className="px-label">Invite link</span>
             <div className="flex gap-3">
               <input className="px-input text-sm" readOnly value={inviteLink} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />
-              <button className="px-btn px-btn--sage shrink-0" onClick={() => copy('link', inviteLink)}>
+              <button
+                className="px-btn px-btn--sage shrink-0"
+                onClick={() => {
+                  noteInviteSent('copy');
+                  void copy('link', inviteLink);
+                }}
+              >
                 {copied === 'link' ? 'Link copied!' : 'Invite your person'}
               </button>
             </div>

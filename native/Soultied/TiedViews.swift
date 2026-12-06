@@ -732,25 +732,31 @@ struct GamePad: View {
     let glyph: Glyph
     let label: String
     var size: CGFloat = 68
+    /// the game's own look (Trap Swap's neon, Trust Fall's paper)
+    var chrome: GameChrome = .classic
     let on: (Bool) -> Void
     @State private var down = false
 
-    init(glyph: Glyph, label: String, size: CGFloat = 68, on: @escaping (Bool) -> Void) {
+    init(glyph: Glyph, label: String, size: CGFloat = 68, chrome: GameChrome = .classic, on: @escaping (Bool) -> Void) {
         self.glyph = glyph
         self.label = label
         self.size = size
+        self.chrome = chrome
         self.on = on
     }
 
     static let left = Glyph(["...k", "..kk", ".kkk", "kkkk", ".kkk", "..kk", "...k"], ["k": "#fbf6ec"])
     static let right = Glyph(["k...", "kk..", "kkk.", "kkkk", "kkk.", "kk..", "k..."], ["k": "#fbf6ec"])
     static let up = Glyph(["...k...", "..kkk..", ".kkkkk.", "kkkkkkk"], ["k": "#fbf6ec"])
+    static let leftInk = Glyph(["...k", "..kk", ".kkk", "kkkk", ".kkk", "..kk", "...k"], ["k": "#5a3a2e"])
+    static let rightInk = Glyph(["k...", "kk..", "kkk.", "kkkk", "kkk.", "kk..", "k..."], ["k": "#5a3a2e"])
+    static let upInk = Glyph(["...k...", "..kkk..", ".kkkkk.", "kkkkkkk"], ["k": "#5a3a2e"])
 
     var body: some View {
-        GlyphView(glyph: glyph, scale: size > 80 ? 5 : 4)
+        GlyphView(glyph: chrome.glyph(glyph), scale: size > 80 ? 5 : 4)
             .frame(width: size, height: size)
-            .background(Circle().fill(Color.black.opacity(down ? 0.5 : 0.32)))
-            .overlay(Circle().strokeBorder(Color.white.opacity(down ? 0.85 : 0.5), lineWidth: 2.5))
+            .background(Circle().fill(chrome.pad(down)))
+            .overlay(Circle().strokeBorder(chrome.ring(down), lineWidth: 2.5))
             .scaleEffect(down ? 0.93 : 1)
             .animation(.easeOut(duration: 0.08), value: down)
             .contentShape(Circle())

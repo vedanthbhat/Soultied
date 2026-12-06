@@ -1,6 +1,6 @@
 /**
  * Notifications on your person's phone: when you seal today's letter, send a hug, make your move, put something
- * on the TV, pin something up, leave a voice note or look after the pet, the app (or soultied.app) asks
+ * on the TV, pin something up, leave a voice note, look after the pet or take the seat they saved you, the app (or soultied.app) asks
  * `pushNote` to tell them. Everything about whether to, and what it says, is decided here:
  *
  *   - their phones: spaces/{sid}/meta/push devices[uid][key] = { token, tz, platform, at } (the iPhone app keeps it)
@@ -25,6 +25,8 @@ export const PUSH_GROUP = {
   voice: 'wall',
   snap: 'wall',
   pet: 'pet',
+  // your person just took the seat you saved them (no switch of its own: it happens once)
+  joined: 'seat',
 };
 
 /** the least time between two of the same (ms) */
@@ -40,6 +42,7 @@ export const PUSH_GAP = {
   voice: 0,
   snap: 6 * 3600e3,
   pet: 6 * 3600e3,
+  joined: 3600e3,
 };
 
 /** where a tap takes you in the app */
@@ -55,6 +58,7 @@ export const PUSH_OPEN = {
   voice: 'wall',
   snap: 'home',
   pet: 'pet',
+  joined: 'home',
 };
 
 const TOUCH_DID = {
@@ -128,6 +132,8 @@ export function pushText(kind, args, name) {
       const pet = clean(a.pet, 24) || 'your pet';
       return { title: `${n} ${did} ${pet}`, body: 'Your turn to look after them.' };
     }
+    case 'joined':
+      return { title: `${n} took the seat next to you`, body: 'Your place is for two now. Go say hello.' };
     default:
       return null;
   }

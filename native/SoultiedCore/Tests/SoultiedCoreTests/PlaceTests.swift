@@ -56,7 +56,7 @@ final class PlaceTests: XCTestCase {
         XCTAssertEqual(pa.stitches, Catalogue.welcomeGift(0))
         XCTAssertNotNil(pa.stitchNote)
         let code = try XCTUnwrap(pa.space?.inviteCode)
-        XCTAssertEqual(pa.inviteLink, "https://soultied.app/?join=\(code)")
+        XCTAssertEqual(pa.inviteLink, "https://soultied.app/seat/?c=\(code)")
 
         // Rohan, with the invite
         authB.be(AuthUser(uid: "ub", name: "Rohan", email: nil))

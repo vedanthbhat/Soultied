@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I saved you a seat · Soultied</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<!-- Where an invite link goes (soultied.app/seat/?c=ST-…): its own preview in WhatsApp and Messages, then straight on
+     to the invite (soultied.app/?join=…), which shows whose seat it is. -->
+<meta name="description" content="Our little place for two: a couch, a letter each day, games for two and movie nights. Make your character and take the seat next to me.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Soultied">
+<meta property="og:title" content="I saved you a seat in Soultied">
+<meta property="og:description" content="Our little place for two: a couch, a letter each day, games for two and movie nights. Make your character and take the seat next to me.">
+<meta property="og:image" content="https://soultied.app/og/seat.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A little pixel couch by the sea at sunset, one person on it and the seat next to them saved, with a pink plus over it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://soultied.app/og/seat.png">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f7ebd4">
+<script>
+  (function () {
+    var c = '';
+    try { c = new URLSearchParams(location.search).get('c') || ''; } catch (e) {}
+    if (!c) { var m = /[?&#]c=([^&]+)/.exec(location.href); if (m) c = decodeURIComponent(m[1]); }
+    location.replace(c ? '/?join=' + encodeURIComponent(c.trim()) : '/');
+  })();
+</script>
+<style>
+@font-face { font-family: 'Pixelify Sans'; src: url('/fonts/PixelifySans-Variable.ttf') format('truetype'); font-weight: 400 700; font-display: swap; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f7ebd4; color: #3a2a26; font-family: 'Pixelify Sans', system-ui, sans-serif; text-align: center; padding: 16px; box-sizing: border-box; }
+a { color: #8f4b3a; }
+</style>
+</head>
+<body>
+  <main>
+    <h1 style="margin:0 0 8px;font-size:28px">I saved you a seat.</h1>
+    <p style="margin:0">Taking you to it… <a id="go" href="/">Open Soultied</a></p>
+  </main>
+  <script>
+    (function () {
+      var m = /[?&]c=([^&#]+)/.exec(location.search);
+      if (m) document.getElementById('go').href = '/?join=' + m[1];
+    })();
+  </script>
+</body>
+</html>

@@ -76,6 +76,8 @@ interface AppContextType {
   panel: Panel;
   openPanel: (p: Panel) => void;
   inviteLink: string;
+  /** you sent the invite (copied the link, or on WhatsApp): noted for the server's nudges (functions/seat.js) */
+  noteInviteSent: (via: 'whatsapp' | 'copy') => void;
   // compatibility helpers used by existing pages
   setIsWardrobeOpen: (open: boolean) => void;
   setIsOnboardingOpen: (open: boolean) => void;
@@ -569,9 +571,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const inviteLink = useMemo(() => {
     if (!eff.space) return '';
-    const origin = typeof window !== 'undefined' ? window.location.origin + window.location.pathname : '';
-    return `${origin}?join=${eff.space.inviteCode}`;
+    // the seat page: its own link preview ("I saved you a seat"), then on to the invite (public/seat/)
+    const origin = typeof window !== 'undefined' && /^https?:/.test(window.location.origin) ? window.location.origin : 'https://soultied.app';
+    return `${origin}/seat/?c=${eff.space.inviteCode}`;
   }, [eff.space]);
+
+  const noteInviteSent: AppContextType['noteInviteSent'] = (via) => {
+    const c = cloud();
+    if (c && cloudMode && cloudSpaceId && !eff.space?.partnerId) void store.noteSeatShared(c.db, cloudSpaceId, via);
+  };
 
   const pushActivity = (a: Omit<ActivityItem, 'id' | 'timestamp'>) => (list: ActivityItem[]) => [
     { ...a, id: 'act-' + Date.now() + Math.random().toString(36).slice(2, 6), timestamp: 'Just now' },
@@ -896,9 +904,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const clean = code.trim().toUpperCase();
     if (!clean) return null;
     const c = cloud();
-    if (c && c.auth.currentUser && !demo) {
+    // (anyone with the code can read the invite, signed in or not, so it shows who saved the seat before signing in)
+    if (c && !demo) {
       const inv = await store.lookupInvite(c.db, clean);
-      return inv
+      // the first time it's opened (by anyone but whoever made it): noted for them
+      if (inv && !inv.openedAtMs && c.auth.currentUser?.uid !== inv.creatorId) void store.markInviteOpened(c.db, clean);
+      if (inv || c.auth.currentUser) return inv
         ? {
             spaceName: inv.spaceName,
             hostName: inv.hostName,
@@ -936,7 +947,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const r = await store
         .joinSpace(c.db, onlineUid, code, { name: displayName || 'Me', avatar, lastActive: new Date().toISOString() }, joined)
         .catch(() => ({ result: 'not_found' as const, spaceId: undefined }));
-      if (r.result === 'ok' && r.spaceId) setCloudSpaceId(r.spaceId);
+      if (r.result === 'ok' && r.spaceId) {
+        setCloudSpaceId(r.spaceId);
+        // tell whoever saved the seat that you've sat down
+        nudge(r.spaceId, 'joined');
+      }
       return r.result;
     }
     const clean = code.trim().toUpperCase();
@@ -1039,6 +1054,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         panel,
         openPanel: setPanel,
         inviteLink,
+        noteInviteSent,
         setIsWardrobeOpen: (o) => setPanel(o ? 'wardrobe' : null),
         setIsOnboardingOpen: (o) => setPanel(o ? 'space' : null),
         updateAvatar,

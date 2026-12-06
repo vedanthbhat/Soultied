@@ -47,6 +47,9 @@ public final class PlaceModel {
     public internal(set) var streamDoc: Doc = [:]
     /// notifications: each of your phones, and what each of you wants to hear about (meta/push, functions/push.js)
     public internal(set) var pushDoc: Doc = [:]
+    /// your invite so far, while the other seat's empty: when you first sent it and how, and when it was first
+    /// opened (InviteKit.swift; nil until the invite card loads it)
+    public internal(set) var inviteStatus: InviteStatus?
     /// tells your person's phone (the app sends it to Soultied's server, which decides whether and what it says):
     /// a kind (letter, ask, answer, touch, turn, live, watch, wall, voice, snap, pet) and a little about it
     @ObservationIgnored public var nudger: ((_ kind: String, _ args: Doc) -> Void)?
@@ -336,7 +339,7 @@ public final class PlaceModel {
         }
     }
 
-    private func failed(_ what: String, _ error: Error) {
+    func failed(_ what: String, _ error: Error) {
         print("[soultied] \(what): \(error)")
         DispatchQueue.main.async { self.problem = "That didn’t save. Check your connection and try again." }
     }
@@ -1303,7 +1306,7 @@ public final class PlaceModel {
 
     public var inviteLink: String? {
         guard let c = space?.inviteCode, !c.isEmpty else { return nil }
-        return "https://soultied.app/?join=\(c)"
+        return InviteKit.link(c)
     }
 
     public var inviteExpired: Bool { (space?.inviteExpiresAtMs ?? 0) < now.timeIntervalSince1970 * 1000 }

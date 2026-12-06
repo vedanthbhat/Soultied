@@ -56,8 +56,8 @@ final class TrustStart {
 }
 
 extension TrustFall {
-    /// levels 1–4 in the garden, 5–7 at the castle, 8–10 on the snowy roofs
-    static func theme(_ level: Int) -> PlatformArt.Theme { PlatformArt.theme(level * 9 / 10) }
+    /// its own look, a paper storybook: dawn for levels 1–4, dusk for 5–7, night for 8–10
+    static func theme(_ level: Int) -> PlatformArt.Theme { PlatformArt.trustTheme(level) }
 }
 
 /// what the course last showed, and your own runner: kept from one frame to the next
@@ -224,7 +224,9 @@ private struct TrustBoard: View {
     /* ---------- over the course ---------- */
 
     static let eyeGlyph = Glyph(["..kkkk..", ".kwwwwk.", "kwwppwwk", "kwpkkpwk", "kwwppwwk", ".kwwwwk.", "..kkkk.."], ["k": "#5a1f3c", "w": "#fbf6ec", "p": "#ff4fa3"])
-    static let fallGlyph = Glyph(["..kk..", "..kk..", "..kk..", "kkkkkk", ".kkkk.", "..kk.."], ["k": "#ffb8dc"])
+    static let fallGlyph = Glyph(["..kk..", "..kk..", "..kk..", "kkkkkk", ".kkkk.", "..kk.."], ["k": "#d9488c"])
+    /// Trust Fall's paper HUD and pads
+    private let chrome = GameChrome.paper
 
     /// the level, the falls, who sees the traps, and a line when there's something to say
     private func hud(_ s: TrustFall.State?, _ L: TrustFall.Level, _ partner: String) -> some View {
@@ -233,24 +235,24 @@ private struct TrustBoard: View {
             HStack(spacing: 8) {
                 Text("\(L.index + 1) · \(L.name)")
                     .font(.px(14, 700))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(chrome.text)
                     .lineLimit(1)
                     .padding(.horizontal, 12)
                     .frame(height: 30)
-                    .background(Capsule().fill(Color.black.opacity(0.42)))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
+                    .background(Capsule().fill(chrome.fill))
+                    .overlay(Capsule().strokeBorder(chrome.stroke, lineWidth: 1))
                 Spacer(minLength: 4)
                 HStack(spacing: 6) {
                     GlyphView(glyph: Self.fallGlyph, scale: 2)
                     Text("\(s?.falls ?? 0)")
                         .font(.px(15, 700))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(chrome.text)
                         .monospacedDigit()
                 }
                 .padding(.horizontal, 10)
                 .frame(height: 30)
-                .background(Capsule().fill(Color.black.opacity(0.42)))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
+                .background(Capsule().fill(chrome.fill))
+                .overlay(Capsule().strokeBorder(chrome.stroke, lineWidth: 1))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(s?.falls ?? 0) falls on this level")
             }
@@ -270,12 +272,13 @@ private struct TrustBoard: View {
             if let h = hint(s, L, partner) {
                 Text(h)
                     .font(.px(13, 600))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(chrome.text)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.42)))
+                    .background(RoundedRectangle(cornerRadius: 10).fill(chrome.fill))
+                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(chrome.stroke.opacity(0.6), lineWidth: 1))
                     .frame(maxWidth: 320)
                     .transition(.opacity)
                     .id(h)
@@ -322,10 +325,10 @@ private struct TrustBoard: View {
 
     private func controls(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 14) {
-            GamePad(glyph: GamePad.left, label: "Run left", size: 68) { memory.left = $0 }
-            GamePad(glyph: GamePad.right, label: "Run right", size: 68) { memory.right = $0 }
+            GamePad(glyph: GamePad.left, label: "Run left", size: 68, chrome: .paper) { memory.left = $0 }
+            GamePad(glyph: GamePad.right, label: "Run right", size: 68, chrome: .paper) { memory.right = $0 }
             Spacer(minLength: 8)
-            GamePad(glyph: GamePad.up, label: "Jump", size: 88) { down in if down { memory.jump = true } }
+            GamePad(glyph: GamePad.up, label: "Jump", size: 88, chrome: .paper) { down in if down { memory.jump = true } }
                 .padding(.bottom, 10)
         }
         .opacity(live ? 1 : 0.45)

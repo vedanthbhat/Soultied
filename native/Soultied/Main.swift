@@ -139,6 +139,11 @@ struct MainView: View {
             RecordDeck.shared.attach(place)
             PlusStore.shared.start(place)
             Push.shared.use(place)
+            // you've just sat down in the seat they saved you: tell them
+            if app.justJoined {
+                app.justJoined = false
+                place.nudger?("joined", [:])
+            }
             openFromPush()
             if Launch.plus { PlusGate.shared.reason = .plain }
             if Launch.demo && Launch.record { place.playRecord() }
@@ -199,6 +204,10 @@ struct MainView: View {
         case "watch": tab = .watch
         case "wall": sheet = .wall
         case "pet": sheet = .pet
+        // your person's seat is still empty (functions/seat.js): the invite
+        case "invite":
+            tab = .home
+            sheet = .invite
         default: tab = .home
         }
     }

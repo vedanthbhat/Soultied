@@ -169,8 +169,11 @@ public enum Places {
         return "ST-\(String(s[0..<4]))-\(String(s[4..<8]))-\(String(s[8..<12]))"
     }
 
-    /// tidies a typed code ("st-abcd efgh-jkmn" → "ST-ABCD-EFGH-JKMN")
+    /// tidies a typed code ("st-abcd efgh-jkmn" → "ST-ABCD-EFGH-JKMN"), or finds it in a pasted link or message
     public static func cleanCode(_ s: String) -> String {
+        if s.count > 20, let r = s.uppercased().range(of: #"ST[- ]?[A-Z0-9]{4}[- ]?[A-Z0-9]{4}[- ]?[A-Z0-9]{4}"#, options: .regularExpression) {
+            return cleanCode(String(s.uppercased()[r]))
+        }
         let raw = s.uppercased().filter { $0.isLetter || $0.isNumber }
         let body = raw.hasPrefix("ST") ? String(raw.dropFirst(2)) : raw
         guard body.count == 12 else { return s.trimmingCharacters(in: .whitespaces).uppercased() }

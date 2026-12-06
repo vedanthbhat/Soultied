@@ -266,3 +266,53 @@ struct GameShowcase: View {
         .accessibilityHint(ready ? "Opens the game" : "Once \(place.theirName) has joined")
     }
 }
+
+/// each flagship game's own HUD and pads, to go with its look: Tied's dark glass, Trap Swap's neon (dark, edged in
+/// cyan), Trust Fall's paper (cream, inked in brown)
+enum GameChrome {
+    case classic, neon, paper
+
+    var fill: Color {
+        switch self {
+        case .classic: return Color.black.opacity(0.42)
+        case .neon: return Color(hex: "#0a0620").opacity(0.78)
+        case .paper: return Color(hex: "#fbf5ea").opacity(0.94)
+        }
+    }
+    var stroke: Color {
+        switch self {
+        case .classic: return Color.white.opacity(0.25)
+        case .neon: return Color(hex: "#38f0ff").opacity(0.85)
+        case .paper: return Color(hex: "#5a3a2e").opacity(0.75)
+        }
+    }
+    var text: Color {
+        switch self {
+        case .classic, .neon: return .white
+        case .paper: return Color(hex: "#5a3a2e")
+        }
+    }
+    /// a pad's face (pressed or not) and its ring
+    func pad(_ down: Bool) -> Color {
+        switch self {
+        case .classic: return Color.black.opacity(down ? 0.5 : 0.32)
+        case .neon: return Color(hex: "#0a0620").opacity(down ? 0.85 : 0.6)
+        case .paper: return Color(hex: down ? "#efe2cc" : "#fbf5ea").opacity(0.92)
+        }
+    }
+    func ring(_ down: Bool) -> Color {
+        switch self {
+        case .classic: return Color.white.opacity(down ? 0.85 : 0.5)
+        case .neon: return Color(hex: down ? "#ff6ad5" : "#38f0ff")
+        case .paper: return Color(hex: "#5a3a2e").opacity(down ? 1 : 0.75)
+        }
+    }
+    /// the arrows on the pads, in the pads' ink
+    func glyph(_ g: Glyph) -> Glyph {
+        guard self == .paper else { return g }
+        if g == GamePad.left { return GamePad.leftInk }
+        if g == GamePad.right { return GamePad.rightInk }
+        if g == GamePad.up { return GamePad.upInk }
+        return g
+    }
+}

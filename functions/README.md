@@ -59,9 +59,19 @@ Testing: TestFlight purchases use the sandbox and cost nothing; a year renews ev
 - **not at night:** nothing between 11pm and 8am in their time zone
 - **not too often:** a gap per kind (and per game, per show), remembered in `sent`
 
-The words are written here, not in the apps. Phones that have gone (the app deleted) are forgotten when Firebase says so.
+The words are written here, not in the apps. Phones that have gone (the app deleted) are forgotten when Firebase says so. `joined` (your person just took the seat you saved them) has no switch: it happens once.
 
 Once, for Apple's side: an APNs key (developer.apple.com → Keys, Apple Push Notifications service, Sandbox & Production) uploaded in Firebase → Project settings → Cloud Messaging → the `app.soultied.ios` app, in both the development and production slots.
+
+## Your person's seat (invite nudges and totals)
+
+`seatNudges` (in `seat.js`, no keys of its own) looks at every invite that's still open, once an hour: the GitHub Action `.github/workflows/seat-nudges.yml` asks for it (it does nothing if it ran in the last 20 minutes, so anyone asking more often changes nothing). For each place whose other seat is still empty it nudges whoever sent the invite, at most three times: about 2 hours after they first sent it (or made it, if they never did), a day after, two days after, each only between 10am and 9pm where their phone is, never after the invite runs out. Each says something different (the link might be buried, or "Rohan opened your invite"; make the room cozy meanwhile; the invite has N days left), and a tap opens the invite in the app.
+
+What it reads: `spaces/{sid}/meta/seat` (the apps note when the invite was first sent and how: WhatsApp, the share sheet, copied) and `invites/{code}.openedAtMs` (the first time the link was opened; soultied.app and the app note it, and the rules let anyone with the code note just that, once). When your person takes the seat, their app tells you through `pushNote` (`joined`).
+
+The totals, in Firestore at **`stats/seat`** (only the server can read it, so look in the Firebase console): `invited`, `shared` (and `via_whatsapp`, `via_share`, `via_copy`), `opened`, `joined`, `joinedAfterNudge`, `nudge1`–`nudge3`, `hoursToJoinTotal` (divide by `joined` for the average), and what the last run saw (`lastRun`).
+
+It deploys with the other functions. Until then the hourly Action just notes that it isn't there yet.
 
 ## Testing it
 

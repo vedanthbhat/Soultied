@@ -35,6 +35,8 @@ export interface InviteDoc {
   hostAvatar: AvatarConfig;
   partnerPlaceholderName: string;
   expiresAt: Timestamp;
+  /** the first time someone opened the invite link (soultied.app notes it; functions/seat.js reads it) */
+  openedAtMs?: number;
 }
 
 export interface CloudData {
@@ -118,6 +120,8 @@ export const findSpaceFor = later('findSpaceFor');
 export const createSpace = later('createSpace');
 export const lookupInvite = later('lookupInvite');
 export const joinSpace = later('joinSpace');
+export const markInviteOpened = later('markInviteOpened');
+export const noteSeatShared = later('noteSeatShared');
 
 /* ---------- listening ---------- */
 

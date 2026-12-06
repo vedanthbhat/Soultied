@@ -51,6 +51,8 @@ public final class AppModel {
     public var problem: String?
     /// an invite code that opened the app (soultied.app/?join=…), waiting for you to sign in
     public var pendingJoin: String?
+    /// you've just taken the seat someone saved you: the app tells them once it's in the place (Push.swift)
+    public var justJoined = false
     public var busy = false
 
     @ObservationIgnored public let auth: AuthService
@@ -202,7 +204,13 @@ public final class AppModel {
     public func lookupInvite(_ code: String) async -> Invite? {
         let c = Places.cleanCode(code)
         guard !c.isEmpty else { return nil }
-        return Invite(try? await db.get("invites/\(c)"), millis: db.millis)
+        let d = try? await db.get("invites/\(c)")
+        // the first time it's opened (by anyone but whoever made it): noted for them (functions/seat.js)
+        if let d, d.num("openedAtMs") == nil, d.str("creatorId") != user?.uid {
+            let db = self.db
+            Task { try? await db.update("invites/\(c)", ["openedAtMs": Values.nowMs()]) }
+        }
+        return Invite(d, millis: db.millis)
     }
 
     @MainActor
@@ -234,6 +242,7 @@ public final class AppModel {
             problem = "You’re in, but something didn’t save. It’ll catch up."
         }
         pendingJoin = nil
+        justJoined = true
         open(sid, uid: u.uid)
         return .ok
     }
@@ -243,9 +252,10 @@ public final class AppModel {
         return t.isEmpty ? fallback : String(t.prefix(40))
     }
 
-    /// soultied.app/?join=ST-… (an invite link that opened the app)
+    /// soultied.app/seat/?c=ST-… or soultied.app/?join=ST-… (an invite link that opened the app)
     public func handle(url: URL) {
-        guard let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems, let code = q.first(where: { $0.name == "join" })?.value, !code.isEmpty else { return }
+        guard let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+              let code = q.first(where: { $0.name == "join" || $0.name == "c" })?.value, !code.isEmpty else { return }
         pendingJoin = Places.cleanCode(code)
     }
 }
