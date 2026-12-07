@@ -235,7 +235,7 @@ private struct TrustBoard: View {
     private func hud(_ s: TrustFall.State?, _ L: TrustFall.Level, _ partner: String) -> some View {
         let iSee = seer(s, L) == me
         return VStack(spacing: 8) {
-            HStack(spacing: 8) {
+            HudRow {
                 Text("\(L.index + 1) · \(L.name)")
                     .font(.px(14, 700))
                     .foregroundStyle(chrome.text)
@@ -244,7 +244,7 @@ private struct TrustBoard: View {
                     .frame(height: 30)
                     .background(Capsule().fill(chrome.fill))
                     .overlay(Capsule().strokeBorder(chrome.stroke, lineWidth: 1))
-                Spacer(minLength: 4)
+            } trailing: {
                 HStack(spacing: 6) {
                     GlyphView(glyph: Self.fallGlyph, scale: 2)
                     Text("\(s?.falls ?? 0)")

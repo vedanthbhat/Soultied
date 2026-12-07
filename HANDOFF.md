@@ -72,6 +72,9 @@ Claude, 6 Dec (later still: five new games, and FaceTime as part of the scene):
   games' boards start under it, and the climbing games' line along the top stops short of it. The frame can still be
   put away for the call. New screenshots: `facetime-game`, `facetime-halfway`, `facetime-guess`. The window's real
   size is a guess until Vedanth sends a screenshot of FaceTime over the app.
+  7 Dec, after CI built it: the new games' level chips sat under the bar (moved down 14), the climbing games' two
+  chips got squeezed beside the window on a call (`HudRow` puts one under the other then), and the headings now
+  leave room for the name and "hide" under the frame.
 - **Invite messages** sound like you texting now (`InviteKit.message`, and the website's): "Rohan 🥺 i made us a tiny
   little home online, and there's a seat on the couch with your name on it. come sit with me?", "movie night? 🍿
   found this cute app…", "ok Rohan don't laugh but i made little pixel versions of us 🙈…". The seat page's preview
@@ -525,8 +528,8 @@ The new games ship as an update after the App Store submission.
 
 ## Next unfinished step
 
-0. Check the last 6 Dec push on CI first: it adds five games' screens and the new FaceTime layout, none of it
-   built on a Mac. Then the new screenshots (`movein*`, `snack*`, `halfway*`, `guesswho`, `copyme`, `facetime*`),
+0. 01a3585 (the five games and FaceTime in the scene) built on CI and its screenshots looked right apart from the
+   chips fixed on 7 Dec: check that push's `movein`, `snack`, `halfway`, `facetime-game` and `facetime-play`. Then the new screenshots (`movein*`, `snack*`, `halfway*`, `guesswho`, `copyme`, `facetime*`),
    and two phones on each new game. Then check the earlier 6 Dec pushes on CI (the free starts and looks, then the invite kit): the app builds, `trapswap*` and
    `trustfall*` screenshots show neon and paper, and Deploy to Firebase is green (the invite rule has to be out for
    the website to show who saved the seat). Then send yourself an invite on WhatsApp to see the preview card.

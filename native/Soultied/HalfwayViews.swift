@@ -54,7 +54,7 @@ private struct HalfwayBoard: View {
             poster
         } content: {
             GeometryReader { g in
-                let top = max(g.safeAreaInsets.top, 44) + 50
+                let top = max(g.safeAreaInsets.top, 44) + 64
                 let bottom = max(g.safeAreaInsets.bottom, 12) + 150
                 let boardTop: CGFloat = call.map { max(top + 40, $0.maxY - g.frame(in: .global).minY + 40) } ?? top + 40
                 let scale = min(g.size.width / CGFloat(HalfwayArt.width), (g.size.height - boardTop - bottom) / CGFloat(HalfwayArt.height))

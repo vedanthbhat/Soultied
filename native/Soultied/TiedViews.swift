@@ -220,7 +220,7 @@ private struct TiedBoard: View {
     /// the floor, the stars found and the coins, and a line when there's something to say
     private func hud(_ s: Tied.State?, _ f: Tied.Floor, _ partner: String) -> some View {
         VStack(spacing: 8) {
-            HStack(spacing: 8) {
+            HudRow {
                 Text("\(f.index + 1) · \(f.name)")
                     .font(.px(14, 700))
                     .foregroundStyle(.white)
@@ -229,7 +229,7 @@ private struct TiedBoard: View {
                     .frame(height: 30)
                     .background(Capsule().fill(Color.black.opacity(0.42)))
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
-                Spacer(minLength: 4)
+            } trailing: {
                 HStack(spacing: 4) {
                     ForEach(0..<f.level.stars.count, id: \.self) { i in
                         GlyphView(glyph: (s?.got.contains(i) ?? false) || memory.sentStars.contains(i) ? Self.starGlyph : Self.starDim, scale: 1.6)

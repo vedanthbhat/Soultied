@@ -167,6 +167,35 @@ struct CallAware: ViewModifier {
     }
 }
 
+/// a game's two chips up top (the level, and the score): side by side, or one under the other while FaceTime's
+/// window takes the corner, so neither gets squeezed
+struct HudRow<A: View, B: View>: View {
+    @Environment(\.callSlot) private var call
+    let a: A
+    let b: B
+
+    init(@ViewBuilder _ a: () -> A, @ViewBuilder trailing b: () -> B) {
+        self.a = a()
+        self.b = b()
+    }
+
+    var body: some View {
+        if call == nil {
+            HStack(spacing: 8) {
+                a
+                Spacer(minLength: 4)
+                b
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                a
+                b.fixedSize()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 /// puts something just under FaceTime's window (in this view's coordinates)
 struct UnderCall<C: View>: ViewModifier {
     let c: () -> C

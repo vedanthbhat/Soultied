@@ -56,7 +56,7 @@ private struct MoveInBoard: View {
             poster
         } content: {
             GeometryReader { g in
-                let top = max(g.safeAreaInsets.top, 44) + 50
+                let top = max(g.safeAreaInsets.top, 44) + 64
                 let bottom = max(g.safeAreaInsets.bottom, 12) + 120
                 let boardTop: CGFloat = call.map { max(top + 40, $0.maxY - g.frame(in: .global).minY + 40) } ?? top + 40
                 let scale = min(g.size.width / CGFloat(MoveInArt.width), (g.size.height - boardTop - bottom) / CGFloat(MoveInArt.height))
@@ -120,12 +120,12 @@ private struct MoveInBoard: View {
 
     private func hud(_ s: MoveIn.State?, _ partner: String) -> some View {
         VStack(spacing: 6) {
-            HStack(spacing: 8) {
+            HudRow {
                 Text("Floor \((s?.floors ?? 0) + 1)")
                     .font(.px(14, 700)).foregroundStyle(.white)
                     .padding(.horizontal, 12).frame(height: 28)
                     .background(Capsule().fill(Color.black.opacity(0.45)))
-                Spacer(minLength: 4)
+            } trailing: {
                 Text("\(s?.lines ?? 0) rows · next: \(s.map { $0.next(me).name } ?? "")")
                     .font(.px(13, 700)).foregroundStyle(.white).lineLimit(1)
                     .padding(.horizontal, 12).frame(height: 28)

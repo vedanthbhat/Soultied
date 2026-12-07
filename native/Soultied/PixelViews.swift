@@ -222,7 +222,8 @@ struct DarkHeading: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.trailing, call.map { $0.width + 8 } ?? 0)
-        .frame(minHeight: call.map { $0.height + 4 } ?? 0, alignment: .topLeading)
+        // (its height, and a little more for the name and "hide" under the frame)
+        .frame(minHeight: call.map { $0.height + 28 } ?? 0, alignment: .topLeading)
         // Starlight: the moon, up beside the title; Christmas: a sprig of holly
         .overlay(alignment: .topTrailing) {
             if call == nil {

@@ -61,7 +61,7 @@ private struct SnackBoard: View {
             poster
         } content: {
             GeometryReader { g in
-                let top = max(g.safeAreaInsets.top, 44) + 50
+                let top = max(g.safeAreaInsets.top, 44) + 64
                 let bottom = max(g.safeAreaInsets.bottom, 12) + 150
                 let boardTop: CGFloat = call.map { max(top + 40, $0.maxY - g.frame(in: .global).minY + 40) } ?? top + 40
                 let scale = min(g.size.width / CGFloat(SnackArt.width), (g.size.height - boardTop - bottom) / CGFloat(SnackArt.height))
@@ -121,12 +121,12 @@ private struct SnackBoard: View {
     private func hud(_ s: Snack.State?, _ H: Snack.House, _ partner: String) -> some View {
         let left = H.snacks.count - Set(s?.eaten ?? []).union(memory.ate).count
         return VStack(spacing: 6) {
-            HStack(spacing: 8) {
+            HudRow {
                 Text("\(H.index + 1) · \(H.name)")
                     .font(.px(14, 700)).foregroundStyle(.white).lineLimit(1)
                     .padding(.horizontal, 12).frame(height: 28)
                     .background(Capsule().fill(Color.black.opacity(0.5)))
-                Spacer(minLength: 4)
+            } trailing: {
                 HStack(spacing: 4) {
                     ForEach(0..<Snack.hearts, id: \.self) { i in GlyphView(glyph: i < (s?.hearts ?? Snack.hearts) ? Self.heart : Self.heartOff, scale: 2) }
                     Text("\(max(0, left)) left").font(.px(13, 700)).foregroundStyle(.white).padding(.leading, 6).monospacedDigit()

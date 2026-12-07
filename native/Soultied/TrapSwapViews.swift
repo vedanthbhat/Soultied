@@ -161,9 +161,9 @@ private struct TrapSwapBoard: View {
             else if t >= 0 && TrapSwap.edgeAt(L, memory.simT) - (memory.me.y + Platform.ch) < 30 { hint = "The floor’s right behind you!" }
         }
         return VStack(spacing: 8) {
-            HStack(spacing: 8) {
+            HudRow {
                 chip("Round \(s.round + 1) · \(L.name)")
-                Spacer(minLength: 4)
+            } trailing: {
                 chip("You \(s.winsOf(me)) – \(s.winsOf(me.other)) \(partner)")
             }
             if let h = hint {
