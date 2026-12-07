@@ -184,7 +184,7 @@ private struct TrapSwapBoard: View {
     private func chip(_ text: String) -> some View {
         Text(text)
             .font(.px(14, 700))
-            .foregroundStyle(.white)
+            .foregroundStyle(GameChrome.candy.text)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 12)
@@ -224,11 +224,11 @@ private struct TrapSwapBoard: View {
                                 .frame(height: 24)
                             Text(k == .spikes ? "Spikes" : k == .drop ? "Trapdoor" : "Block").font(.px(12, 700))
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(GameChrome.candy.text)
                         .frame(maxWidth: .infinity)
                         .frame(height: 58)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Color.black.opacity(memory.kind == k ? 0.6 : 0.35)))
-                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(memory.kind == k ? 0.9 : 0.3), lineWidth: memory.kind == k ? 2.5 : 1))
+                        .background(RoundedRectangle(cornerRadius: 12).fill(memory.kind == k ? Color(hex: "#ffd6e8") : GameChrome.candy.fill))
+                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(GameChrome.candy.stroke.opacity(memory.kind == k ? 1 : 0.4), lineWidth: memory.kind == k ? 2.5 : 1))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(k == .spikes ? "Spikes" : k == .drop ? "Trapdoor" : "Block")\(memory.kind == k ? ", picked" : "")")
@@ -237,12 +237,13 @@ private struct TrapSwapBoard: View {
             HStack(spacing: 10) {
                 HStack(spacing: 5) {
                     ForEach(0..<TrapSwap.trapsEach, id: \.self) { i in
-                        Circle().fill(i < mine ? Color(hex: "#ff7ad0") : Color.white.opacity(0.25)).frame(width: 12, height: 12)
+                        Circle().fill(i < mine ? Color(hex: "#e8467a") : GameChrome.candy.stroke.opacity(0.25)).frame(width: 12, height: 12)
                     }
                 }
                 .padding(.horizontal, 12)
                 .frame(height: 40)
-                .background(Capsule().fill(Color.black.opacity(0.42)))
+                .background(Capsule().fill(GameChrome.candy.fill))
+                .overlay(Capsule().strokeBorder(GameChrome.candy.stroke, lineWidth: 1))
                 .accessibilityLabel("\(mine) of \(TrapSwap.trapsEach) traps set")
                 Button(ready ? "Ready!" : mine < TrapSwap.trapsEach ? "Ready (\(TrapSwap.trapsEach - mine) unset)" : "Ready") {
                     Haptics.tap()
