@@ -33,8 +33,58 @@ the website catches up later):
 8. Vedanth, 6 Dec: build the five approved games, then make FaceTime part of the scene (render C), then push; and the
    invite messages should sound like a person texting, not a feature list. **Done in the app (6 Dec)**, below; not
    built on a Mac before pushing, so check CI.
+9. Vedanth, 7 Dec: Meet Me Halfway didn't move on after meeting on level 2, and should be properly hard (not too
+   easy); letters should open the moment the second of you finishes (no "Seal it and open together" step); SharePlay
+   for YouTube instead of pasting links; free vs Plus re-split (simple games free, one bigger game of each kind free
+   as the hook, "more of the same" in Plus); and a game-world look for each flagship game: Trust Fall a stone temple
+   (Fireboy and Watergirl's kind of place), Trap Swap a candy factory (his pick). **Done (7 Dec)**, below; not
+   built on a Mac before pushing, so check CI.
 
 ## What changed
+
+Claude, 7 Dec:
+
+- **Meet Me Halfway, the stuck level:** meeting only counted if the host knew where both of you were, and a level
+  forgot where you were until you hopped, so waiting at home while your person walked over never cleared it (and a
+  hop in the moment before the level's clock started was dropped). Now someone who hasn't hopped is at their own
+  side (`Halfway.spot`), early hops count, two of you overlapping on a log count a little more loosely, and hopping
+  waits for the level's clock. The demo partner comes to you if you wait. `HalfwayTuningTests` covers both.
+- **Meet Me Halfway, the difficulty:** busier, faster roads (`Halfway.tune`: three to four cars a lane, more vans,
+  1.2 to 2.3 squares a second), faster rivers with shorter logs later on, and "Rush hour" and the last level
+  reworked. Tuned with two pretend players (`HalfwayTuningTests.testCurve`): level 1 about 3 s and no splashes, level
+  8 about 20 s and a dozen splashes for a sharp player (people will take longer).
+- **Letters open straight away:** the second of you to finish no longer sees a look-back and a seal button; the last
+  answer seals it and the letter opens for both (and it opens by itself if you're looking yours over when they
+  finish). The first one still seals as before. iPhone (`LetterFlowView.openNow`) and the website (`LetterFlow.tsx`).
+- **Free and Plus, one hook per kind:** free is Paper Scissors Stone, Tug, Quick Draw, Doodle, Fireflies, Noughts &
+  Hearts, Copy Me, Guess Which, and the whole of Tied and Meet Me Halfway; Plus is the rest, and a free game's result
+  says what's more of the same ("Liked it? Trust Fall and Trap Swap are more of it, with Soultied Plus.",
+  `PlusRules.moreLike`). `PlaceModel.allOf(_:)` says whether every level's open. The website's free list gains
+  Noughts & Hearts.
+- **YouTube without links, and SharePlay:** Watch's first button is "Find a video on YouTube": YouTube's own mobile
+  site inside the app (`YouTubeBrowser.swift`); open any video and "Put it on the TV" puts it on both TVs. On a
+  FaceTime call, whatever goes on the TV is offered to the call over SharePlay (`SharePlay.swift`,
+  `WatchTogetherActivity`): your person gets FaceTime's banner, a tap opens Soultied on Watch with the same video,
+  and the two TVs keep in step over your place's own line as always. The app listens for SharePlay from launch.
+  Needs the Group Activities entitlement (`com.apple.developer.group-session` in `project.yml`): Xcode's automatic
+  signing should add it to the App ID; if TestFlight's upload complains about the entitlement, tick **Group
+  Activities** under Identifiers › `app.soultied.ios` › Capabilities. New screenshot: `watch-find`.
+- **Trust Fall is a stone temple, Trap Swap a candy factory** (`PlatformLooks.swift`): mossy stone blocks, carved
+  blocks, pillars, stone slabs, fire pits where the spikes were, a doorway with a gem, torches and vines on the back
+  wall (moss, ember and tide temples by stretch); and chocolate-wafer ground under dripping icing, biscuits,
+  candy-cane pipes, striped candy-bar ledges, candy-corn spikes, a gingerbread door, conveyor belts, tubes of sweets
+  and giant lollipops, and melted chocolate rising instead of the floor (strawberry, mint and caramel by round). The
+  HUD and pads match (`GameChrome.temple`, `.candy`); the posters too. Neon and paper stay in `PlatformStyles.swift`
+  for another game.
+- **Controls that sit where you'd expect** (Vedanth: the buttons looked misplaced): Meet Me Halfway and Midnight
+  Snack had their four arrows split, left and down on one side, up and right on the other; now they're a cross like
+  a game controller (`DPad` in `TiedViews.swift`, slide your thumb round it without lifting). Tap Meet Me Halfway's
+  road to hop forward (swipe to hop any way); swipe anywhere in Midnight Snack to turn, straight away and again
+  mid-swipe. Moving In: Left and Right under your left thumb; Turn (big), Drop and Faster under your right, each
+  with its word under it (`GamePad.caption`); and on the well itself, tap to turn, drag sideways to slide, drag down
+  for faster, flick down to drop. The climbing games keep run on the left, jump on the right.
+- **Trap Swap crash fixed** (CI caught it on e59d989): the floor's edge a pixel or three under the picture drew from
+  below the bottom (`PlatformArt.closing`); `testClosingEdgeJustUnderThePicture`.
 
 Claude, 6 Dec (later still: five new games, and FaceTime as part of the scene):
 
@@ -74,7 +124,9 @@ Claude, 6 Dec (later still: five new games, and FaceTime as part of the scene):
   size is a guess until Vedanth sends a screenshot of FaceTime over the app.
   7 Dec, after CI built it: the new games' level chips sat under the bar (moved down 14), the climbing games' two
   chips got squeezed beside the window on a call (`HudRow` puts one under the other then), and the headings now
-  leave room for the name and "hide" under the frame.
+  leave room for the name and "hide" under the frame. e59d989's screenshots confirm all three. That run also caught a
+  crash in Trap Swap (`crashes/` on native-shots): the floor's edge 1 to 3 pixels under the picture made
+  `PlatformArt.closing` draw from below the bottom; fixed, with `testClosingEdgeJustUnderThePicture`.
 - **Invite messages** sound like you texting now (`InviteKit.message`, and the website's): "Rohan 🥺 i made us a tiny
   little home online, and there's a seat on the couch with your name on it. come sit with me?", "movie night? 🍿
   found this cute app…", "ok Rohan don't laugh but i made little pixel versions of us 🙈…". The seat page's preview
@@ -528,8 +580,9 @@ The new games ship as an update after the App Store submission.
 
 ## Next unfinished step
 
-0. 01a3585 (the five games and FaceTime in the scene) built on CI and its screenshots looked right apart from the
-   chips fixed on 7 Dec: check that push's `movein`, `snack`, `halfway`, `facetime-game` and `facetime-play`. Then the new screenshots (`movein*`, `snack*`, `halfway*`, `guesswho`, `copyme`, `facetime*`),
+0. Check the 7 Dec push on CI (not built on a Mac): it compiles (SharePlay, the YouTube browser, the new looks),
+   no `crashes/` on native-shots, and `watch-find`, `trapswap*`, `trustfall*`, `halfway*` and `letters` look right;
+   then that TestFlight took the Group Activities entitlement. 01a3585 and e59d989 built fine. Then the new screenshots (`movein*`, `snack*`, `halfway*`, `guesswho`, `copyme`, `facetime*`),
    and two phones on each new game. Then check the earlier 6 Dec pushes on CI (the free starts and looks, then the invite kit): the app builds, `trapswap*` and
    `trustfall*` screenshots show neon and paper, and Deploy to Firebase is green (the invite rule has to be out for
    the website to show who saved the seat). Then send yourself an invite on WhatsApp to see the preview card.

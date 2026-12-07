@@ -2,7 +2,9 @@ import Foundation
 
 /*
  * Each flagship game's own look (Vedanth, 6 Dec: the three games felt like one engine). Tied keeps the classic one
- * (grass, bricks and ? blocks under a sky); the other two get their own, drawn here, on the same level tiles:
+ * (grass, bricks and ? blocks under a sky). The first two looks for the other two games are drawn here, on the same
+ * level tiles; since 7 Dec Trap Swap is a candy factory and Trust Fall a stone temple (PlatformLooks.swift), and
+ * these two wait for another game:
  *
  *   neon   Trap Swap: a night race in an arcade. Dark panels edged with glowing tubes, ledges that are bars of
  *          light, laser-pink spikes, a striped sun over a neon skyline and a grid floor, and scanlines over it all.
@@ -17,7 +19,7 @@ import Foundation
  */
 
 public extension PlatformArt {
-    enum Style: Sendable { case classic, neon, paper }
+    enum Style: Sendable { case classic, neon, paper, temple, candy }
 
     /* ---------- the looks ---------- */
 
@@ -87,10 +89,10 @@ public extension PlatformArt {
         critter: RGB("#f0c860"), critterLight: RGB("#fae6a8"), critterDark: RGB("#a07c28"),
         ink: RGB("#1c1a30"), snow: false, night: true, style: .paper)
 
-    /// Trap Swap's look for a round
-    static func trapTheme(_ round: Int) -> Theme { [neon, neonSunset, neonMint][((round % 3) + 3) % 3] }
-    /// Trust Fall's look for a level: dawn (1–4), dusk (5–7), night (8–10)
-    static func trustTheme(_ level: Int) -> Theme { level < 4 ? paperDawn : level < 7 ? paperDusk : paperNight }
+    /// Trap Swap's look for a round: the candy factory, strawberry, mint, then caramel
+    static func trapTheme(_ round: Int) -> Theme { [candyStrawberry, candyMint, candyCaramel][((round % 3) + 3) % 3] }
+    /// Trust Fall's look for a level: the stone temple, mossy (1–4), ember (5–7), then tide (8–10)
+    static func trustTheme(_ level: Int) -> Theme { level < 4 ? templeMoss : level < 7 ? templeEmber : templeTide }
 
     /* ---------- neon: the tiles ---------- */
 

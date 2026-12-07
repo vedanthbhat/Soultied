@@ -60,6 +60,8 @@ targets:
       path: Soultied/Soultied.entitlements
       properties:
         com.apple.developer.applesignin: [Default]
+        # SharePlay: watching together on a FaceTime call (SharePlay.swift)
+        com.apple.developer.group-session: true
         # notifications (Push.swift); an App Store build gets "production" when it's exported
         aps-environment: development
         # its own group first (so where Firebase and Google keep things doesn't move), then the one it shares

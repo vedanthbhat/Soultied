@@ -236,4 +236,12 @@ final class NewGamesTests: XCTestCase {
         MoveIn.count(&f, cleared: 1, now: 5)
         XCTAssertEqual(f.phase, "locked")
     }
+
+    /// Trap Swap's floor closing in, just under the picture: its glow shows, and nothing crashes (CI caught this)
+    func testClosingEdgeJustUnderThePicture() {
+        for edge in [-5, 0, 10, 19, 20, 21, 22, 23, 24, 30] {
+            let b = PixelBuffer(16, 20)
+            PlatformArt.closing(b, edge: edge, clock: 1.5)
+        }
+    }
 }

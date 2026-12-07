@@ -2,7 +2,8 @@ import SwiftUI
 import SoultiedCore
 
 /*
- * Letters: today's five cards (answer in secret, seal, open together), the 30 days of knowing each other,
+ * Letters: today's five cards (answer in secret and seal; whoever finishes second opens it for you both, straight
+ * away), the 30 days of knowing each other,
  * questions you ask each other, After dark, and every letter you've opened.
  */
 
@@ -121,7 +122,7 @@ struct LetterPanel: View {
                 VStack(spacing: 12) {
                     GlyphView(glyph: Icons.envelope, scale: 7).sway(lift: 4, tilt: 3, period: 3)
                     Text(kind == .journey ? "Your answer is sealed" : "Sealed and waiting on the table").font(.pxHeading).foregroundStyle(Color.inkSoft).multilineTextAlignment(.center)
-                    Text(kind == .journey ? "It opens for both of you as soon as \(place.theirName) answers too." : "\(place.theirName) hasn’t sealed \(night ? "tonight’s After dark cards" : "today’s letter") yet. It opens for both of you the moment they do.")
+                    Text(kind == .journey ? "It opens for both of you as soon as \(place.theirName) answers too." : "\(place.theirName) hasn’t finished \(night ? "tonight’s After dark cards" : "today’s letter") yet. It opens for both of you the moment they do.")
                         .font(.pxBody).foregroundStyle(Color.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity)
@@ -134,7 +135,8 @@ struct LetterPanel: View {
     }
 }
 
-/// One card at a time, then a quick look back and a wax seal. Taps move you on by themselves.
+/// One card at a time, then a quick look back and a wax seal. Taps move you on by themselves. When your person's
+/// already sealed theirs, there's no look back and no button: your last answer opens the letter for you both.
 struct LetterFlowView: View {
     let place: PlaceModel
     let kind: LetterKind
@@ -171,6 +173,10 @@ struct LetterFlowView: View {
         .onAppear {
             if step < 0 { go(at) }
         }
+        // (they seal theirs while you're looking yours over: open it now)
+        .onChange(of: partnerSealed) { _, sealed in
+            if sealed, step >= cards.count { openNow() }
+        }
     }
 
     private func go(_ to: Int) {
@@ -181,6 +187,15 @@ struct LetterFlowView: View {
         let c = n < cards.count ? cards[n] : nil
         note = c.flatMap { answers[$0.id]?.note } ?? ""
         text = c.flatMap { answers[$0.id]?.text } ?? ""
+        if n >= cards.count { openNow() }
+    }
+
+    /// your person's sealed theirs and you've answered everything: seal yours, and the letter opens for you both
+    private func openNow() {
+        guard partnerSealed, !day.sealed(place.me), place.ready(toSeal: kind, key) else { return }
+        saveExtra()
+        place.seal(kind, key)
+        Haptics.success()
     }
 
     private func saveText() {
@@ -304,9 +319,7 @@ struct LetterFlowView: View {
                         .onSubmit { saveExtra() }
                 }
             }
-            Text(partnerSealed
-                ? "\(place.theirName) has already sealed theirs, so this opens the moment you seal yours."
-                : "Once it’s sealed you can’t change it. It waits on the table until \(place.theirName) seals theirs, then you both see everything.")
+            Text("Once it’s sealed you can’t change it. The moment \(place.theirName) finishes theirs, it opens for you both.")
                 .font(.pxSmall).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
             Button {
                 saveText()
@@ -316,7 +329,7 @@ struct LetterFlowView: View {
             } label: {
                 HStack(spacing: 8) {
                     GlyphView(glyph: Icons.seal, scale: 2)
-                    Text(partnerSealed ? "Seal it and open together" : sealLabel ?? "Seal the letter")
+                    Text(sealLabel ?? "Seal the letter")
                 }
             }
             .buttonStyle(.px(night ? .night : .terracotta, wide: true))

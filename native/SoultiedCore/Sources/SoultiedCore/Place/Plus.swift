@@ -2,19 +2,38 @@ import Foundation
 
 /*
  * Soultied Plus (src/plus/rules.ts says the same for the website). One of you having it covers you both.
- *   Free: daily letters, YouTube together, three Netflix / Prime Video nights a month, five quick games (and on
- *         the iPhone Copy Me and Guess Which, and the first levels of the bigger games),
- *         the first escape room, and decorating with stitches.
+ *   Free: daily letters, YouTube together, three Netflix / Prime Video nights a month, the quick games and one
+ *         big game of each kind (on the iPhone Tied and Meet Me Halfway, whole), the first escape room, and
+ *         decorating with stitches.
+ *   (One hook per kind: like Tied, and Trust Fall and Trap Swap are more of it with Plus; like Meet Me Halfway,
+ *   and there's Moving In and Midnight Snack; like Fireflies or Noughts & Hearts, and there's the board games.)
  *   Plus: every Netflix / Prime Video night, cameras, voice and karaoke, every game and escape room,
  *         After dark's Hot cards, and bonus stitches every month.
  */
 public enum PlusRules {
-    /// the games anyone can play; the rest come with Plus
-    public static let freeGames: Set<GameKind> = [.rps, .tug, .quickdraw, .doodle, .fireflies, .copyme, .guesswho]
-    /// the games anyone can start, with the rest of them in Plus (Tied's first floors: Tied.freeFloors; Trust Fall's
-    /// first levels: TrustFall.freeLevels; Meet Me Halfway's first levels, Midnight Snack's first houses and Moving
-    /// In's first floors)
-    public static let partlyFree: Set<GameKind> = [.tied, .trustfall, .halfway, .snack, .movein]
+    /// the games anyone can play, every level of them; the rest come with Plus
+    public static let freeGames: Set<GameKind> = [.rps, .tug, .quickdraw, .doodle, .fireflies, .noughts, .copyme, .guesswho, .tied, .halfway]
+    /// the games anyone can start, with their later levels in Plus (none, for now: each game's own `free...` count
+    /// still says where the line would be)
+    public static let partlyFree: Set<GameKind> = []
+    /// for someone who's enjoyed a free game: the Plus games that are more of the same
+    public static func moreLike(_ k: GameKind) -> [GameKind] {
+        switch k {
+        case .tied: return [.trustfall, .trapswap]
+        case .halfway: return [.movein, .snack]
+        case .fireflies, .noughts: return [.chess, .ludo, .carrom]
+        case .tug, .quickdraw, .rps: return [.coasters]
+        case .copyme, .guesswho, .doodle: return [.kitchen]
+        default: return []
+        }
+    }
+    /// "Liked it? Trust Fall and Trap Swap are more of it, with Soultied Plus." (under a free game's result)
+    public static func moreLine(_ k: GameKind) -> String? {
+        let m = moreLike(k).map { $0.info.name }
+        guard let last = m.last else { return nil }
+        let list = m.count == 1 ? last : m.dropLast().joined(separator: ", ") + " and " + last
+        return "Liked it? \(list) \(m.count == 1 ? "is" : "are") more of it, with Soultied Plus."
+    }
     /// the escape room anyone can play
     public static let freeRooms: Set<RoomId> = [.attic]
     /// Netflix / Prime Video nights a month without Plus

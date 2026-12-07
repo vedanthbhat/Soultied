@@ -4,9 +4,11 @@ import SoultiedCore
 
 /*
  * Watch together: the camera swings round behind the couch, and the two of you watch the big TV (the same
- * room as the website, drawn pixel for pixel by SoultiedCore). Paste a YouTube link and it plays on both
- * your TVs, in sync, whether your person is on their phone or on soultied.app. Plus reactions that pop up
- * over your heads, and a couch chat.
+ * room as the website, drawn pixel for pixel by SoultiedCore). Find a video on YouTube without leaving the
+ * app (YouTubeBrowser.swift), or paste a link, and it plays on both your TVs, in sync, whether your person is
+ * on their phone or on soultied.app. On a FaceTime call it's offered to the call over SharePlay
+ * (SharePlay.swift), so their phone opens straight onto it. Plus reactions that pop up over your heads, and a
+ * couch chat.
  *
  * Or Netflix and Prime Video: each opens in the app's own browser, in step with your person (StreamView.swift).
  */
@@ -39,6 +41,10 @@ struct WatchView: View {
     @State private var draft = ""
     @AppStorage("soultied_watch_service") private var serviceRaw = WatchService.youtube.rawValue
     @State private var streaming: StreamOpen?
+    /// finding something on YouTube (YouTubeBrowser.swift)
+    @State private var browsing = false
+    /// FaceTime's SharePlay: on a call, what goes on the TV is offered to it (SharePlay.swift)
+    @State private var shareplay = SharePlay.shared
     /// a tape tapped on Home, to carry on with as Watch opens (TapeViews.swift)
     @State private var cue = WatchCue.shared
     /// the line your person's Netflix / Prime player talks on (what they're watching, for "Join")
@@ -67,7 +73,10 @@ struct WatchView: View {
                             WatchRoomView(place: place, session: s, width: max(100, geo.size.width - 32), tv: .idle, showsPlayer: false, onTV: AnyView(openOnTV(site)))
                             streamPane(site)
                         } else {
-                            if !theater { presence(s) }
+                            if !theater {
+                                presence(s)
+                                sharePlayRow(s)
+                            }
                             WatchRoomView(place: place, session: s, width: theater ? geo.size.width : max(100, geo.size.width - 32), height: theater ? geo.size.height : nil)
                             if !theater {
                                 controls(s)
@@ -107,6 +116,7 @@ struct WatchView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Orientation.request(.landscapeRight) }
             }
             if place.isDemo, let site = Launch.stream.flatMap(StreamSite.init) { streaming = StreamOpen(site: site, url: nil) }
+            if place.isDemo, Launch.args.contains("-findVideo") { browsing = true }
             takeCue()
         }
         .onChange(of: cue.tape?.key) { _, _ in takeCue() }
@@ -125,6 +135,17 @@ struct WatchView: View {
             StreamView(place: place, site: o.site, start: o.url)
                 .coversTabs()
         }
+        .sheet(isPresented: $browsing) {
+            YouTubeBrowser { picked, title in
+                guard let s = session else { return }
+                link = picked
+                putOn(s, title: title)
+            }
+            .coversTabs()
+        }
+        // something came over SharePlay (your person put it on during a call)
+        .onChange(of: shareplay.incoming?.videoId) { _, _ in takeSharePlay() }
+        .onChange(of: session == nil) { _, _ in takeSharePlay() }
         .task {
             // keep the two TVs in step
             while !Task.isCancelled {
@@ -159,6 +180,17 @@ struct WatchView: View {
                 }
             }
             PixelLabel(text: s.videoId == nil ? "Put something on" : "Something else")
+            Button {
+                Haptics.tap()
+                browsing = true
+            } label: {
+                HStack(spacing: 8) {
+                    GlyphView(glyph: Icons.tv, scale: 2)
+                    Text("Find a video on YouTube")
+                }
+            }
+            .buttonStyle(.px(.terracotta, wide: true))
+            Text("or paste a link").font(.pxSmall).foregroundStyle(Color.muted)
             PixelField(placeholder: "Paste a YouTube link", text: $link, limit: 300)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -186,12 +218,59 @@ struct WatchView: View {
         .pxCard()
     }
 
-    private func putOn(_ s: WatchSession) {
+    private func putOn(_ s: WatchSession, title: String = "") {
         guard !link.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         if s.putOn(link) == nil {
             Haptics.tap()
             link = ""
             if !s.partnerHere { place.nudge("watch") }
+            // on a FaceTime call: offer it to the call (or change what's SharePlaying)
+            if let id = s.videoId { shareplay.offer(videoId: id, title: title, place: place.sid) }
+        }
+    }
+
+    /// a video that came over SharePlay: on your shared TV if it's from your person (unless it's on already)
+    private func takeSharePlay() {
+        guard let a = shareplay.incoming, let s = session else { return }
+        shareplay.incoming = nil
+        guard s.videoId != a.videoId else { return }
+        guard a.place == place.sid else {
+            s.notice = "Someone on your FaceTime call is watching “\(a.title.isEmpty ? "a video" : a.title)” over SharePlay. Paste its link to watch it here."
+            return
+        }
+        // (your person's TV tells yours what's on as you arrive: give it a moment before putting it on yourself, so
+        // the video doesn't start again from the beginning for both of you)
+        let id = a.videoId
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            guard let s = session, s.videoId != id else { return }
+            s.putOn("https://www.youtube.com/watch?v=\(id)")
+        }
+    }
+
+    /// on a FaceTime call: share the TV with it, or say it's shared
+    @ViewBuilder
+    private func sharePlayRow(_ s: WatchSession) -> some View {
+        if shareplay.active || (shareplay.eligible && s.videoId != nil) {
+            HStack(spacing: 10) {
+                GlyphView(glyph: Icons.tv, scale: 2)
+                Text(shareplay.active ? "SharePlaying with your FaceTime call" : "You’re on FaceTime. Share the TV with the call?")
+                    .font(.pxSmall).foregroundStyle(Color.inkSoft).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if shareplay.active {
+                    Button("Stop") {
+                        Haptics.tap()
+                        shareplay.end()
+                    }
+                    .buttonStyle(.px(.paper, small: true))
+                } else if let id = s.videoId {
+                    Button("SharePlay") {
+                        Haptics.tap()
+                        shareplay.offer(videoId: id, title: "", place: place.sid)
+                    }
+                    .buttonStyle(.px(.sage, small: true))
+                }
+            }
+            .pxCard()
         }
     }
 

@@ -7,7 +7,7 @@ import SoultiedCore
  *
  * Each round opens on the course with twenty seconds to set your three traps: pick spikes, a trapdoor or a block
  * along the bottom, then tap a tile (the ones that will take it are marked; tap a trap again to take it back) and
- * drag to look up and down the course. Then the race, full screen with the round pads: the floor closes in from
+ * drag to look up and down the course. Then the race, full screen with the round pads: melted chocolate rises from
  * below, and whoever it catches first loses the round; the door at the top wins it. Your traps show to you, faint;
  * your person's are hidden until they go off. Land on your person's head and you bounce off it, and they're dizzy
  * for a moment; spikes and critters knock you back, dizzy too.
@@ -93,7 +93,7 @@ private struct TrapSwapBoard: View {
         let s = session.state
         let partner = place.theirName
         LiveFrame(place: place, session: session, title: "Trap Swap",
-                  points: ["Hide 3 traps on \(place.theirName)’s course.", "Race to the door while the floor closes in from below.", "Whoever it catches loses the round. Best of three."],
+                  points: ["Hide 3 traps on \(place.theirName)’s course.", "Race to the door while the melted chocolate rises behind you.", "Whoever it catches loses the round. Best of three."],
                   playing: playing(s, partner), now: now, fullBleed: true) {
             GamePosterArt(kind: .trapswap, place: place)
         } content: {
@@ -158,7 +158,7 @@ private struct TrapSwapBoard: View {
             if memory.out { hint = nil }
             else if memory.dizzy > 0 { hint = "Dizzy!" }
             else if t >= 0 && t < 4 { hint = L.line }
-            else if t >= 0 && TrapSwap.edgeAt(L, memory.simT) - (memory.me.y + Platform.ch) < 30 { hint = "The floor’s right behind you!" }
+            else if t >= 0 && TrapSwap.edgeAt(L, memory.simT) - (memory.me.y + Platform.ch) < 30 { hint = "The chocolate’s right behind you!" }
         }
         return VStack(spacing: 8) {
             HudRow {
@@ -169,13 +169,13 @@ private struct TrapSwapBoard: View {
             if let h = hint {
                 Text(h)
                     .font(.px(13, 600))
-                    .foregroundStyle(GameChrome.neon.text)
+                    .foregroundStyle(GameChrome.candy.text)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(GameChrome.neon.fill))
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(GameChrome.neon.stroke.opacity(0.5), lineWidth: 1))
+                    .background(RoundedRectangle(cornerRadius: 10).fill(GameChrome.candy.fill))
+                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(GameChrome.candy.stroke.opacity(0.5), lineWidth: 1))
                     .frame(maxWidth: 320)
             }
         }
@@ -189,8 +189,8 @@ private struct TrapSwapBoard: View {
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 12)
             .frame(height: 30)
-            .background(Capsule().fill(GameChrome.neon.fill))
-            .overlay(Capsule().strokeBorder(GameChrome.neon.stroke, lineWidth: 1))
+            .background(Capsule().fill(GameChrome.candy.fill))
+            .overlay(Capsule().strokeBorder(GameChrome.candy.stroke, lineWidth: 1))
     }
 
     private func name(_ k: TrapSwap.TrapKind) -> String {
@@ -284,10 +284,10 @@ private struct TrapSwapBoard: View {
 
     private func controls(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 14) {
-            GamePad(glyph: GamePad.left, label: "Run left", size: 68, chrome: .neon) { memory.left = $0 }
-            GamePad(glyph: GamePad.right, label: "Run right", size: 68, chrome: .neon) { memory.right = $0 }
+            GamePad(glyph: GamePad.left, label: "Run left", size: 68, chrome: .candy) { memory.left = $0 }
+            GamePad(glyph: GamePad.right, label: "Run right", size: 68, chrome: .candy) { memory.right = $0 }
             Spacer(minLength: 8)
-            GamePad(glyph: GamePad.up, label: "Jump", size: 88, chrome: .neon) { down in if down { memory.jump = true } }
+            GamePad(glyph: GamePad.up, label: "Jump", size: 88, chrome: .candy) { down in if down { memory.jump = true } }
                 .padding(.bottom, 10)
         }
         .opacity(live ? 1 : 0.45)
@@ -314,7 +314,7 @@ private struct TrapSwapBoard: View {
         let title: String = {
             guard let last else { return "Round \(s.round + 1)" }
             if last.how == "door" { return iWon ? "Through the door first!" : "\(partner) got there first" }
-            return iWon ? "The floor caught \(partner)!" : "The floor caught you"
+            return iWon ? "The chocolate caught \(partner)!" : "The chocolate caught you"
         }()
         let over = s.winsOf(.a) >= TrapSwap.winsNeeded || s.winsOf(.b) >= TrapSwap.winsNeeded || s.round + 1 >= TrapSwap.rounds
         return VStack(spacing: 8) {
@@ -701,7 +701,7 @@ private struct TrapSwapBoard: View {
             if mem.cam.isNaN { mem.cam = target } else { mem.cam += (target - mem.cam) * 0.12 }
             top = mem.cam
         }
-        // (its own look: a neon arcade, a different one each round)
+        // (its own look: the candy factory, a different flavour each round)
         let theme = PlatformArt.trapTheme(s.round)
         var fr = PlatformArt.Frame(level: L.level, theme: theme, top: top, height: viewH, t: t, clock: ck)
         fr.touched = mem.touched

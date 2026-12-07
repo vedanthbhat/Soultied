@@ -4,11 +4,20 @@ import XCTest
 /// What Soultied Plus opens (the website's src/plus/rules.ts says the same).
 final class PlusTests: XCTestCase {
     func testRules() {
-        // the website's five, and Copy Me and Guess Which (iPhone only, for now)
-        XCTAssertEqual(PlusRules.freeGames.count, 7)
-        XCTAssertTrue(PlusRules.freeGames.isSuperset(of: [.rps, .tug, .quickdraw, .doodle, .fireflies]))
-        XCTAssertTrue(PlusRules.freeGames.contains(.rps))
+        // the website's six, and Copy Me, Guess Which, Tied and Meet Me Halfway (iPhone only, for now)
+        XCTAssertEqual(PlusRules.freeGames.count, 10)
+        XCTAssertTrue(PlusRules.freeGames.isSuperset(of: [.rps, .tug, .quickdraw, .doodle, .fireflies, .noughts]))
+        XCTAssertTrue(PlusRules.freeGames.isSuperset(of: [.tied, .halfway]))
         XCTAssertFalse(PlusRules.freeGames.contains(.coasters))
+        // one hook per kind: what's more of the same is Plus
+        for k in PlusRules.freeGames {
+            for m in PlusRules.moreLike(k) { XCTAssertFalse(PlusRules.freeGames.contains(m), "\(m) is Plus") }
+        }
+        XCTAssertEqual(PlusRules.moreLike(.tied), [.trustfall, .trapswap])
+        XCTAssertTrue(PlusRules.partlyFree.isEmpty)
+        XCTAssertEqual(PlusRules.moreLine(.tied), "Liked it? Trust Fall and Trap Swap are more of it, with Soultied Plus.")
+        XCTAssertEqual(PlusRules.moreLine(.tug), "Liked it? Coasters is more of it, with Soultied Plus.")
+        XCTAssertNil(PlusRules.moreLine(.chess))
         XCTAssertEqual(PlusRules.freeRooms, [.attic])
         XCTAssertEqual(PlusRules.month("2026-11-11"), "2026-11")
         XCTAssertEqual(PlusRules.bonusKey("2026-11-11"), "plus-2026-11")

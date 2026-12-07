@@ -4,14 +4,14 @@ import type { RoomId } from '../escape/types';
 /**
  * Soultied Plus (native/SoultiedCore/Sources/SoultiedCore/Place/Plus.swift says the same for the iPhone app).
  * One of you having it covers you both.
- *   Free: daily letters, YouTube together, three Netflix / Prime Video nights a month, five quick games,
+ *   Free: daily letters, YouTube together, three Netflix / Prime Video nights a month, six quick games,
  *         the first escape room, and decorating with stitches.
  *   Plus: every Netflix / Prime Video night, cameras, voice and karaoke, every game and escape room,
  *         After dark's Hot cards, and bonus stitches every month.
  */
 
 /** the games anyone can play; the rest come with Plus */
-export const FREE_GAMES: ReadonlySet<GameKind> = new Set<GameKind>(['rps', 'tug', 'quickdraw', 'doodle', 'fireflies']);
+export const FREE_GAMES: ReadonlySet<GameKind> = new Set<GameKind>(['rps', 'tug', 'quickdraw', 'doodle', 'fireflies', 'noughts']);
 /** the escape room anyone can play */
 export const FREE_ROOMS: ReadonlySet<RoomId> = new Set<RoomId>(['attic']);
 /** Netflix / Prime Video nights a month without Plus */

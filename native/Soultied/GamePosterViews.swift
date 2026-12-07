@@ -272,16 +272,18 @@ struct GameShowcase: View {
     }
 }
 
-/// each flagship game's own HUD and pads, to go with its look: Tied's dark glass, Trap Swap's neon (dark, edged in
-/// cyan), Trust Fall's paper (cream, inked in brown)
+/// each flagship game's own HUD and pads, to go with its look: Tied's dark glass, Trap Swap's candy factory (icing
+/// white, piped in raspberry), Trust Fall's temple (dark stone, edged in gold); neon and paper wait for another game
 enum GameChrome {
-    case classic, neon, paper
+    case classic, neon, paper, temple, candy
 
     var fill: Color {
         switch self {
         case .classic: return Color.black.opacity(0.42)
         case .neon: return Color(hex: "#0a0620").opacity(0.78)
         case .paper: return Color(hex: "#fbf5ea").opacity(0.94)
+        case .temple: return Color(hex: "#16140c").opacity(0.8)
+        case .candy: return Color(hex: "#fff6fa").opacity(0.94)
         }
     }
     var stroke: Color {
@@ -289,12 +291,16 @@ enum GameChrome {
         case .classic: return Color.white.opacity(0.25)
         case .neon: return Color(hex: "#38f0ff").opacity(0.85)
         case .paper: return Color(hex: "#5a3a2e").opacity(0.75)
+        case .temple: return Color(hex: "#d9b45a").opacity(0.85)
+        case .candy: return Color(hex: "#c2457a").opacity(0.8)
         }
     }
     var text: Color {
         switch self {
         case .classic, .neon: return .white
         case .paper: return Color(hex: "#5a3a2e")
+        case .temple: return Color(hex: "#f6e9c4")
+        case .candy: return Color(hex: "#6a2340")
         }
     }
     /// a pad's face (pressed or not) and its ring
@@ -303,6 +309,8 @@ enum GameChrome {
         case .classic: return Color.black.opacity(down ? 0.5 : 0.32)
         case .neon: return Color(hex: "#0a0620").opacity(down ? 0.85 : 0.6)
         case .paper: return Color(hex: down ? "#efe2cc" : "#fbf5ea").opacity(0.92)
+        case .temple: return Color(hex: "#1e1a10").opacity(down ? 0.88 : 0.62)
+        case .candy: return Color(hex: down ? "#ffd6e8" : "#fff6fa").opacity(0.92)
         }
     }
     func ring(_ down: Bool) -> Color {
@@ -310,14 +318,18 @@ enum GameChrome {
         case .classic: return Color.white.opacity(down ? 0.85 : 0.5)
         case .neon: return Color(hex: down ? "#ff6ad5" : "#38f0ff")
         case .paper: return Color(hex: "#5a3a2e").opacity(down ? 1 : 0.75)
+        case .temple: return Color(hex: down ? "#ffd27a" : "#d9b45a")
+        case .candy: return Color(hex: "#c2457a").opacity(down ? 1 : 0.75)
         }
     }
     /// the arrows on the pads, in the pads' ink
     func glyph(_ g: Glyph) -> Glyph {
-        guard self == .paper else { return g }
+        // (the light pads, paper's and candy's, take the arrows in ink)
+        guard self == .paper || self == .candy else { return g }
         if g == GamePad.left { return GamePad.leftInk }
         if g == GamePad.right { return GamePad.rightInk }
         if g == GamePad.up { return GamePad.upInk }
+        if g == GamePad.down { return GamePad.downInk }
         return g
     }
 }

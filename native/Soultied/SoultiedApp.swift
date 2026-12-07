@@ -23,6 +23,8 @@ struct SoultiedApp: App {
                     RootView(app: app)
                 }
             }
+            // FaceTime's SharePlay can hand the app a video to watch together, from launch (SharePlay.swift)
+            .task { SharePlay.shared.listen() }
             .onOpenURL { url in
                 // (soultied://doodle and soultied://photos: a tap on a home-screen widget)
                 if WidgetLink.shared.handle(url) { return }

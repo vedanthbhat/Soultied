@@ -11,7 +11,7 @@ import SoultiedCore
 struct MoveInGameView: View {
     let place: PlaceModel
     var body: some View {
-        LiveHost(place: place, kind: .movein, rules: MoveIn(plus: place.plusOpen)) { session, now in
+        LiveHost(place: place, kind: .movein, rules: MoveIn(plus: place.allOf(.movein))) { session, now in
             MoveInBoard(place: place, session: session, now: now)
         }
     }
@@ -23,6 +23,8 @@ private final class MoveInMemory {
     var sent: Double = 0
     var restSince: Double = -1
     var soft = false
+    /// squares slid so far by the finger on the well
+    var dragCols = 0
     var hold = 0
     var holdAt: Double = 0
     var repeatAt: Double = 0
@@ -57,7 +59,7 @@ private struct MoveInBoard: View {
         } content: {
             GeometryReader { g in
                 let top = max(g.safeAreaInsets.top, 44) + 64
-                let bottom = max(g.safeAreaInsets.bottom, 12) + 120
+                let bottom = max(g.safeAreaInsets.bottom, 12) + 136
                 let boardTop: CGFloat = call.map { max(top + 40, $0.maxY - g.frame(in: .global).minY + 40) } ?? top + 40
                 let scale = min(g.size.width / CGFloat(MoveInArt.width), (g.size.height - boardTop - bottom) / CGFloat(MoveInArt.height))
                 ZStack(alignment: .top) {
@@ -66,6 +68,8 @@ private struct MoveInBoard: View {
                         .padding(.top, top)
                         .padding(.trailing, call.map { $0.width + 8 } ?? 0)
                     well(s, scale: scale)
+                        .contentShape(Rectangle())
+                        .gesture(wellGesture(cell: CGFloat(MoveInArt.C) * scale))
                         .padding(.top, boardTop)
                     pads(live: session.stage(now: now) == .play && s?.phase == "play")
                         .padding(.bottom, max(g.safeAreaInsets.bottom, 12) + 8)
@@ -160,19 +164,47 @@ private struct MoveInBoard: View {
 
     /* ---------- the pads ---------- */
 
+    /// sliding under your left thumb; under your right, Turn (the big one), then Drop and Faster beside it
     private func pads(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 10) {
-            GamePad(glyph: GamePad.left, label: "Slide left", size: 60) { press(-1, $0) }
-            GamePad(glyph: GamePad.right, label: "Slide right", size: 60) { press(1, $0) }
+            GamePad(glyph: GamePad.left, label: "Slide left", size: 64, caption: "Left") { press(-1, $0) }
+            GamePad(glyph: GamePad.right, label: "Slide right", size: 64, caption: "Right") { press(1, $0) }
             Spacer(minLength: 4)
-            GamePad(glyph: Self.down, label: "Down faster", size: 60) { soft($0) }
-            GamePad(glyph: Self.turnGlyph, label: "Turn", size: 70) { if $0 { turn() } }
-                .padding(.bottom, 6)
-            GamePad(glyph: Self.dropGlyph, label: "Drop", size: 60) { if $0 { drop() } }
+            GamePad(glyph: Self.down, label: "Down faster", size: 52, caption: "Faster") { soft($0) }
+            GamePad(glyph: Self.dropGlyph, label: "Drop", size: 52, caption: "Drop") { if $0 { drop() } }
+            GamePad(glyph: Self.turnGlyph, label: "Turn", size: 76, caption: "Turn") { if $0 { turn() } }
         }
         .padding(.horizontal, 12)
         .opacity(live ? 1 : 0.45)
         .allowsHitTesting(live)
+    }
+
+    /// the well itself: tap to turn, drag sideways to slide (a square at a time as your finger goes), drag down for
+    /// faster, flick down to drop
+    private func wellGesture(cell: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { v in
+                let mem = memory
+                guard session.state?.phase == "play" else { return }
+                let cols = Int((v.translation.width / max(1, cell)).rounded(.towardZero))
+                while mem.dragCols < cols { slide(1); mem.dragCols += 1 }
+                while mem.dragCols > cols { slide(-1); mem.dragCols -= 1 }
+                let downward = v.translation.height > cell * 1.5 && abs(v.translation.width) < cell * 1.2
+                if downward != mem.soft { soft(downward) }
+            }
+            .onEnded { v in
+                let mem = memory
+                defer { mem.dragCols = 0 }
+                guard session.stage(now: now) == .play, session.state?.phase == "play" else { return }
+                let dx = v.translation.width, dy = v.translation.height
+                let flick = v.predictedEndTranslation.height - dy
+                if mem.soft { soft(false) }
+                if dx * dx + dy * dy < 12 * 12 && mem.dragCols == 0 {
+                    turn()
+                } else if dy > cell && flick > cell * 4 {
+                    drop()
+                }
+            }
     }
 
     private func press(_ dir: Int, _ down: Bool) {

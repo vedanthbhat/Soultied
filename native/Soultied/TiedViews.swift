@@ -26,7 +26,7 @@ struct TiedGameView: View {
 
     var body: some View {
         let s = start
-        LiveHost(place: place, kind: .tied, rules: Tied(plus: place.plusOpen, demo: place.isDemo, from: { s.floor() })) { session, now in
+        LiveHost(place: place, kind: .tied, rules: Tied(plus: place.allOf(.tied), demo: place.isDemo, from: { s.floor() })) { session, now in
             TiedBoard(place: place, session: session, now: now, start: s)
         }
     }
@@ -51,7 +51,7 @@ final class TiedStart {
     /// the floor to start on (-tiedFloor 3 starts on the third, for the screenshots)
     func floor() -> Int {
         if let n = Launch.tiedFloor { return Swift.max(0, n - 1) }
-        return Tied.nextFrom(best, plus: place.plusOpen)
+        return Tied.nextFrom(best, plus: place.allOf(.tied))
     }
 }
 
@@ -195,11 +195,12 @@ private struct TiedBoard: View {
     }
 
     private func outcome(_ r: LiveResult, _ s: Tied.State?) -> Text {
-        if s?.phase == "top" { return say(("The top of the tower!", true), (" You \(r.line).", false)) }
         if s?.phase == "locked" {
             return say(("Well climbed!", true), (" You \(r.line). Floors \(Tied.freeFloors + 1) to \(Tied.floorCount) come with Soultied Plus.", false))
         }
-        return say(("Rest stop.", true), (" You \(r.line). Next time you’ll carry on from there.", false))
+        let more = place.plusOpen ? "" : PlusRules.moreLine(.tied).map { " " + $0 } ?? ""
+        if s?.phase == "top" { return say(("The top of the tower!", true), (" You \(r.line).\(more)", false)) }
+        return say(("Rest stop.", true), (" You \(r.line). Next time you’ll carry on from there.\(more)", false))
     }
 
     private func note(_ side: Side, _ s: Tied.State?, _ f: Tied.Floor) -> String {
@@ -735,16 +736,19 @@ struct GamePad: View {
     let glyph: Glyph
     let label: String
     var size: CGFloat = 68
-    /// the game's own look (Trap Swap's neon, Trust Fall's paper)
+    /// the game's own look (Trap Swap's candy factory, Trust Fall's temple)
     var chrome: GameChrome = .classic
+    /// a word under it ("Turn", "Drop"), for the ones that aren't obvious from their arrow
+    var caption: String?
     let on: (Bool) -> Void
     @State private var down = false
 
-    init(glyph: Glyph, label: String, size: CGFloat = 68, chrome: GameChrome = .classic, on: @escaping (Bool) -> Void) {
+    init(glyph: Glyph, label: String, size: CGFloat = 68, chrome: GameChrome = .classic, caption: String? = nil, on: @escaping (Bool) -> Void) {
         self.glyph = glyph
         self.label = label
         self.size = size
         self.chrome = chrome
+        self.caption = caption
         self.on = on
     }
 
@@ -754,8 +758,20 @@ struct GamePad: View {
     static let leftInk = Glyph(["...k", "..kk", ".kkk", "kkkk", ".kkk", "..kk", "...k"], ["k": "#5a3a2e"])
     static let rightInk = Glyph(["k...", "kk..", "kkk.", "kkkk", "kkk.", "kk..", "k..."], ["k": "#5a3a2e"])
     static let upInk = Glyph(["...k...", "..kkk..", ".kkkkk.", "kkkkkkk"], ["k": "#5a3a2e"])
+    static let down = Glyph(["kkkkkkk", ".kkkkk.", "..kkk..", "...k..."], ["k": "#fbf6ec"])
+    static let downInk = Glyph(["kkkkkkk", ".kkkkk.", "..kkk..", "...k..."], ["k": "#5a3a2e"])
 
     var body: some View {
+        VStack(spacing: 4) {
+            pad
+            if let caption {
+                Text(caption).font(.px(11, 700)).foregroundStyle(chrome.text).shadow(color: .black.opacity(chrome == .classic ? 0.5 : 0), radius: 0, x: 1, y: 1)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private var pad: some View {
         GlyphView(glyph: chrome.glyph(glyph), scale: size > 80 ? 5 : 4)
             .frame(width: size, height: size)
             .background(Circle().fill(chrome.pad(down)))
@@ -779,5 +795,78 @@ struct GamePad: View {
             )
             .accessibilityLabel(label)
             .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// four ways in one cross, the way a game controller has it: up on top, down underneath, left and right either
+/// side. Press a way, or slide your thumb round to another without lifting it. Ways are numbered as Midnight Snack
+/// has them: 0 right, 1 down, 2 left, 3 up.
+struct DPad: View {
+    /// the whole cross, side to side
+    var size: CGFloat = 176
+    var chrome: GameChrome = .classic
+    /// labels for VoiceOver, by way
+    var labels = ["Right", "Down", "Left", "Up"]
+    let on: (_ way: Int) -> Void
+    @State private var way: Int?
+
+    var body: some View {
+        let arm = size / 3
+        ZStack {
+            // the cross itself
+            ZStack {
+                RoundedRectangle(cornerRadius: arm * 0.3).frame(width: size, height: arm)
+                RoundedRectangle(cornerRadius: arm * 0.3).frame(width: arm, height: size)
+            }
+            .foregroundStyle(chrome.pad(false))
+            ZStack {
+                RoundedRectangle(cornerRadius: arm * 0.3).strokeBorder(chrome.ring(false), lineWidth: 2.5).frame(width: size, height: arm)
+                RoundedRectangle(cornerRadius: arm * 0.3).strokeBorder(chrome.ring(false), lineWidth: 2.5).frame(width: arm, height: size)
+                // (the middle, without the lines crossing it)
+                Rectangle().fill(chrome.pad(false)).frame(width: arm - 5, height: arm - 5)
+            }
+            // each way's arm: lit while it's pressed, its arrow
+            ForEach(0..<4, id: \.self) { w in
+                let o = offset(w, arm)
+                RoundedRectangle(cornerRadius: arm * 0.25)
+                    .fill(way == w ? chrome.pad(true) : Color.clear)
+                    .overlay(RoundedRectangle(cornerRadius: arm * 0.25).strokeBorder(way == w ? chrome.ring(true) : Color.clear, lineWidth: 2.5))
+                    .frame(width: arm - 4, height: arm - 4)
+                    .overlay(GlyphView(glyph: chrome.glyph([GamePad.right, GamePad.down, GamePad.left, GamePad.up][w]), scale: 4))
+                    .scaleEffect(way == w ? 0.92 : 1)
+                    .offset(x: o.width, y: o.height)
+                    .accessibilityElement()
+                    .accessibilityLabel(labels[w])
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { on(w) }
+            }
+        }
+        .frame(width: size, height: size)
+        .animation(.easeOut(duration: 0.08), value: way)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { v in
+                    let dx = v.location.x - size / 2, dy = v.location.y - size / 2
+                    // (the very middle doesn't count: it's between the ways)
+                    guard dx * dx + dy * dy > (arm * 0.3) * (arm * 0.3) else { return }
+                    let w = abs(dx) > abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3)
+                    if w != way {
+                        way = w
+                        Haptics.tap()
+                        on(w)
+                    }
+                }
+                .onEnded { _ in way = nil }
+        )
+    }
+
+    private func offset(_ w: Int, _ arm: CGFloat) -> CGSize {
+        switch w {
+        case 0: return CGSize(width: arm, height: 0)
+        case 1: return CGSize(width: 0, height: arm)
+        case 2: return CGSize(width: -arm, height: 0)
+        default: return CGSize(width: 0, height: -arm)
+        }
     }
 }

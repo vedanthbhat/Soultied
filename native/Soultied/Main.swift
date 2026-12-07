@@ -65,6 +65,8 @@ struct MainView: View {
     @State private var widgetLink = WidgetLink.shared
     /// a tapped notification, to open where it's about (Push.swift)
     @State private var push = Push.shared
+    /// something put on over SharePlay, from a FaceTime call: straight to Watch (SharePlay.swift)
+    @State private var shareplay = SharePlay.shared
     /// what Watch together's on (YouTube's TV turns sideways into a big screen)
     @AppStorage("soultied_watch_service") private var watchService = WatchService.youtube.rawValue
     @Environment(\.verticalSizeClass) private var vertical
@@ -152,6 +154,14 @@ struct MainView: View {
         .modifier(RoomMusicPlayback(place: place))
         .onChange(of: place.turntable) { _, _ in RecordDeck.shared.sync() }
         .onChange(of: push.open) { _, _ in openFromPush() }
+        .onChange(of: shareplay.incoming?.videoId) { _, id in
+            guard id != nil, !place.isDemo else { return }
+            game = nil
+            escape = false
+            sheet = nil
+            watchService = WatchService.youtube.rawValue
+            tab = .watch
+        }
         .onDisappear { RecordDeck.shared.detach() }
         // the first-run tour: what to tap to go where (Tour.swift)
         .overlayPreferenceValue(TourSpots.self) { spots in

@@ -3,15 +3,15 @@ import SoultiedCore
 
 /*
  * Meet Me Halfway on the iPhone (the rules are SoultiedCore's Halfway.swift, the picture HalfwayArt): the strip of
- * roads and rivers fills the screen with your side at the bottom, and four pads under it to hop (or swipe on the
- * strip). Each phone hops its own person and says where they are; the cars and logs go by the level's clock, so
+ * roads and rivers fills the screen with your side at the bottom, and a cross of arrows under it to hop with (or tap
+ * the strip to hop forward, and swipe on it to hop any way). Each phone hops its own person and says where they are; the cars and logs go by the level's clock, so
  * both screens agree on them.
  */
 
 struct HalfwayGameView: View {
     let place: PlaceModel
     var body: some View {
-        LiveHost(place: place, kind: .halfway, rules: Halfway(plus: place.plusOpen, start: (Launch.number("-halfwayLevel") ?? 1) - 1)) { session, now in
+        LiveHost(place: place, kind: .halfway, rules: Halfway(plus: place.allOf(.halfway), start: (Launch.number("-halfwayLevel") ?? 1) - 1)) { session, now in
             HalfwayBoard(place: place, session: session, now: now)
         }
     }
@@ -39,7 +39,6 @@ private struct HalfwayBoard: View {
     @State private var memory = HalfwayMemory()
 
     private var me: Side { place.mySeat }
-    static let down = Glyph(["kkkkkkk", ".kkkkk.", "..kkk..", "...k..."], ["k": "#fbf6ec"])
 
     var body: some View {
         let s = session.state
@@ -55,7 +54,7 @@ private struct HalfwayBoard: View {
         } content: {
             GeometryReader { g in
                 let top = max(g.safeAreaInsets.top, 44) + 64
-                let bottom = max(g.safeAreaInsets.bottom, 12) + 150
+                let bottom = max(g.safeAreaInsets.bottom, 12) + 186
                 let boardTop: CGFloat = call.map { max(top + 40, $0.maxY - g.frame(in: .global).minY + 40) } ?? top + 40
                 let scale = min(g.size.width / CGFloat(HalfwayArt.width), (g.size.height - boardTop - bottom) / CGFloat(HalfwayArt.height))
                 ZStack(alignment: .top) {
@@ -64,9 +63,10 @@ private struct HalfwayBoard: View {
                         .padding(.top, top)
                         .padding(.trailing, call.map { $0.width + 8 } ?? 0)
                     strip(s, L, scale: scale)
-                            .gesture(DragGesture(minimumDistance: 18).onEnded { v in
+                            // (a tap hops forward, the way Crossy Road does; a swipe hops that way)
+                            .gesture(DragGesture(minimumDistance: 0).onEnded { v in
                                 let dx = v.translation.width, dy = v.translation.height
-                                if abs(dx) > abs(dy) { hop(dx > 0 ? .right : .left) } else { hop(dy < 0 ? .up : .down) }
+                                if dx * dx + dy * dy < 14 * 14 { hop(.up) } else if abs(dx) > abs(dy) { hop(dx > 0 ? .right : .left) } else { hop(dy < 0 ? .up : .down) }
                             })
                         .padding(.top, boardTop)
                     if let s, s.phase == "clear", now - memory.metAt > 700 { met(s).frame(maxHeight: .infinity) }
@@ -134,8 +134,8 @@ private struct HalfwayBoard: View {
     private func hint(_ s: Halfway.State?, _ partner: String) -> String? {
         guard let s, s.phase == "play" else { return nil }
         if now - memory.hurtAt < 1400 { return memory.splashed ? "Splash! Back to your side." : "Bonk! Back to your side." }
-        if session.hostTime(now) - s.levelAt < 4000 { return "Hop up toward \(partner). Meet on the same square." }
-        if let p = s.at[me.other], p.tries == s.tries, p.row == memory.me.row { return "Same row as \(partner)! Walk over." }
+        if session.hostTime(now) - s.levelAt < 4000 { return "Tap the road to hop toward \(partner). Meet on the same square." }
+        if Halfway.spot(s, me.other).row == memory.me.row { return "Same row as \(partner)! Walk over." }
         return nil
     }
 
@@ -164,16 +164,12 @@ private struct HalfwayBoard: View {
 
     enum Way { case up, down, left, right }
 
+    /// the arrows: a cross, forward on top (a press is one hop)
     private func pads(live: Bool) -> some View {
-        HStack(alignment: .bottom, spacing: 12) {
-            GamePad(glyph: GamePad.left, label: "Hop left", size: 64) { if $0 { hop(.left) } }
-            GamePad(glyph: Self.down, label: "Hop back", size: 64) { if $0 { hop(.down) } }
-            Spacer(minLength: 4)
-            GamePad(glyph: GamePad.up, label: "Hop forward", size: 84) { if $0 { hop(.up) } }
-                .padding(.bottom, 8)
-            GamePad(glyph: GamePad.right, label: "Hop right", size: 64) { if $0 { hop(.right) } }
+        DPad(size: 168, labels: ["Hop right", "Hop back", "Hop left", "Hop forward"]) { w in
+            hop([Way.right, .down, .left, .up][w])
         }
-        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity)
         .opacity(live ? 1 : 0.45)
         .allowsHitTesting(live)
     }
@@ -181,7 +177,8 @@ private struct HalfwayBoard: View {
     private func hop(_ way: Way) {
         guard let s = session.state, s.phase == "play", session.stage(now: now) == .play else { return }
         let mem = memory
-        if now - mem.hurtAt < Halfway.hurtMs { return }
+        // (not until the level's clock starts, the moment after the last one: the cars aren't going yet)
+        if now - mem.hurtAt < Halfway.hurtMs || session.hostTime(now) < s.levelAt { return }
         let L = Halfway.level(s.level)
         var p = mem.me
         let ahead = Halfway.ahead(me)
@@ -264,9 +261,10 @@ private struct HalfwayBoard: View {
     /* ---------- what's said ---------- */
 
     private func outcome(_ r: LiveResult, _ s: Halfway.State?) -> Text {
-        if s?.phase == "top" { return say(("Every level!", true), (" You \(r.line).", false)) }
         if s?.phase == "locked" { return say(("Well met!", true), (" You \(r.line). Levels \(Halfway.freeLevels + 1) to \(Halfway.levelCount) come with Soultied Plus.", false)) }
-        return say(("See you in the middle.", true), (" You \(r.line).", false))
+        let more = place.plusOpen ? "" : PlusRules.moreLine(.halfway).map { " " + $0 } ?? ""
+        if s?.phase == "top" { return say(("Every level!", true), (" You \(r.line).\(more)", false)) }
+        return say(("See you in the middle.", true), (" You \(r.line).\(more)", false))
     }
 
     private func note(_ side: Side, _ s: Halfway.State?) -> String {

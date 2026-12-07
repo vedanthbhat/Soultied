@@ -182,6 +182,8 @@ jobs:
           shot wall -demo -open wall
           shot watch -demo -tab watch
           shot watch-on -demo -tab watch -watch dQw4w9WgXcQ
+          # finding a video on YouTube inside the app (YouTubeBrowser.swift)
+          shot watch-find -demo -tab watch -findVideo
           shot watch-netflix -demo -tab watch -service netflix -partnerWatching
           shot stream-netflix -demo -tab watch -service netflix -stream netflix
           shot stream-prime -demo -tab watch -service prime -stream prime

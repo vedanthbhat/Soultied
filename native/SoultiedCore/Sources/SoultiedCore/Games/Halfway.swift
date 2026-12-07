@@ -81,9 +81,9 @@ public struct Halfway: LiveRules {
         ("The quiet street", "GRRGGGGGRRG"),
         ("Two roads", "RGRRGGGRRGR"),
         ("The stream", "GRRGWWWGRRG"),
-        ("Rush hour", "RRRGGWGGRRR"),
+        ("Rush hour", "RRRGRGRGRRR"),
         ("Across the river", "RWWGRRRGWWR"),
-        ("Islands", "WWGRRGRRGWW"),
+        ("Islands", "WWGRRWRRGWW"),
         ("The wide river", "RRWWWGWWWRR"),
         ("All of it", "RWRWRGRWRWR"),
     ]
@@ -96,35 +96,62 @@ public struct Halfway: LiveRules {
         return Double(x % 10_000) / 10_000
     }
 
+    /// how hard each level is: the roads get busier (more cars, more vans) and faster, and the rivers get faster with
+    /// fewer, shorter logs. Tuned with two pretend players (HalfwayTuning in the tests): the first level takes a few
+    /// seconds, the last one a good half a minute and a few splashes.
+    struct Tune {
+        var cars: Int
+        var vans: Double
+        var roadSpeed: Double
+        var logs: Int
+        var longLogs: Double
+        var riverSpeed: Double
+    }
+
+    static func tune(_ k: Int) -> Tune {
+        // (by level: the gap between cars at your square shrinks from about two seconds to about two thirds of one)
+        let cars = [3, 3, 3, 4, 4, 4, 4, 4]
+        let speed = [1.2, 1.45, 1.6, 1.75, 1.85, 2.0, 2.15, 2.3]
+        let vans = [0.1, 0.15, 0.2, 0.25, 0.3, 0.3, 0.35, 0.4]
+        let i = max(0, min(cars.count - 1, k))
+        let kk = Double(k)
+        return Tune(cars: cars[i], vans: vans[i], roadSpeed: speed[i],
+                    logs: 3, longLogs: max(0.35, 0.85 - 0.07 * kk), riverSpeed: 0.55 + 0.07 * kk)
+    }
+
     public static func level(_ i: Int) -> Level {
         let k = max(0, min(levelCount - 1, i))
         let def = layouts[k]
+        let tn = tune(k)
         var lanes: [Lane] = [Lane(kind: .grass, speed: 0, dir: 1, things: [])]
         for (j, ch) in def.rows.enumerated() {
             let row = j + 1
             let kind = Kind(rawValue: ch) ?? .grass
             let dir: Double = row % 2 == 0 ? 1 : -1
-            let base = 1.0 + 0.16 * Double(k)
             var things: [Thing] = []
             switch kind {
             case .grass:
                 lanes.append(Lane(kind: .grass, speed: 0, dir: dir, things: []))
                 continue
             case .road:
-                let n = 2 + Int(h(k, row) * 2)
+                // a lane gets its share of the level's cars, give or take one, spread round the loop
+                let n = max(2, tn.cars + (h(k, row) < 0.25 ? -1 : h(k, row) > 0.85 ? 1 : 0))
+                let gap = loop / Double(n)
                 for c in 0..<n {
-                    let len: Double = h(k * 7 + c, row) < 0.25 ? 2 : 1
-                    things.append(Thing(x0: (loop / Double(n)) * Double(c) + h(c, row * 3 + k) * 1.5, len: len, look: Int(h(c + 11, row + k) * 5)))
+                    let len: Double = h(k * 7 + c, row) < tn.vans ? 2 : 1
+                    let jiggle = h(c, row * 3 + k) * max(0, gap - len - 1.2)
+                    things.append(Thing(x0: gap * Double(c) + jiggle, len: len, look: Int(h(c + 11, row + k) * 5)))
                 }
-                lanes.append(Lane(kind: .road, speed: base * (0.8 + 0.6 * h(row, k + 5)), dir: dir, things: things))
+                lanes.append(Lane(kind: .road, speed: tn.roadSpeed * (0.85 + 0.35 * h(row, k + 5)), dir: dir, things: things))
             case .water:
-                // logs: long enough and close enough to cross on
-                let n = 3
+                // logs: long enough and close enough to cross on, if you pick your moment
+                let n = tn.logs
+                let gap = loop / Double(n)
                 for c in 0..<n {
-                    let len = 2 + (h(c + k, row * 5) < 0.5 - 0.04 * Double(k) ? 1 : 0)
-                    things.append(Thing(x0: (loop / Double(n)) * Double(c) + h(c * 3, row + k) * 0.8, len: Double(len), look: c))
+                    let len = h(c + k, row * 5) < tn.longLogs ? 3.0 : 2.0
+                    things.append(Thing(x0: gap * Double(c) + h(c * 3, row + k) * max(0, gap - len - 1.5), len: len, look: c))
                 }
-                lanes.append(Lane(kind: .water, speed: base * (0.55 + 0.35 * h(row + 2, k)), dir: dir, things: things))
+                lanes.append(Lane(kind: .water, speed: tn.riverSpeed * (0.8 + 0.45 * h(row + 2, k)), dir: dir, things: things))
             }
         }
         lanes.append(Lane(kind: .grass, speed: 0, dir: 1, things: []))
@@ -151,6 +178,19 @@ public struct Halfway: LiveRules {
             if lane.on(cx, t, slack: 0.05) != nil { return (.fine, lane.dir * lane.speed) }
             return (.splash, 0)
         }
+    }
+
+    /// whether hopping onto (col, row) at `t` is safe for the next `look` seconds: no car coming on a road, and on
+    /// a river a log under you that keeps you on the strip
+    public static func safe(_ L: Level, col: Double, row: Int, t: Double, look: Double) -> Bool {
+        guard row >= 0, row < rows, col >= 0, col <= Double(cols - 1) else { return false }
+        let first = check(L, col: col, row: row, t: t)
+        guard first.fate == .fine else { return false }
+        if L.lanes[row].kind == .water {
+            let c2 = col + first.carry * look
+            return c2 > -0.3 && c2 < Double(cols) - 0.7 && check(L, col: c2, row: row, t: t + look).fate == .fine
+        }
+        return check(L, col: col, row: row, t: t + look / 2).fate == .fine && check(L, col: col, row: row, t: t + look).fate == .fine
     }
 
     /* ---------- the game ---------- */
@@ -269,23 +309,38 @@ public struct Halfway: LiveRules {
         State(level: startLevel, plus: plus, now: now)
     }
 
-    /// you've met: on the same row, close enough to be on the same square
-    public static func meeting(_ a: Pos?, _ b: Pos?, tries: Int) -> Bool {
+    /// where someone is this try: where they last said, or their own side if they haven't hopped yet (so you can
+    /// wait at home while your person comes to you)
+    public static func spot(_ s: State, _ seat: Side) -> Pos {
+        if let p = s.at[seat], p.tries == s.tries { return p }
+        var p = start(seat)
+        p.tries = s.tries
+        return p
+    }
+
+    /// you've met: on the same row, close enough to be on the same square (on a log, a little looser: you're both
+    /// drifting, and two of you overlapping on one log is plainly meeting)
+    public static func meeting(_ a: Pos?, _ b: Pos?, tries: Int, water: Bool = false) -> Bool {
         guard let a, let b, a.tries == tries, b.tries == tries else { return false }
-        return a.row == b.row && abs(a.col - b.col) < 0.6
+        return a.row == b.row && abs(a.col - b.col) < (water ? 0.8 : 0.6)
     }
 
     public func act(_ s: State, _ seat: Side, _ a: Act, now: Double) -> State? {
         var n = s
         switch a {
         case .pos(let p):
-            guard s.phase == "play", p.tries == s.tries, now >= s.levelAt else { return nil }
+            // (a hop in the moment before the level's clock starts still counts: dropping it left the host thinking
+            // you were somewhere you weren't, and then meeting didn't count)
+            guard s.phase == "play", p.tries == s.tries else { return nil }
             n.at[seat] = p
-            if Self.meeting(n.at[.a], n.at[.b], tries: s.tries) {
+            let a = Self.spot(n, .a), b = Self.spot(n, .b)
+            let water = Self.level(s.level).lanes[max(0, min(Self.rows - 1, a.row))].kind == .water
+            if now >= s.levelAt, Self.meeting(a, b, tries: s.tries, water: water) {
                 n.phase = "clear"
                 n.phaseAt = now
                 n.clears += 1
-                let a = n.at[.a]!, b = n.at[.b]!
+                n.at[.a] = a
+                n.at[.b] = b
                 n.met = [(a.col + b.col) / 2, Double(a.row)]
             }
             return n
@@ -329,7 +384,7 @@ public struct Halfway: LiveRules {
         guard s.phase == "play", now >= s.levelAt else { return nil }
         let L = Self.level(s.level)
         let t = (now - s.levelAt) / 1000
-        var p = s.at[seat].flatMap { $0.tries == s.tries ? $0 : nil } ?? Self.start(seat)
+        var p = Self.spot(s, seat)
         // carried along on a log
         let here = Self.check(L, col: p.col, row: p.row, t: t)
         if here.fate != .fine {
@@ -339,7 +394,7 @@ public struct Halfway: LiveRules {
             return .pos(back)
         }
         p.col += here.carry * botMs / 1000
-        let you = s.at[seat.other]
+        let you: Pos? = Self.spot(s, seat.other)
         let up = Self.ahead(seat)
         // on your row: walk over to you
         if let you, you.row == p.row {
@@ -351,16 +406,25 @@ public struct Halfway: LiveRules {
         // stop once past the middle and wait for you, unless you're further back
         let mid = (Self.rows - 1) / 2
         let past = seat == .a ? p.row >= mid : p.row <= mid
-        if past, let you, (seat == .a ? you.row > p.row : you.row < p.row) { return .pos(p) }
+        // (for a little while: then it carries on to you, so waiting at home works too)
+        if past, t < 6, let you, (seat == .a ? you.row > p.row : you.row < p.row) { return .pos(p) }
         let next = p.row + up
+        var ways: [Pos] = []
+        // drifting toward an edge on a log: step back the other way first
+        if L.lanes[p.row].kind == .water, p.col < 1 || p.col > Double(Self.cols) - 2 {
+            var q = p
+            q.col += p.col < 1 ? 1 : -1
+            ways.append(q)
+        }
         if next >= 0, next < Self.rows {
-            let col = L.lanes[next].kind == .water ? p.col : p.col.rounded()
-            let soon = Self.check(L, col: col, row: next, t: t + 0.35)
-            let now0 = Self.check(L, col: col, row: next, t: t)
-            if soon.fate == .fine, now0.fate == .fine {
-                p.row = next
-                p.col = col
-            }
+            var q = p
+            q.row = next
+            if L.lanes[next].kind != .water { q.col = q.col.rounded() }
+            ways.append(q)
+        }
+        if let q = ways.first(where: { Self.safe(L, col: $0.col, row: $0.row, t: t, look: 0.4) }) {
+            p.row = q.row
+            p.col = q.col
         }
         return .pos(p)
     }

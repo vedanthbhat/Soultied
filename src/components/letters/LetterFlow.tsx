@@ -24,6 +24,8 @@ interface Props {
 /**
  * One card at a time, then a quick look back and a wax seal. Taps move you
  * on by themselves so the whole letter takes about a minute and a half.
+ * When your partner has already sealed theirs, there's no look back and no
+ * button: your last answer opens the letter for you both.
  */
 export const LetterFlow: React.FC<Props> = ({ day, me, partner, night, tag, title, sealLabel, extraLine, onAnswer, onSeal }) => {
   const cards = useMemo(() => cardsOf(day.cardIds), [day.cardIds]);
@@ -93,6 +95,14 @@ export const LetterFlow: React.FC<Props> = ({ day, me, partner, night, tag, titl
     if (!a || v === (a.note || '')) return;
     onAnswer(last.id, { ...a, note: v || undefined });
   };
+
+  // your partner's sealed theirs and you've answered everything: seal yours, and it opens for you both
+  const allAnswered = cards.every((c) => isAnswered(c, answers[c.id]));
+  const openNow = step >= cards.length && partnerSealed && allAnswered;
+  useEffect(() => {
+    if (openNow) onSeal();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openNow]);
 
   /** an open card: answer it out loud on your next call instead */
   const aloud = () => {
@@ -192,9 +202,7 @@ export const LetterFlow: React.FC<Props> = ({ day, me, partner, night, tag, titl
           </div>
         )}
         <p className="text-[var(--muted)] leading-snug m-0">
-          {partnerSealed
-            ? `${partner.name} has already sealed theirs, so this opens the moment you seal yours.`
-            : `Once it’s sealed you can’t change it. It waits on the table until ${partner.name} seals theirs, then you both see everything.`}
+          {`Once it’s sealed you can’t change it. The moment ${partner.name} finishes theirs, it opens for you both.`}
         </p>
         {/* (it wiggles now and then: everything's answered, it's time) */}
         <span className="mo-nudge self-start inline-block" style={{ ['--mo-d' as string]: '1s' }}>
@@ -205,7 +213,7 @@ export const LetterFlow: React.FC<Props> = ({ day, me, partner, night, tag, titl
               onSeal();
             }}
           >
-            <PixelIcon name="seal" scale={2} /> {partnerSealed ? 'Seal it and open together' : sealLabel || 'Seal the letter'}
+            <PixelIcon name="seal" scale={2} /> {sealLabel || 'Seal the letter'}
           </button>
         </span>
       </div>

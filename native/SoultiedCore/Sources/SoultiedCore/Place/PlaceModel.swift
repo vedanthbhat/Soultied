@@ -1071,6 +1071,8 @@ public final class PlaceModel {
     public var plusOpen: Bool { hasPlus || isDemo || !plusForSale }
 
     public func canPlay(_ k: GameKind) -> Bool { plusOpen || PlusRules.freeGames.contains(k) || PlusRules.partlyFree.contains(k) }
+    /// every level of a game: with Plus, or when the whole game is free (Tied, Meet Me Halfway)
+    public func allOf(_ k: GameKind) -> Bool { plusOpen || PlusRules.freeGames.contains(k) }
     public func canEscape(_ room: RoomId) -> Bool { plusOpen || PlusRules.freeRooms.contains(room) }
 
     /// tonight, as a Netflix / Prime Video night

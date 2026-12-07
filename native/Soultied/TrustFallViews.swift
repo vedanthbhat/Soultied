@@ -26,7 +26,7 @@ struct TrustFallGameView: View {
 
     var body: some View {
         let s = start
-        LiveHost(place: place, kind: .trustfall, rules: TrustFall(plus: place.plusOpen, demo: place.isDemo, from: { s.level() })) { session, now in
+        LiveHost(place: place, kind: .trustfall, rules: TrustFall(plus: place.allOf(.trustfall), demo: place.isDemo, from: { s.level() })) { session, now in
             TrustBoard(place: place, session: session, now: now, start: s)
         }
     }
@@ -51,12 +51,12 @@ final class TrustStart {
     /// the level to start on (-trustLevel 2 starts on the second, for the screenshots)
     func level() -> Int {
         if let n = Launch.trustLevel { return Swift.max(0, n - 1) }
-        return TrustFall.nextFrom(best, plus: place.plusOpen)
+        return TrustFall.nextFrom(best, plus: place.allOf(.trustfall))
     }
 }
 
 extension TrustFall {
-    /// its own look, a paper storybook: dawn for levels 1–4, dusk for 5–7, night for 8–10
+    /// its own look, an old stone temple: mossy for levels 1–4, ember for 5–7, tide for 8–10
     static func theme(_ level: Int) -> PlatformArt.Theme { PlatformArt.trustTheme(level) }
 }
 
@@ -229,7 +229,7 @@ private struct TrustBoard: View {
     static let eyeGlyph = Glyph(["..kkkk..", ".kwwwwk.", "kwwppwwk", "kwpkkpwk", "kwwppwwk", ".kwwwwk.", "..kkkk.."], ["k": "#5a1f3c", "w": "#fbf6ec", "p": "#ff4fa3"])
     static let fallGlyph = Glyph(["..kk..", "..kk..", "..kk..", "kkkkkk", ".kkkk.", "..kk.."], ["k": "#d9488c"])
     /// Trust Fall's paper HUD and pads
-    private let chrome = GameChrome.paper
+    private let chrome = GameChrome.temple
 
     /// the level, the falls, who sees the traps, and a line when there's something to say
     private func hud(_ s: TrustFall.State?, _ L: TrustFall.Level, _ partner: String) -> some View {
@@ -328,10 +328,10 @@ private struct TrustBoard: View {
 
     private func controls(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 14) {
-            GamePad(glyph: GamePad.left, label: "Run left", size: 68, chrome: .paper) { memory.left = $0 }
-            GamePad(glyph: GamePad.right, label: "Run right", size: 68, chrome: .paper) { memory.right = $0 }
+            GamePad(glyph: GamePad.left, label: "Run left", size: 68, chrome: .temple) { memory.left = $0 }
+            GamePad(glyph: GamePad.right, label: "Run right", size: 68, chrome: .temple) { memory.right = $0 }
             Spacer(minLength: 8)
-            GamePad(glyph: GamePad.up, label: "Jump", size: 88, chrome: .paper) { down in if down { memory.jump = true } }
+            GamePad(glyph: GamePad.up, label: "Jump", size: 88, chrome: .temple) { down in if down { memory.jump = true } }
                 .padding(.bottom, 10)
         }
         .opacity(live ? 1 : 0.45)

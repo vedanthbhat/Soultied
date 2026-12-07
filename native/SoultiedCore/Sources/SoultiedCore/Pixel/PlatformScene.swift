@@ -160,11 +160,14 @@ public extension PlatformArt {
                 PlatformArt.paperBackdrop(b, th, camY: camY, levelH: L.height * T, clock: fr.clock)
                 PlatformArt.paperShadows(b, L, th, camY: camY, over: fr.over)
             case .classic: PlatformArt.backdrop(b, th, camY: camY, levelH: L.height * T, clock: fr.clock)
+            case .temple: PlatformArt.templeBackdrop(b, th, camY: camY, levelH: L.height * T, clock: fr.clock)
+            case .candy: PlatformArt.candyBackdrop(b, th, camY: camY, levelH: L.height * T, clock: fr.clock)
             }
             // the level's fixed tiles (and, in neon, the glow round them)
             let tl = tiles(L, th)
             blend(tl, into: b, fromRow: camY)
             if th.style == .neon { PlatformArt.neonGlows(b, L, th, camY: camY, over: fr.over, clock: fr.clock) }
+            if th.style == .temple { PlatformArt.templeGlows(b, L, th, camY: camY, over: fr.over, clock: fr.clock) }
             // what changes: in view (a tile above or below, for what pokes out)
             let r0 = Swift.max(0, camY / T - 2), r1 = Swift.min(L.height - 1, (camY + H) / T + 2)
             if r0 <= r1 {
@@ -328,12 +331,17 @@ public extension PlatformArt {
             // the bursts
             for p in fr.pops { PlatformArt.pop(b, p, camY: camY, clock: fr.clock) }
             // the rising danger, then the water, over everything below them
-            if let rise = fr.rising { PlatformArt.closing(b, edge: Int((rise * Double(S)).rounded()) - camY, clock: fr.clock) }
+            if let rise = fr.rising {
+                let edge = Int((rise * Double(S)).rounded()) - camY
+                // (in the candy factory, it's melted chocolate)
+                if th.style == .candy { PlatformArt.chocolate(b, edge: edge, clock: fr.clock) } else { PlatformArt.closing(b, edge: edge, clock: fr.clock) }
+            }
             if let w = fr.water { PlatformArt.water(b, surface: Int((w * Double(S)).rounded()) - camY, t: fr.clock, th) }
             if th.snow { PlatformArt.snowfall(b, camY: camY, clock: fr.clock) }
             // each look's finish: the arcade's scanlines, the page's darker edges
             if th.style == .neon { PlatformArt.scanlines(b) }
             if th.style == .paper { PlatformArt.paperVignette(b, th) }
+            if th.style == .temple { PlatformArt.templeShade(b, th) }
             return b
         }
 
@@ -1060,7 +1068,8 @@ public extension PlatformArt {
     /// what's closing in from below: a glowing, crackling edge, and dark under it
     static func closing(_ b: PixelBuffer, edge: Int, clock: Double) {
         if edge >= b.h + 4 { return }
-        let top = Swift.max(0, edge)
+        // (the edge can sit a few pixels under the picture, its glow still showing: then there's no dark to draw)
+        let top = Swift.min(Swift.max(0, edge), b.h)
         for y in top..<b.h {
             let d = y - edge
             let a = Swift.min(235.0, 120 + Double(d) * 6)

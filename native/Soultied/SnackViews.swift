@@ -11,13 +11,15 @@ import SoultiedCore
 struct SnackGameView: View {
     let place: PlaceModel
     var body: some View {
-        LiveHost(place: place, kind: .snack, rules: Snack(plus: place.plusOpen, start: (Launch.number("-snackHouse") ?? 1) - 1)) { session, now in
+        LiveHost(place: place, kind: .snack, rules: Snack(plus: place.allOf(.snack), start: (Launch.number("-snackHouse") ?? 1) - 1)) { session, now in
             SnackBoard(place: place, session: session, now: now)
         }
     }
 }
 
 private final class SnackMemory {
+    /// where the last swipe turned you (SnackBoard.swipe)
+    var swipeFrom: CGPoint?
     var tries = -1
     var me = Snack.Body(x: 0, y: 0)
     var want = -1
@@ -44,7 +46,6 @@ private struct SnackBoard: View {
     @State private var memory = SnackMemory()
 
     private var me: Side { place.mySeat }
-    static let down = Glyph(["kkkkkkk", ".kkkkk.", "..kkk..", "...k..."], ["k": "#fbf6ec"])
     static let heart = Glyph([".rr.rr.", "rrrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."], ["r": "#e0485f"])
     static let heartOff = Glyph([".kk.kk.", "k..k..k", "k.....k", ".k...k.", "..k.k..", "...k..."], ["k": "#ffffff"])
 
@@ -62,19 +63,18 @@ private struct SnackBoard: View {
         } content: {
             GeometryReader { g in
                 let top = max(g.safeAreaInsets.top, 44) + 64
-                let bottom = max(g.safeAreaInsets.bottom, 12) + 150
+                let bottom = max(g.safeAreaInsets.bottom, 12) + 186
                 let boardTop: CGFloat = call.map { max(top + 40, $0.maxY - g.frame(in: .global).minY + 40) } ?? top + 40
                 let scale = min(g.size.width / CGFloat(SnackArt.width), (g.size.height - boardTop - bottom) / CGFloat(SnackArt.height))
                 ZStack(alignment: .top) {
                     Color(hex: "#100e1a").ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .gesture(swipe)
                     hud(s, H, partner)
                         .padding(.top, top)
                         .padding(.trailing, call.map { $0.width + 8 } ?? 0)
                     house(s, H, scale: scale)
-                            .gesture(DragGesture(minimumDistance: 14).onEnded { v in
-                                let dx = v.translation.width, dy = v.translation.height
-                                turn(abs(dx) > abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3))
-                            })
+                            .gesture(swipe)
                         .padding(.top, boardTop)
                     if let s, s.phase == "clear", now - memory.clearAt > 600 { cleared(s).frame(maxHeight: .infinity) }
                     pads(live: session.stage(now: now) == .play && s?.phase == "play")
@@ -176,17 +176,28 @@ private struct SnackBoard: View {
 
     /* ---------- turning ---------- */
 
+    /// the arrows: a cross, the way a game controller has it
     private func pads(live: Bool) -> some View {
-        HStack(alignment: .bottom, spacing: 12) {
-            GamePad(glyph: GamePad.left, label: "Go left", size: 64) { if $0 { turn(2) } }
-            GamePad(glyph: Self.down, label: "Go down", size: 64) { if $0 { turn(1) } }
-            Spacer(minLength: 4)
-            GamePad(glyph: GamePad.up, label: "Go up", size: 64) { if $0 { turn(3) } }
-            GamePad(glyph: GamePad.right, label: "Go right", size: 64) { if $0 { turn(0) } }
-        }
-        .padding(.horizontal, 16)
-        .opacity(live ? 1 : 0.45)
-        .allowsHitTesting(live)
+        DPad(size: 168, labels: ["Go right", "Go down", "Go left", "Go up"]) { w in turn(w) }
+            .frame(maxWidth: .infinity)
+            .opacity(live ? 1 : 0.45)
+            .allowsHitTesting(live)
+    }
+
+    /// a swipe anywhere turns you: as soon as your finger's gone far enough one way, and again if it carries on
+    /// another way without lifting
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 10)
+            .onChanged { v in
+                let mem = memory
+                let from = mem.swipeFrom ?? v.startLocation
+                let dx = v.location.x - from.x, dy = v.location.y - from.y
+                guard dx * dx + dy * dy > 18 * 18 else { return }
+                let w = abs(dx) > abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3)
+                mem.swipeFrom = v.location
+                if w != mem.want { turn(w) }
+            }
+            .onEnded { _ in memory.swipeFrom = nil }
     }
 
     private func turn(_ d: Int) {
