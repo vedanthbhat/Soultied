@@ -55,6 +55,39 @@ final class TiedStart {
     }
 }
 
+/// -reel in the demo room: your climber runs up the garden wall by itself (the clips GitHub records for the reels).
+/// Each run is the floor's inputs, one a step (r/l run, R/L run and jump, J jump, . stand), counted in runs of the
+/// same; found by searching the floor with the shared code's own steps, so it lands in the doorway.
+enum TiedReel {
+    private static let runs: [String: String] = [
+        "a": "r80R1r39L1l59L1l19.20J1.29r10R1r9l30.10r10R1r19l20J1.29l10J1.9r20.20J1.29l10.10r10R1r39L1l109",
+        "b": "r20R1r39R1r39l10L1l49L1l9.10l10.20J1.19r20J1.9l10.10l10J1.19r40J1.19l20L1l9.10r20R1r9l30.10r10R1r39L1l9.10l40L1l49",
+    ]
+    private static let made: [String: [Character]] = runs.mapValues { raw in
+        var out: [Character] = []
+        var ch: Character?
+        var n = ""
+        for c in raw + "$" {
+            if c.isNumber { n.append(c); continue }
+            if let k = ch, let count = Int(n) { out += Array(repeating: k, count: count) }
+            ch = c
+            n = ""
+        }
+        return out
+    }
+
+    static func run(_ floor: Int, _ seat: Side) -> [Character]? {
+        guard Launch.reel, floor == 0 else { return nil }
+        return made[seat.rawValue]
+    }
+
+    static func input(_ run: [Character], _ i: Int) -> Tied.Input {
+        guard i >= 0, i < run.count else { return Tied.Input(dir: 0, jump: false) }
+        let c = run[i]
+        return Tied.Input(dir: c == "r" || c == "R" ? 1 : c == "l" || c == "L" ? -1 : 0, jump: c == "R" || c == "L" || c == "J")
+    }
+}
+
 /// what the tower last showed, and your own climber: kept from one frame to the next
 private final class TiedMemory {
     var floor = -1
@@ -431,7 +464,10 @@ private struct TiedBoard: View {
             let before = mem.me
             let open = Platform.gatesOpen(L, Tied.Other(x: mem.me.x, y: mem.me.y, g: mem.me.g), other)
             let env = Tied.env(f, mem.simT, gone: Platform.crumbled(mem.touched, mem.simT), stomped: stomped.union(mem.sentStomps))
-            let o = Tied.stepClimber(f, mem.me, Tied.Input(dir: mem.dir, jump: mem.jump), other, open: open, env: env)
+            // (-reel: the first floor climbs itself, step for step, for the clips GitHub records)
+            let reel = TiedReel.run(f.index, me)
+            let input = reel.map { TiedReel.input($0, Int((mem.simT / Tied.step).rounded()) - 1) } ?? Tied.Input(dir: mem.dir, jump: mem.jump)
+            let o = Tied.stepClimber(f, mem.me, input, reel == nil ? other : nil, open: open, env: env)
             mem.jump = false
             mem.me = o.c
             mem.acc -= Tied.step

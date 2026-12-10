@@ -82,6 +82,9 @@ enum Launch {
     /// -trapShot   Trap Swap for the screenshots: your traps set by themselves, and in the race you start partway up
     /// with the closing edge held a little way below you
     static var trapShot: Bool { args.contains("-trapShot") }
+    /// -reel   the demo room plays itself for a few seconds, for the clips GitHub records for the reels: Tied's first
+    /// floor climbs itself, today's letter answers itself card by card, and Decorate tries pieces on
+    static var reel: Bool { args.contains("-reel") }
     /// -trustLevel 2   Trust Fall starts on that level (the screenshots)
     static var trustLevel: Int? { value("-trustLevel").flatMap { Int($0) } }
     /// -christmas   Christmas in the room out of season (the screenshots)

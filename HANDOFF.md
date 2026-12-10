@@ -42,6 +42,15 @@ the website catches up later):
 
 ## What changed
 
+Claude, 10 Dec:
+
+- **Reel clips:** CI now records short screen videos of the demo room (step "Record the reel clips", kept in
+  `native-shots/clips/`: watch, tied, letters, decor, home, play, halfway, trapswap). The `-reel` launch flag makes
+  the demo room play itself: Tied's first floor climbs itself (`TiedReel` in TiedViews.swift: a run of inputs per
+  seat, found by searching the floor with SoultiedCore's own steps; it ends standing in the doorway), today's letter
+  answers itself card by card (`LetterFlowView.answerItself`), and Decorate tries pieces on (`DecorView.tryThingsOn`).
+  Only in the demo room with `-reel`; nothing changes for anyone else.
+
 Claude, 7 Dec:
 
 - **Meet Me Halfway, the stuck level:** meeting only counted if the host knew where both of you were, and a level

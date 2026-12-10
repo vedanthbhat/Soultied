@@ -28,6 +28,13 @@ for sub in ('appstore', os.path.join('appstore', 'raw')):
         for png in store:
             shutil.copy(png, os.path.join(out, sub, os.path.basename(png)))
 
+# the reel clips (screen recordings of the demo room playing itself)
+clips = sorted(glob.glob(os.path.join(tmp, 'clips', '*.mp4')))
+if clips:
+    os.makedirs(os.path.join(out, 'clips'), exist_ok=True)
+    for mp4 in clips:
+        shutil.copy(mp4, os.path.join(out, 'clips', os.path.basename(mp4)))
+
 # the shared code's tests (the end of the log), and the build's errors and warnings (each once)
 core = os.path.join(tmp, 'core.log')
 if os.path.exists(core):

@@ -354,6 +354,40 @@ jobs:
           "$RUNNER_TEMP/frames-venv/bin/python" scripts/appstore-frames.py "$raw" "$RUNNER_TEMP/appstore"
           ls -la "$RUNNER_TEMP/appstore" "$raw"
 
+      # Short screen recordings for the reels (native-shots/clips/): the demo room playing itself with -reel (Tied's
+      # first floor climbs itself, today's letter answers itself, Decorate tries pieces on)
+      - name: Record the reel clips
+        if: steps.shots.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -x
+          dev="${{ steps.shots.outputs.dev }}"
+          xcrun simctl boot "$dev" || true
+          xcrun simctl bootstatus "$dev" -b
+          xcrun simctl status_bar "$dev" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
+          mkdir -p "$RUNNER_TEMP/clips"
+          clip() {
+            name=$1; secs=$2; shift 2
+            xcrun simctl terminate "$dev" app.soultied.ios 2>/dev/null || true
+            xcrun simctl launch "$dev" app.soultied.ios -noIntro "$@"
+            sleep 2
+            xcrun simctl io "$dev" recordVideo --codec=h264 --force "$RUNNER_TEMP/clips/$name.mp4" &
+            rec=$!
+            sleep "$secs"
+            kill -INT "$rec"
+            wait "$rec" || true
+          }
+          clip watch 14 -demo -tab watch -service youtube -watch aqz-KE-bpKQ -christmas
+          clip tied 18 -demo -game tied -invite -reel -christmas
+          clip letters 16 -demo -tab letters -reel -christmas
+          clip decor 14 -demo -open decor -reel -christmas
+          clip home 9 -demo -tab home -christmas
+          clip play 7 -demo -tab play -christmas
+          clip halfway 10 -demo -game halfway -invite -christmas
+          clip trapswap 10 -demo -game trapswap -invite -trapShot -christmas
+          ls -la "$RUNNER_TEMP/clips"
+          xcrun simctl shutdown "$dev" || true
+
       # (not when a newer push stopped this run: its empty page would replace the last good one)
       - name: Keep the screenshots and the build's messages (on the native-shots branch)
         if: ${{ !cancelled() }}

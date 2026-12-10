@@ -433,6 +433,24 @@ struct DecorView: View {
             }
         }
         .background(Color.paper)
+        .task { await tryThingsOn() }
+    }
+
+    /// -reel in the demo room: a few pieces tried on in the room, one after another (the clips GitHub records)
+    private func tryThingsOn() async {
+        guard Launch.reel, place.isDemo else { return }
+        try? await Task.sleep(nanoseconds: 4_000_000_000)
+        let picks: [(SlotId, Int)] = [(.couch, 1), (.couch, 3), (.wall, 3), (.wall, 1), (.rug, 2), (.plant, 2)]
+        for (s, i) in picks {
+            let items = Catalogue.items(in: s)
+            guard i < items.count else { continue }
+            Haptics.tap()
+            withAnimation(.easeOut(duration: 0.2)) {
+                slot = s
+                trying = items[i]
+            }
+            try? await Task.sleep(nanoseconds: 1_300_000_000)
+        }
     }
 
     private func ask(_ item: DecorItem) {

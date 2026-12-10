@@ -173,9 +173,31 @@ struct LetterFlowView: View {
         .onAppear {
             if step < 0 { go(at) }
         }
+        .task { await answerItself() }
         // (they seal theirs while you're looking yours over: open it now)
         .onChange(of: partnerSealed) { _, sealed in
             if sealed, step >= cards.count { openNow() }
+        }
+    }
+
+    /// -reel in the demo room: today's letter answers itself, a card at a time (the clips GitHub records)
+    private func answerItself() async {
+        guard Launch.reel, place.isDemo, kind == .daily else { return }
+        try? await Task.sleep(nanoseconds: 4_500_000_000)
+        for _ in 0..<16 {
+            let cards = self.cards
+            let at = step < 0 ? (cards.firstIndex { !Cards.isAnswered($0, answers[$0.id]) } ?? cards.count) : step
+            guard at < cards.count else { break }
+            let c = cards[at]
+            if c.style == .open {
+                aloud(c)
+            } else if answers[c.id] == nil || guessing(c) {
+                let n = c.style == .likely ? 2 : Swift.max(1, c.options.count)
+                choose(c, (at + 1) % n)
+            } else {
+                go(at + 1)
+            }
+            try? await Task.sleep(nanoseconds: 1_250_000_000)
         }
     }
 
