@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soultied for iPhone</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="description" content="Soultied: a cozy little place for long-distance couples. Watch together in sync, play tiny games for two, answer the day's questions. Free on the App Store.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Soultied">
+<meta property="og:title" content="Soultied for iPhone">
+<meta property="og:description" content="A cozy little place for long-distance couples. Free on the App Store.">
+<meta name="apple-itunes-app" content="app-id=6836223812">
+<!-- the ads (and anyone) land here, then go straight on to the App Store -->
+<meta http-equiv="refresh" content="1; url=https://apps.apple.com/app/soultied/id6836223812">
+<style>
+@font-face { font-family: 'Pixelify Sans'; src: url('/fonts/PixelifySans-Variable.ttf') format('truetype'); font-weight: 400 700; font-display: block; }
+:root { --ink: #2b1e1c; --ink-soft: #3a2a26; --muted: #7a5a48; --paper: #f4e8d0; --bg: #f7ebd4; --terracotta: #b8674f; --terracotta-dark: #8f4b3a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink-soft); font: 18px/1.5 'Pixelify Sans', ui-sans-serif, system-ui, sans-serif; font-variant-ligatures: none; }
+main { max-width: 520px; margin: 0 auto; padding: 48px 16px 64px; }
+.card { background: var(--paper); border: 3px solid var(--ink); box-shadow: 6px 6px 0 rgba(43, 30, 28, 0.22); padding: 26px; display: flex; flex-direction: column; gap: 14px; text-align: center; align-items: center; }
+h1 { margin: 0; font-size: 30px; color: var(--ink); }
+p { margin: 0; color: var(--muted); }
+a.btn { display: inline-block; background: var(--terracotta); color: #fff; border: 3px solid var(--ink); padding: 10px 18px; text-decoration: none; font-weight: 700; box-shadow: 4px 4px 0 rgba(43, 30, 28, 0.3); }
+a.btn:hover { background: var(--terracotta-dark); }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1>Soultied for iPhone</h1>
+    <p>A cozy little place for long-distance couples. Opening the App Store…</p>
+    <a class="btn" id="go" href="https://apps.apple.com/app/soultied/id6836223812">Get it on the App Store</a>
+  </div>
+</main>
+<script>
+  // (keep any ad tags on the way through, so App Store Connect can see where people came from)
+  var q = location.search.slice(1).split('&').filter(function (p) { return /^(utm_|ct=|pt=)/.test(p); });
+  var to = 'https://apps.apple.com/app/soultied/id6836223812' + (q.length ? '?' + q.join('&') : '');
+  document.getElementById('go').href = to;
+  setTimeout(function () { location.replace(to); }, 400);
+</script>
+</body>
+</html>

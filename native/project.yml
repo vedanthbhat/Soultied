@@ -16,6 +16,8 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     # the app's bundle id; its home-screen widgets are this + .widget, and the keychain group they share is this + .shared
     APP_BUNDLE_ID: app.soultied.ios
+    # the Soultied Meta app's client token (Meta for Developers › App settings › Advanced); public by design
+    FACEBOOK_CLIENT_TOKEN: "2ab6d0a23b1dc58cf69ec485e44a9a77"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
 
 packages:
@@ -27,6 +29,12 @@ packages:
   GoogleSignIn:
     url: https://github.com/google/GoogleSignIn-iOS
     from: "10.0.0"
+  # Meta's SDK, only its core: it tells Meta that an Instagram ad led to an install, so App Installs ads can run
+  # (FacebookSDK.swift). No login, no tracking prompt (so tracking reads as off); Meta counts installs
+  # through Apple's SKAdNetwork and its own Aggregated Event Measurement.
+  Facebook:
+    url: https://github.com/facebook/facebook-ios-sdk
+    from: "19.0.0"
 
 targets:
   Soultied:
@@ -98,6 +106,17 @@ targets:
         NSPhotoLibraryUsageDescription: So you can put your photos on your shared wall.
         # (asked for by "Connect Apple Music" for Our song; without it iOS closes the app at that tap)
         NSAppleMusicUsageDescription: So the two of you can play your song together, each from your own Apple Music.
+        # Meta's SDK (FacebookSDK.swift): the Soultied app in Meta for Developers (app id 1742338013897166).
+        # The client token is the app's public token, meant to ship inside the app.
+        FacebookAppID: "1742338013897166"
+        FacebookClientToken: $(FACEBOOK_CLIENT_TOKEN)
+        FacebookDisplayName: Soultied
+        FacebookAutoLogAppEventsEnabled: true
+        FacebookAdvertiserIDCollectionEnabled: false
+        # Apple's install attribution for Meta's ads (SKAdNetwork ids from Meta's docs)
+        SKAdNetworkItems:
+          - SKAdNetworkIdentifier: v9wttpbfk9.skadnetwork
+          - SKAdNetworkIdentifier: n38lu8286q.skadnetwork
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
@@ -118,6 +137,9 @@ targets:
         product: FirebaseMessaging
       - package: GoogleSignIn
         product: GoogleSignIn
+      # Meta's SDK, for App Installs ads (FacebookSDK.swift)
+      - package: Facebook
+        product: FacebookCore
       # the home-screen widgets, inside the app
       - target: SoultiedWidget
 
