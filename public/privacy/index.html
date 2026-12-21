@@ -47,9 +47,9 @@ footer { display: flex; gap: 8px 18px; flex-wrap: wrap; justify-content: center;
 <a class="home" href="/">← Soultied</a>
 <article class="card">
 <h1>Soultied privacy policy</h1>
-<p class="date">Last updated: 16 November 2026</p>
+<p class="date">Last updated: 21 December 2026</p>
 <p>Soultied is a small shared place online for two people in a long-distance relationship, plus a browser extension for watching Netflix and Prime Video together. This page explains what each part handles, where it goes, and how to delete it. It is written by the person who builds Soultied, Vedanth Bhat. Questions or requests: <a href="mailto:hello@soultied.app">hello@soultied.app</a>.</p>
-<p>The short version: what you put in your private Soultied place is shared with your person. There are no ads and nothing is sold. Optional analytics on the public watch-party information pages are explained below; your private place, letters, chats and Plus purchases are excluded.</p>
+<p>The short version: what you put in your private Soultied place is shared with your person. There are no ads in Soultied and nothing is sold. Optional analytics on the public watch-party information pages are explained below; your private place, letters, chats and Plus purchases are excluded. The iPhone app tells Meta when it is installed and opened, so Soultied can count what its Instagram ads bring in; that is explained below too.</p>
 <h2 id="website-analytics">Optional analytics on public pages</h2>
 <p>If you choose “Allow analytics”, we use Microsoft Clarity on the public <code>/watch/</code> information pages to understand visits, clicks, scrolling and usability problems through heatmaps and session recordings. Clarity receives usage data, device and browser information, and uses analytics cookies. Its advertising-storage consent is set to denied. The Clarity script does not load before you agree, or after you choose “No thanks”.</p>
 <p>This installation excludes the private app at the homepage, the join flow, the Plus pricing and purchase pages, the browser extension, and URLs containing query parameters or fragments. We do not send account names, email addresses, letters, chats, invite codes or payment details as analytics identifiers or custom events. You can change your choice with “Analytics preferences” at the bottom of a public watch-party information page. Your choice is stored in this browser.</p>
@@ -87,6 +87,15 @@ footer { display: flex; gap: 8px 18px; flex-wrap: wrap; justify-content: center;
 <p><strong>On your computer.</strong> The extension keeps your code and its end date in its storage, and the Plus page remembers codes bought in that browser in its local storage.</p>
 <p><strong>In the iPhone app.</strong> Plus in the app is bought from Apple, through the App Store; Apple handles the payment under its own privacy policy, and Soultied never sees your payment details or Apple ID. When you subscribe or your subscription renews, the app sends Soultied's server Apple's signed receipt for it. The server checks Apple's signature, then stores in Cloud Firestore: which plan it is, its transaction numbers, when it ends, and which place and account it belongs to, so Plus is on for both of you. Apple also tells Soultied's server when a subscription renews, is cancelled or is refunded.</p>
 <p><strong>Movie nights.</strong> Without Plus, Netflix and Prime Video together are free three nights a month. Your place keeps the dates of those nights (just the dates) to count them.</p>
+<h2 id="meta">Meta, in the iPhone app</h2>
+<p>Soultied advertises on Instagram. So that Meta can count how many people install and open the app after seeing an ad, the iPhone app includes Meta's SDK (the Facebook SDK for iOS). It sends Meta:</p>
+<ul>
+  <li>that the app was installed, and each time it's opened</li>
+  <li>when you buy or renew Plus in the app: which plan, its price and currency</li>
+  <li>basic details about the device and the app, such as the iPhone model, iOS version, screen size, language and time zone, the app's version, and your IP address</li>
+  <li>an ID the SDK makes up for this install of the app</li>
+</ul>
+<p>It doesn't send your name, your email address, or anything from your place: letters, notes, photos, doodles, chats, calls and games stay out of it. There's no Facebook sign-in. The app never asks to track you across other companies' apps and websites, and Meta's collection of the advertising identifier is switched off, so the SDK can't read it. Meta measures the ads with Apple's SKAdNetwork and its own Aggregated Event Measurement, which report installs back as totals. Meta handles this data under the <a href="https://www.facebook.com/privacy/policy/">Meta Privacy Policy</a>. The website and the browser extension don't use Meta's SDK.</p>
 <h2>Who else sees your data</h2>
 <ul>
   <li><strong>Your person</strong>, who shares your place or your watch party. A watch party's link shows whoever opens it who started it and what's on.</li>
@@ -94,7 +103,8 @@ footer { display: flex; gap: 8px 18px; flex-wrap: wrap; justify-content: center;
   <li><strong>Razorpay</strong> (in India) and <strong>Dodo Payments</strong> (everywhere else) process Plus payments, as described above.</li>
   <li><strong>GitHub</strong> hosts the website (GitHub Pages), and <strong>Google Fonts</strong> serves its font. Like any web host, they receive your IP address and browser details when the page loads.</li>
   <li><strong>Microsoft Clarity</strong> processes optional analytics on the public pages when you opt in; <strong>Shipped.money</strong> reads the dashboard aggregates for course launch tracking, as described above.</li>
-  <li><strong>Other uses.</strong> Soultied does not sell or rent your data, does not use it for advertising, and does not use it to decide on credit or lending. Data is shared with the service providers described on this page to operate and improve Soultied.</li>
+  <li><strong>Meta</strong> receives installs, opens and Plus purchases from the iPhone app, to measure Soultied's Instagram ads, as described above.</li>
+  <li><strong>Other uses.</strong> Soultied does not sell or rent your data, does not use it to show you ads or to target ads at you, and does not use it to decide on credit or lending. The one advertising use is measuring Soultied's own Instagram ads through Meta, as described above. Data is shared with the service providers described on this page to operate and improve Soultied.</li>
 </ul>
 <h2>Deleting your data</h2>
 <ul>
