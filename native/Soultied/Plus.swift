@@ -217,6 +217,26 @@ struct PlusReason: Identifiable {
         line: "Netflix and Prime Video together are free \(PlusRules.freeNights) nights a month. Plus has every night, for both of you."
     )
     static let hot = PlusReason(title: "The bolder cards are in Plus", line: "The flirty After dark questions are free. Plus adds the bolder ones, once you’ve both said you’re in.")
+    /// the place's free week has just ended (FreeWeekEnd)
+    static let weekOver = PlusReason(
+        title: "Your free week of Plus is over",
+        line: "Hope you two had fun. You’re on the free version now: \(PlusRules.freeGames.count) games, \(PlusRules.freeNights) movie nights a month. Keep everything with Plus, for both of you."
+    )
+}
+
+/// The first week of every place is Plus, free (Place.freeWeekMs). When it ends without anyone getting Plus, the
+/// Plus sheet comes up once to say so, the next time either of you opens the app in the fortnight after.
+enum FreeWeekEnd {
+    @MainActor
+    static func check(_ place: PlaceModel) {
+        guard !place.isDemo, place.plusForSale, !place.paidPlus, let until = place.freeWeekUntil else { return }
+        let now = Values.nowMs()
+        guard now > until, now < until + 14 * 24 * 60 * 60 * 1000 else { return }
+        let key = "freeWeekEnded.\(place.sid)"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        PlusGate.shared.show(.weekOver)
+    }
 }
 
 /// "That's in Plus": any screen under the tabs can ask for the Plus sheet
@@ -493,20 +513,23 @@ struct PlusSheet: View {
     /// pinned under the rest, so it's always in view: the plan, the button, the price, and a way on or out
     private var bar: some View {
         VStack(spacing: 8) {
-            if place.hasPlus { on } else { plans }
+            if place.paidPlus { on } else {
+                if place.onFreeWeek { freeWeek }
+                plans
+            }
             if let problem = store.problem {
                 Text(problem).font(.pxSmall).foregroundStyle(Color.terracottaD).fixedSize(horizontal: false, vertical: true)
             }
             if let next = continueOnboarding {
-                Button(place.hasPlus ? "Continue" : "Continue with the free version") { next() }
-                    .buttonStyle(.px(.paper, small: true, wide: true))
+                Button(place.paidPlus ? "Continue" : place.onFreeWeek ? "Start my free week" : "Continue with the free version") { next() }
+                    .buttonStyle(.px(place.onFreeWeek ? .sage : .paper, small: true, wide: true))
                 if !place.hasPlus {
                     Text("No hard feelings. Spoiler alert: Plus is so much more fun ;)").font(.pxTiny).foregroundStyle(Color.muted)
                 }
             }
             HStack(spacing: 14) {
                 if continueOnboarding == nil {
-                    Button(store.thanks || place.hasPlus ? "Lovely" : "Not now") { dismiss() }
+                    Button(store.thanks || place.paidPlus ? "Lovely" : "Not now") { dismiss() }
                         .font(.px(14, 700)).foregroundStyle(Color.inkSoft)
                 }
                 Spacer(minLength: 0)
@@ -707,6 +730,22 @@ struct PlusSheet: View {
         .accessibilityAddTraits(picked ? .isSelected : [])
     }
 
+    /// the place's free week: everything's on, nothing to pay, and when it ends
+    private var freeWeek: some View {
+        HStack(alignment: .top, spacing: 8) {
+            GlyphView(glyph: Icons.check, scale: 3)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Your free week: everything’s on").font(.px(16, 700)).foregroundStyle(Color.sageD)
+                Text(freeWeekLine).font(.pxSmall).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var freeWeekLine: String {
+        let end = place.freeWeekUntil.map { Date(timeIntervalSince1970: $0 / 1000).formatted(.dateTime.weekday(.wide).day().month(.wide)) } ?? "the end of the week"
+        return "For both of you, no card needed, until \(end). Then it’s the free version, unless you keep Plus."
+    }
+
     /// Plus is on: until when, and a way to manage an App Store subscription
     private var on: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -743,9 +782,12 @@ struct PlusCardView: View {
             HStack {
                 Text("Soultied Plus").font(.pxHeading).foregroundStyle(Color.inkSoft)
                 Spacer()
-                if place.hasPlus { PixelTag(text: "On") }
+                if place.paidPlus { PixelTag(text: "On") } else if place.onFreeWeek { PixelTag(text: "Free week") }
             }
-            if place.hasPlus, let until = place.plusUntil {
+            if place.onFreeWeek, let until = place.freeWeekUntil {
+                Text("Your first week is on us: every movie night, cameras and voice, every game and escape room, Our song and the bolder After dark questions, for you both until \(Date(timeIntervalSince1970: until / 1000).formatted(date: .abbreviated, time: .omitted)). No card needed. Then it’s the free version, unless one of you keeps Plus.")
+                    .font(.pxSmall).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+            } else if place.paidPlus, let until = place.plusUntil {
                 Text("Every movie night, cameras and voice, every game and escape room, Our song, the bolder After dark questions and extra stitches for decor: on for you both until \(Date(timeIntervalSince1970: until / 1000).formatted(date: .abbreviated, time: .omitted)).")
                     .font(.pxSmall).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
             } else {
@@ -756,8 +798,8 @@ struct PlusCardView: View {
                     Text("\(n.left) of \(PlusRules.freeNights) free movie nights left this month.").font(.pxTiny).foregroundStyle(Color.muted)
                 }
             }
-            Button(place.hasPlus ? "See Plus" : "Get Soultied Plus") { PlusGate.shared.show(.plain) }
-                .buttonStyle(.px(place.hasPlus ? .paper : .terracotta, small: true, wide: true))
+            Button(place.paidPlus ? "See Plus" : place.onFreeWeek ? "Keep Plus after the week" : "Get Soultied Plus") { PlusGate.shared.show(.plain) }
+                .buttonStyle(.px(place.paidPlus ? .paper : .terracotta, small: true, wide: true))
         }
         .pxCard()
     }

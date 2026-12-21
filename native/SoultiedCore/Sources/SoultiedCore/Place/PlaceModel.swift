@@ -1061,8 +1061,14 @@ public final class PlaceModel {
 
     /* ---------- Soultied Plus ---------- */
 
-    /// this place has Soultied Plus (bought by either of you, on the App Store or the website)
+    /// this place has Soultied Plus (bought by either of you, on the App Store or the website, or its free week)
     public var hasPlus: Bool { space?.hasPlus ?? false }
+    /// Plus that's been paid for
+    public var paidPlus: Bool { space?.paidPlus ?? false }
+    /// the place's first week, when everything's open without paying (Place.freeWeekMs)
+    public var onFreeWeek: Bool { space?.onFreeWeek ?? false }
+    /// when the free week ends (ms)
+    public var freeWeekUntil: Double? { space?.freeWeekUntil }
     /// when it runs to (ms), if it has it
     public var plusUntil: Double? { space?.plusUntil }
     /// Plus can be bought here (the App Store's plans have loaded): until then nothing's locked
@@ -1103,7 +1109,8 @@ public final class PlaceModel {
         func has(_ k: String) -> Bool { d.earned[k] != nil || earnSent.contains(k) }
         var credits: [(String, Int, String)] = []
         if !has(DecorDoc.earnWelcome) { credits.append((DecorDoc.earnWelcome, Catalogue.welcomeGift(couch.together.count), "welcome")) }
-        if hasPlus && !has(PlusRules.bonusKey(today)) { credits.append((PlusRules.bonusKey(today), PlusRules.bonusStitches, "this month’s Soultied Plus stitches")) }
+        // (paid Plus only: the free week opens everything, but the month's stitches stay a Plus gift)
+        if paidPlus && !has(PlusRules.bonusKey(today)) { credits.append((PlusRules.bonusKey(today), PlusRules.bonusStitches, "this month’s Soultied Plus stitches")) }
         if partnerHere {
             let v = DecorDoc.earnVisit(today, me)
             if !has(v) { credits.append((v, Catalogue.visit, "you showed up")) }

@@ -23,6 +23,32 @@ final class PlusTests: XCTestCase {
         XCTAssertEqual(PlusRules.bonusKey("2026-11-11"), "plus-2026-11")
     }
 
+    /// every new place's first week is Plus, free; paid Plus outlasts it; a place without a date gets none
+    func testFreeWeek() {
+        let day = 24 * 60 * 60 * 1000.0
+        func place(madeDaysAgo d: Double?, paidFor p: Double? = nil) -> SpaceDoc {
+            var doc: Doc = ["id": "s1", "creatorId": "a", "members": ["a"]]
+            if let d { doc["createdAt"] = Values.iso(Date(timeIntervalSince1970: (Values.nowMs() - d * day) / 1000)) }
+            if let p { doc["plus"] = ["until": Values.nowMs() + p * day] as Doc }
+            return SpaceDoc(doc)!
+        }
+        let fresh = place(madeDaysAgo: 2)
+        XCTAssertTrue(fresh.onFreeWeek)
+        XCTAssertTrue(fresh.hasPlus)
+        XCTAssertFalse(fresh.paidPlus)
+        XCTAssertEqual(fresh.freeWeekUntil! - fresh.createdMs!, 7 * day)
+        let over = place(madeDaysAgo: 8)
+        XCTAssertFalse(over.onFreeWeek)
+        XCTAssertFalse(over.hasPlus)
+        let paid = place(madeDaysAgo: 2, paidFor: 30)
+        XCTAssertTrue(paid.paidPlus)
+        XCTAssertFalse(paid.onFreeWeek)
+        XCTAssertTrue(paid.hasPlus)
+        let undated = place(madeDaysAgo: nil)
+        XCTAssertNil(undated.freeWeekUntil)
+        XCTAssertFalse(undated.hasPlus)
+    }
+
     func testNights() {
         var d = PlusDoc(["nights": ["2026-11": ["2026-11-01": true, "2026-11-03": true, "2026-11-04": false], "2026-10": ["2026-10-30": true]]] as Doc)
         XCTAssertEqual(d.used("2026-11"), 2)

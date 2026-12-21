@@ -357,8 +357,11 @@ jobs:
       # Short screen recordings for the reels (native-shots/clips/): the demo room playing itself with -reel (Tied's
       # first floor climbs itself, today's letter answers itself, Decorate tries pieces on)
       - name: Record the reel clips
-        if: steps.shots.outcome == 'success'
+        # (not on a run that goes to TestFlight, and never longer than 12 minutes: on 19 Dec it hung until the
+        # job's two hours ran out, before the build could be sent)
+        if: steps.shots.outcome == 'success' && env.SEND != 'true'
         continue-on-error: true
+        timeout-minutes: 12
         run: |
           set -x
           dev="${{ steps.shots.outputs.dev }}"

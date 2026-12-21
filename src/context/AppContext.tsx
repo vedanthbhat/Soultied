@@ -159,7 +159,14 @@ interface AppContextType {
   addActivity: (a: Omit<ActivityItem, 'id' | 'timestamp'>) => void;
   /** Soultied Plus for this place: cameras and voice for both of you (until then, ms; 0 if none) */
   plusUntil: number;
+  /** Plus is on: paid for, or the place's free first week */
   hasPlus: boolean;
+  /** Plus that's been paid for (or added with a code) */
+  paidPlus: boolean;
+  /** the place's first week: everything's open, nothing to pay (FREE_WEEK_MS) */
+  onFreeWeek: boolean;
+  /** when the free week ends (ms; 0 if this place has none) */
+  freeWeekUntil: number;
   /** add a Plus code to this place */
   redeemPlus: (code: string) => Promise<PlusReply>;
 }
@@ -167,6 +174,9 @@ interface AppContextType {
 export type LiveTopic = 'watch' | 'karaoke' | 'escape' | 'stream' | 'doodle' | 'play';
 
 const AppContext = createContext<AppContextType | null>(null);
+
+/** a new place's first week of Plus, free */
+export const FREE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 const STORAGE_KEY = 'soultied_state_v2';
 const LEGACY_KEY = 'thread_and_bean_state_v1';
@@ -476,7 +486,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const t = window.setTimeout(() => setPlusTick((n) => n + 1), left + 500);
     return () => window.clearTimeout(t);
   }, [plusUntil]);
-  const hasPlus = plusUntil > Date.now();
+  // Every new place gets its first week of Plus free, with no payment asked for (the iPhone app does the same,
+  // SpaceDoc.freeWeekMs): it counts from when the place was made.
+  const madeAt = cloudMode ? Date.parse(cloudData.space?.createdAt ?? '') : NaN;
+  const freeWeekUntil = Number.isFinite(madeAt) ? madeAt + FREE_WEEK_MS : 0;
+  useEffect(() => {
+    // notice the moment the free week ends
+    const left = freeWeekUntil - Date.now();
+    if (left <= 0 || left > 2 ** 31 - 1) return;
+    const t = window.setTimeout(() => setPlusTick((n) => n + 1), left + 500);
+    return () => window.clearTimeout(t);
+  }, [freeWeekUntil]);
+  const paidPlus = plusUntil > Date.now();
+  const onFreeWeek = !paidPlus && freeWeekUntil > Date.now();
+  const hasPlus = paidPlus || onFreeWeek;
 
   /** Firestore + ids, when this place lives online. */
   const online = () => {
@@ -1108,6 +1131,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addActivity,
         plusUntil,
         hasPlus,
+        paidPlus,
+        onFreeWeek,
+        freeWeekUntil,
         redeemPlus: async (code: string) => {
           const o = online();
           if (!o) return { ok: false, error: 'failed' } as PlusReply;

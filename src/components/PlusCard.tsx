@@ -15,7 +15,7 @@ export const PlusCard: React.FC<{ onClose?: () => void; className?: string; head
   heading = 'See and hear each other',
   blurb = 'Cameras and voice come with Soultied Plus: here in your place, and on Netflix, Prime Video and the other streaming sites. One of you having it covers you both.',
 }) => {
-  const { redeemPlus, hasPlus, plusUntil, demo, cloudMode } = useApp();
+  const { redeemPlus, paidPlus, onFreeWeek, freeWeekUntil, plusUntil, demo, cloudMode } = useApp();
   const [typing, setTyping] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,7 +30,7 @@ export const PlusCard: React.FC<{ onClose?: () => void; className?: string; head
     if (!res.ok) setError(plusError(res.error));
   };
 
-  if (hasPlus)
+  if (paidPlus)
     return (
       <div className={`px-box px-shadow px-pop p-4 flex flex-col gap-2 ${className}`} role="status">
         <strong className="text-lg">Soultied Plus is on</strong>
@@ -56,6 +56,12 @@ export const PlusCard: React.FC<{ onClose?: () => void; className?: string; head
         )}
       </div>
       <p className="m-0 text-sm leading-snug">{blurb}</p>
+      {onFreeWeek && (
+        <p className="m-0 text-sm leading-snug" role="status">
+          <strong>Your free week:</strong> everything’s on for you both until {day(freeWeekUntil)}, no card needed. Then it’s
+          the free version, unless one of you keeps Plus.
+        </p>
+      )}
       {demo || !cloudMode ? (
         <p className="m-0 text-sm text-[var(--muted)]">In your own place, either of you can add it.</p>
       ) : inApp() ? (

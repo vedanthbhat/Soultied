@@ -76,7 +76,7 @@ struct AboutSheet: View {
     ]
 
     var body: some View {
-        if atPlus && (!place.hasPlus || Launch.args.contains("-aboutPlus")) {
+        if atPlus && (!place.paidPlus || Launch.args.contains("-aboutPlus")) {
             PlusSheet(place: place, onboardingLine: plusLine, continueOnboarding: done)
         } else {
             howFar
@@ -170,7 +170,7 @@ struct AboutSheet: View {
         // (the rest of the questions start on Home tomorrow)
         UserDefaults.standard.set(Day.today(Date()), forKey: QuickAskCard.dayKey)
         Haptics.select()
-        if place.hasPlus { done() } else { withAnimation(.easeOut(duration: 0.25)) { atPlus = true } }
+        if place.paidPlus { done() } else { withAnimation(.easeOut(duration: 0.25)) { atPlus = true } }
     }
 
     private var plusLine: String {

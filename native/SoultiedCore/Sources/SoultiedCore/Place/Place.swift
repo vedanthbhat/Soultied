@@ -27,6 +27,8 @@ public struct SpaceDoc: Sendable, Equatable {
     public var members: [String]
     /// Soultied Plus: until when (ms), if the place has it
     public var plusUntil: Double?
+    /// when the place was made (ms), if its document says: its free week counts from here
+    public var createdMs: Double?
 
     public init?(_ d: Doc?, millis: (Any?) -> Double? = { Values.num($0) }) {
         guard let d, let id = d.str("id") else { return nil }
@@ -41,6 +43,7 @@ public struct SpaceDoc: Sendable, Equatable {
         togetherSince = d.str("togetherSince").flatMap { isDayKey($0) ? $0 : nil }
         timezone = d.str("timezone") ?? TimeZone.current.identifier
         createdAt = d.str("createdAt") ?? Values.isoNow()
+        createdMs = Values.date(d.str("createdAt")).map { $0.timeIntervalSince1970 * 1000 }
         members = d.list("members").compactMap { $0 as? String }
         plusUntil = (d["plus"] as? Doc).flatMap { millis($0["until"]) }
     }
@@ -53,7 +56,16 @@ public struct SpaceDoc: Sendable, Equatable {
         return members.first { $0 != me } ?? (creatorId == me ? nil : creatorId)
     }
 
-    public var hasPlus: Bool { (plusUntil ?? 0) > Values.nowMs() }
+    /// Every new place gets its first week of Plus free, with no payment asked for: everything's open while you
+    /// settle in, then it's the free version unless one of you gets Plus (the website does the same, AppContext).
+    public static let freeWeekMs: Double = 7 * 24 * 60 * 60 * 1000
+    /// when the free week ends (ms), or nil for a place that doesn't say when it was made
+    public var freeWeekUntil: Double? { createdMs.map { $0 + Self.freeWeekMs } }
+    /// Plus that's been paid for (the App Store, the website, or a code)
+    public var paidPlus: Bool { (plusUntil ?? 0) > Values.nowMs() }
+    /// in the free week, without paid Plus
+    public var onFreeWeek: Bool { !paidPlus && (freeWeekUntil ?? 0) > Values.nowMs() }
+    public var hasPlus: Bool { paidPlus || onFreeWeek }
 }
 
 public struct MemberDoc: Sendable, Equatable {

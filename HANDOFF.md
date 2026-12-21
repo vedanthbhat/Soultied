@@ -42,6 +42,19 @@ the website catches up later):
 
 ## What changed
 
+Claude, 21 Dec:
+
+- **Free week of Plus for every new place** (Vedanth's idea, like Fitbit's): the place's first 7 days have
+  everything open, no payment details asked for, then it's the free version unless one of you gets Plus.
+  Worked out from the place's `createdAt` on both sides (SpaceDoc `freeWeekUntil` / `paidPlus` / `onFreeWeek`;
+  the website's AppContext, `FREE_WEEK_MS`), so nothing new is written. The month's bonus stitches stay for paid
+  Plus. The Plus sheet says "Your free week: everything's on" above the plans, onboarding's last step says
+  "Start my free week", Us shows a "Free week" tag, and when the week ends without Plus the sheet comes up once
+  (`FreeWeekEnd`, Plus.swift). The browser extension's own Plus check (party docs) doesn't know about it yet.
+- **Meta's SDK** (FacebookSDK.swift, project.yml): App Installs ads need it. Run #108 built fine but the reel
+  clips step hung for two hours; that step is now skipped on TestFlight runs and stopped after 12 minutes.
+- **soultied.app/ios** forwards to the App Store listing (for Instagram ads that can't link to the App Store).
+
 Claude, 10 Dec:
 
 - **Reel clips:** CI now records short screen videos of the demo room (step "Record the reel clips", kept in

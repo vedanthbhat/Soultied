@@ -148,6 +148,11 @@ struct MainView: View {
             }
             openFromPush()
             if Launch.plus { PlusGate.shared.reason = .plain }
+            // the free week just ended: say so, once (Plus.swift)
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(4))
+                FreeWeekEnd.check(place)
+            }
             if Launch.demo && Launch.record { place.playRecord() }
             if Launch.demo, let s = Launch.song { _ = place.playSong(s) }
         }
