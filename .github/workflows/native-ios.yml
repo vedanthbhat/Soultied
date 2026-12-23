@@ -9,9 +9,12 @@
 #
 # A build goes to TestFlight when it's asked for: Actions > Soultied for iPhone (native) > Run workflow with
 # "Send it to TestFlight" ticked, or a push whose commit message has [testflight] in it. Its build number is 1000
-# plus the run's number (above the web-shell app's builds). It uses the App Store Connect key and the secrets
-# described in ios.yml and testflight.yml, and the same steps as testflight.yml (.github/testflight.py) to put the
-# build in front of testers.
+# plus the run's number, and .github/testflight.py puts it in front of the testers. It needs, under
+# Settings > Secrets and variables > Actions:
+#   secrets  ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8  an App Store Connect API key (Admin), and its .p8 file's text
+#            REVIEW_PHONE                           a phone number Apple's beta reviewer can call
+#            TESTER_EMAIL                           who TestFlight invites, separated by commas
+#   variable APPLE_TEAM_ID                          the Apple developer Team ID
 name: Soultied for iPhone (native)
 
 on:
@@ -67,8 +70,8 @@ jobs:
       # AI Studio doesn't keep a package-lock.json, so install from package.json
       - run: npm install --no-audit --no-fund
 
-      # the pixel font's 5 was the same drawing as its S: redrawn here, where the app is built (scripts/pixel-five.py)
-      - name: Redraw the pixel font's 5
+      # the pixel font's 2, 5, 7 and C read as other letters: redrawn here, where the app is built (scripts/pixel-five.py)
+      - name: Redraw the pixel font's misread letters
         run: |
           python3 -m venv "$RUNNER_TEMP/ft" && "$RUNNER_TEMP/ft/bin/pip" install -q fonttools
           "$RUNNER_TEMP/ft/bin/python" scripts/pixel-five.py public/fonts/PixelifySans-Variable.ttf public/fonts/PixelifySans-Variable.ttf
@@ -433,7 +436,7 @@ jobs:
           fi
           echo "number=$((1000 + ${{ github.run_number }}))" >> "$GITHUB_OUTPUT"
 
-      # Built the way ios.yml does it: signed only "to run locally" here (which keeps the app's entitlements, like
+      # Signed only "to run locally" here (which keeps the app's entitlements, like
       # Sign in with Apple), and given its App Store signature when it's sent below
       - name: Build for the App Store
         if: steps.send.outputs.number

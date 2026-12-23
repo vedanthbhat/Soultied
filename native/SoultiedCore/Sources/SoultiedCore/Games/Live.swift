@@ -409,12 +409,18 @@ public final class LiveSession<R: LiveRules> {
 
     public var mySeat: Side { place?.mySeat ?? .a }
     public var them: Side { mySeat.other }
-    public var demo: Bool { place?.isDemo ?? false }
+    /// nobody's on the other end: the game's own little bot plays for your person (the demo room, or practising)
+    public var demo: Bool { (place?.isDemo ?? false) || practising }
+    /// playing the bot in your own place, while your person's away or hasn't moved in yet. Nothing of it is saved or
+    /// sent, and it makes way the moment your person joins a real game.
+    public private(set) var practising = false
+    /// the practice game (it never leaves this phone)
+    private var rehearsal: Match?
     /// there's someone to play with
     public var ready: Bool { (place?.partnerHere ?? false) || demo }
     public var partnerHere: Bool { demo ? true : linkPartnerHere }
     /// the match as it is in the place (the last one, even if it's long finished or forgotten)
-    public var raw: Match? { place?.games[kind] }
+    public var raw: Match? { practising ? rehearsal : place?.games[kind] }
     /// the match that's on (an old invitation nobody answered doesn't count)
     public var match: Match? {
         guard let m = raw else { return nil }
@@ -441,14 +447,47 @@ public final class LiveSession<R: LiveRules> {
 
     /* ---------- what you can do ---------- */
 
-    public func invite() { place?.saveGame(Play.newLive(kind, starter: mySeat, wins: raw?.wins)) }
+    public func invite() {
+        stopPractising()
+        place?.saveGame(Play.newLive(kind, starter: mySeat, wins: raw?.wins))
+    }
+
+    /// a game against the bot, straight away (an invitation you've sent stays open meanwhile)
+    public func practise() {
+        guard let place, !place.isDemo else { return }
+        practising = true
+        place.practising = kind
+        let m = Play.newLive(kind, starter: mySeat)
+        rehearsal = Play.liveJoin(m, them) ?? m
+        sync()
+    }
+
+    public func stopPractising() {
+        guard practising else { return }
+        practising = false
+        place?.practising = nil
+        rehearsal = nil
+        sync()
+    }
+
+    /// a game as it moves on: into the place, or (practising) only here
+    private func save(_ m: Match) {
+        guard practising else {
+            place?.saveGame(m)
+            return
+        }
+        var n = m
+        n.updatedAt = clock()
+        n.seq += 1
+        rehearsal = n
+    }
 
     public func join() {
-        if let m = match, let j = Play.liveJoin(m, mySeat) { place?.saveGame(j) }
+        if let m = match, let j = Play.liveJoin(m, mySeat) { save(j) }
     }
 
     public func cancel() {
-        if let m = match, let c = Play.liveCancel(m) { place?.saveGame(c) }
+        if let m = match, let c = Play.liveCancel(m) { save(c) }
     }
 
     /// the house rule: the one being played by, or (before the game) the one it'll be
@@ -466,7 +505,7 @@ public final class LiveSession<R: LiveRules> {
 
     /// swap the house rule for the next one
     public func reroll() {
-        if let m = match, let r = HouseRules.reroll(m, mySeat) { place?.saveGame(r) }
+        if let m = match, let r = HouseRules.reroll(m, mySeat) { save(r) }
     }
 
     public func act(_ a: R.A, fast: Bool = false) {
@@ -479,6 +518,12 @@ public final class LiveSession<R: LiveRules> {
     public func sync() {
         guard !closed else { return }
         let now = clock()
+        // your person's joined the real one while you were practising: on with that
+        if practising, let real = place?.games[kind], real.status == .playing, !Play.stale(real, now: now) {
+            practising = false
+            place?.practising = nil
+            rehearsal = nil
+        }
         let m = match
         let newMid = m?.id ?? ""
         if newMid != mid {
@@ -556,6 +601,7 @@ public final class LiveSession<R: LiveRules> {
         link?.close()
         link = nil
         closed = true
+        if practising { place?.practising = nil }
     }
 
     /* ---------- the host's side ---------- */
@@ -581,7 +627,7 @@ public final class LiveSession<R: LiveRules> {
             e.end = r
             eng = e
             share(careful: true)
-            if let cur = match, cur.id == e.mid, let fin = Play.liveFinish(cur, r) { place?.saveGame(fin) }
+            if let cur = match, cur.id == e.mid, let fin = Play.liveFinish(cur, r) { save(fin) }
             return
         }
         eng = e

@@ -26,7 +26,7 @@ struct TiedGameView: View {
 
     var body: some View {
         let s = start
-        LiveHost(place: place, kind: .tied, rules: Tied(plus: place.allOf(.tied), demo: place.isDemo, from: { s.floor() })) { session, now in
+        LiveHost(place: place, kind: .tied, rules: Tied(plus: place.allOf(.tied), demo: { place.isDemo || place.practising != nil }, from: { s.floor() })) { session, now in
             TiedBoard(place: place, session: session, now: now, start: s)
         }
     }

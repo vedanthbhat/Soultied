@@ -123,10 +123,11 @@ struct UpNextCard: View {
     var body: some View {
         if !ready {
             VStack(alignment: .leading, spacing: 8) {
-                Text("GAMES FOR TWO").font(.px(11, 700)).kerning(1.4).foregroundStyle(Color.butter)
-                Text("Once \(place.theirName) moves in").font(.px(22, 700)).foregroundStyle(Color.paper)
-                Text("Every game here is for the two of you. Send the invite from Us, and you can start the moment they take their seat.")
+                Text("WHILE YOU WAIT").font(.px(11, 700)).kerning(1.4).foregroundStyle(Color.butter)
+                Text("Get good before \(place.theirName) gets here").font(.px(22, 700)).foregroundStyle(Color.paper).fixedSize(horizontal: false, vertical: true)
+                Text("Every live game has a practice round against the computer. Nobody has to know.")
                     .font(.pxSmall).foregroundStyle(Color.paper.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
+                Button("Try Tied →") { open(.tied) }.buttonStyle(.px(.terracotta, small: true)).padding(.top, 2)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -198,7 +199,8 @@ struct GameGrid: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if here {
+            // (on your own, the live ones too: they have practice rounds)
+            if here || !ready {
                 live(first: true)
                 anytime(first: false)
             } else {
@@ -210,7 +212,7 @@ struct GameGrid: View {
 
     @ViewBuilder
     private func anytime(first: Bool) -> some View {
-        label("Anytime", "take turns whenever you’re here")
+        label("Anytime", ready ? "take turns whenever you’re here" : "take turns, once \(place.theirName) moves in")
             .padding(.top, first ? 0 : 4)
         LazyVGrid(columns: columns, spacing: 10) {
             ForEach(TURN_GAMES) { k in tile(k) }
@@ -220,7 +222,7 @@ struct GameGrid: View {
 
     @ViewBuilder
     private func live(first: Bool) -> some View {
-        label("Live", first ? "\(place.theirName) is here: play together now" : "when you’re both here at once")
+        label("Live", !ready ? "practice rounds, until \(place.theirName) moves in" : first ? "\(place.theirName) is here: play together now" : "when you’re both here at once")
             .padding(.top, first ? 0 : 4)
         LazyVGrid(columns: columns, spacing: 10) {
             ForEach(LIVE_GAMES) { k in tile(k) }
@@ -239,12 +241,14 @@ struct GameGrid: View {
         let tag: String? = !ready || !line.hot ? nil : Play.isLiveInvite(k) || k == .doodle ? "JOIN" : "YOUR MOVE"
         // (a game that's in Plus says so, when the place doesn't have it)
         let at = Double(GameKind.allCases.firstIndex(of: k) ?? 0)
-        return GameTile(title: k.info.name, glyph: GameArt.icon(k), color: GameColors.of(k), blurb: GameBlurbs.of(k), poster: GamePosterArt.has(k) ? (kind: k, place: place) : nil, tag: tag, plus: !place.hasPlus && !PlusRules.freeGames.contains(k) && !PlusRules.partlyFree.contains(k), phase: at * 0.13) { open(k) }
+        // (Doodle Guess needs someone to guess)
+        let open = ready || (LIVE_GAMES.contains(k) && k != .doodle)
+        return GameTile(title: k.info.name, glyph: GameArt.icon(k), color: GameColors.of(k), blurb: GameBlurbs.of(k), poster: GamePosterArt.has(k) ? (kind: k, place: place) : nil, tag: tag, plus: !place.hasPlus && !PlusRules.freeGames.contains(k) && !PlusRules.partlyFree.contains(k), phase: at * 0.13) { self.open(k) }
             // (a game that's waiting on you wiggles now and then)
             .nudge(tag != nil, every: 4.5, phase: at * 0.21, angle: 3)
-            .disabled(!ready)
-            .opacity(ready ? 1 : 0.55)
-            .accessibilityHint(ready ? line.text : "Once \(place.theirName) has joined")
+            .disabled(!open)
+            .opacity(open ? 1 : 0.55)
+            .accessibilityHint(ready ? line.text : open ? "A practice round" : "Once \(place.theirName) has joined")
     }
 }
 

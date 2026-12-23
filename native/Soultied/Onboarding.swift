@@ -227,8 +227,7 @@ struct SetupView: View {
                 .buttonStyle(.px(.terracotta, wide: true))
                 .disabled(myName.trimmingCharacters(in: .whitespaces).isEmpty)
             Divider().overlay(Color.paperShade)
-            Button("Got an invite from your person? Take your seat") { step = .join }
-                .font(.px(14, 700)).foregroundStyle(Color.terracottaD).underline()
+            Button("Got an invite? Take your seat") { step = .join }.buttonStyle(.px(.paper, wide: true))
             HStack(spacing: 18) {
                 Button("Peek at a demo room") { app.openDemo() }
                 Button("Sign out") { app.signOut() }
@@ -270,10 +269,21 @@ struct SetupView: View {
         VStack(alignment: .leading, spacing: 16) {
             Dots(n: 1, of: 2)
             Text("Take your seat.").font(.pxTitle).foregroundStyle(Color.inkSoft)
-            Text("Paste the invite code your person sent you (it looks like ST-ABCD-EFGH-JKMN).").font(.pxBody).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+            Text("Tap the link in your person’s message again and it opens here, or paste it (or the code, like ST-ABCD-EFGH-JKMN).").font(.pxBody).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+            if invite == nil {
+                // (Apple's own button: one tap, and no "allow paste?" question)
+                PasteButton(payloadType: String.self) { got in
+                    guard let s = got.first else { return }
+                    Task { @MainActor in
+                        code = Places.cleanCode(s)
+                        await find()
+                    }
+                }
+                .tint(Color.terracotta)
+            }
             VStack(alignment: .leading, spacing: 6) {
                 PixelLabel(text: "Invite code")
-                PixelField(placeholder: "ST-…", text: $code, limit: 24)
+                PixelField(placeholder: "ST-…", text: $code, limit: 300)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
             }

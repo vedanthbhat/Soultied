@@ -26,7 +26,7 @@ struct TrustFallGameView: View {
 
     var body: some View {
         let s = start
-        LiveHost(place: place, kind: .trustfall, rules: TrustFall(plus: place.allOf(.trustfall), demo: place.isDemo, from: { s.level() })) { session, now in
+        LiveHost(place: place, kind: .trustfall, rules: TrustFall(plus: place.allOf(.trustfall), demo: { place.isDemo || place.practising != nil }, from: { s.level() })) { session, now in
             TrustBoard(place: place, session: session, now: now, start: s)
         }
     }

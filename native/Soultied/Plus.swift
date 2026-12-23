@@ -207,7 +207,7 @@ struct PlusReason: Identifiable {
 
     static let plain = PlusReason(title: "Soultied Plus", line: "Everything in Soultied, for both of you. One of you having it covers you both.")
     static func game(_ name: String) -> PlusReason {
-        PlusReason(title: "\(name) is in Soultied Plus", line: "Five games are free. Plus opens every game and all four escape rooms, for both of you.")
+        PlusReason(title: "\(name) is in Soultied Plus", line: "\(PlusRules.freeGames.count) games are free. Plus opens all \(GameKind.allCases.count) and all four escape rooms, for both of you.")
     }
     static func room(_ name: String) -> PlusReason {
         PlusReason(title: "\(name) is in Soultied Plus", line: "The attic is free. Plus opens all four rooms behind the dark door, and every game.")
@@ -229,7 +229,8 @@ struct PlusReason: Identifiable {
 enum FreeWeekEnd {
     @MainActor
     static func check(_ place: PlaceModel) {
-        guard !place.isDemo, place.plusForSale, !place.paidPlus, let until = place.freeWeekUntil else { return }
+        // (on your own it isn't over: it starts again when your person sits down, PlaceModel.freeWeekUntil)
+        guard !place.isDemo, place.plusForSale, !place.paidPlus, place.partnerHere, let until = place.freeWeekUntil else { return }
         let now = Values.nowMs()
         guard now > until, now < until + 14 * 24 * 60 * 60 * 1000 else { return }
         let key = "freeWeekEnded.\(place.sid)"
@@ -743,6 +744,7 @@ struct PlusSheet: View {
 
     private var freeWeekLine: String {
         let end = place.freeWeekUntil.map { Date(timeIntervalSince1970: $0 / 1000).formatted(.dateTime.weekday(.wide).day().month(.wide)) } ?? "the end of the week"
+        if !place.partnerHere { return "No card needed. The seven days start again when \(place.theirName) sits down, so you both get the whole week." }
         return "For both of you, no card needed, until \(end). Then it’s the free version, unless you keep Plus."
     }
 

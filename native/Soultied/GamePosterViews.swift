@@ -229,7 +229,6 @@ struct GameShowcase: View {
     }
 
     private func card(_ k: GameKind) -> some View {
-        let ready = place.partnerHere || place.isDemo
         let plus = !place.hasPlus && !PlusRules.freeGames.contains(k) && !PlusRules.partlyFree.contains(k)
         return Button {
             Haptics.tap()
@@ -252,7 +251,7 @@ struct GameShowcase: View {
                         Text(GameBlurbs.poster(k)).font(.px(12, 500)).foregroundStyle(Color.cream.opacity(0.8)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
-                    Text(ready ? "Play →" : "Soon")
+                    Text("Play →")
                         .font(.px(14, 700))
                         .foregroundStyle(Color.cream)
                         .padding(.horizontal, 10).padding(.vertical, 5)
@@ -266,9 +265,8 @@ struct GameShowcase: View {
             .overlay(Rectangle().strokeBorder(Color.ink, lineWidth: PX))
         }
         .buttonStyle(.press)
-        .disabled(!ready)
         .accessibilityLabel("\(k.info.name). \(GameBlurbs.poster(k))")
-        .accessibilityHint(ready ? "Opens the game" : "Once \(place.theirName) has joined")
+        .accessibilityHint("Opens the game")
     }
 }
 

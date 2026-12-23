@@ -65,6 +65,7 @@ struct MainView: View {
     @State private var widgetLink = WidgetLink.shared
     /// a tapped notification, to open where it's about (Push.swift)
     @State private var push = Push.shared
+    @State private var joinInstead = JoinInstead.shared
     /// something put on over SharePlay, from a FaceTime call: straight to Watch (SharePlay.swift)
     @State private var shareplay = SharePlay.shared
     /// what Watch together's on (YouTube's TV turns sideways into a big screen)
@@ -159,6 +160,12 @@ struct MainView: View {
         .modifier(RoomMusicPlayback(place: place))
         .onChange(of: place.turntable) { _, _ in RecordDeck.shared.sync() }
         .onChange(of: push.open) { _, _ in openFromPush() }
+        // an invite, while you're in a place of your own (JoinInstead.swift)
+        .onAppear { openInvite() }
+        .onChange(of: app.pendingJoin) { _, _ in openInvite() }
+        .onChange(of: joinInstead.asked) { _, _ in
+            card.show(boxed: true) { JoinInsteadCard(app: app, place: place, code: "") }
+        }
         .onChange(of: shareplay.incoming?.videoId) { _, id in
             guard id != nil, !place.isDemo else { return }
             game = nil
@@ -203,6 +210,21 @@ struct MainView: View {
         case .countdown: sheet = .countdown
         case .voices: sheet = .voices
         case .memories: sheet = .memories
+        }
+    }
+
+    /// an invite link opened the app: offer to move in (unless there are already two of you here)
+    private func openInvite() {
+        guard let code = app.pendingJoin else { return }
+        app.pendingJoin = nil
+        guard !place.isDemo, !place.partnerHere, Places.cleanCode(code) != place.space?.inviteCode else { return }
+        game = nil
+        escape = false
+        sheet = nil
+        // (after whatever was open has gone, and the card's host is up)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.6))
+            card.show(boxed: true) { JoinInsteadCard(app: app, place: place, code: code) }
         }
     }
 

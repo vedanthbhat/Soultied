@@ -165,10 +165,15 @@ struct RootView: View {
                 // notifications may have been turned on or off in Settings meanwhile (Push.swift)
                 Push.shared.refresh()
             }
+            // put away: the reminders for the days ahead, as things stand now (Reminders.swift)
+            if now == .background, !Launch.demo { Push.shared.planReminders(app.phase == .ready ? app.place : nil) }
         }
         // signed out, or out of the place: the home-screen widgets go back to asking you to open the app
         .onChange(of: app.phase) { _, now in
-            if now == .signedOut || now == .needsPlace { WidgetBridge.signedOut() }
+            if now == .signedOut || now == .needsPlace {
+                WidgetBridge.signedOut()
+                Push.shared.planReminders(nil)
+            }
             // (the welcome and setting up your place stay upright; your place says for itself)
             if now != .ready { OrientationGate.shared.setBase(.portrait) }
         }

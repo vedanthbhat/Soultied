@@ -61,6 +61,14 @@ public struct SpaceDoc: Sendable, Equatable {
     public static let freeWeekMs: Double = 7 * 24 * 60 * 60 * 1000
     /// when the free week ends (ms), or nil for a place that doesn't say when it was made
     public var freeWeekUntil: Double? { createdMs.map { $0 + Self.freeWeekMs } }
+    /// The same, counted from the day your person sat down when that was later: a week spent waiting for them isn't
+    /// much of a gift, so it starts again once there are two of you.
+    public func freeWeekUntil(joinedMs: Double?, now: Double = Values.nowMs()) -> Double? {
+        guard let made = createdMs else { return nil }
+        // (a clock that's far ahead doesn't count)
+        guard let j = joinedMs, j > made, j < now + 24 * 60 * 60 * 1000 else { return made + Self.freeWeekMs }
+        return j + Self.freeWeekMs
+    }
     /// Plus that's been paid for (the App Store, the website, or a code)
     public var paidPlus: Bool { (plusUntil ?? 0) > Values.nowMs() }
     /// in the free week, without paid Plus
@@ -72,6 +80,8 @@ public struct MemberDoc: Sendable, Equatable {
     public var name: String
     public var avatar: AvatarConfig
     public var lastActive: String
+    /// when they took the empty seat (ms): only on whoever joined, and only since December 2026
+    public var joinedMs: Double?
 
     public init(name: String, avatar: AvatarConfig, lastActive: String = Values.isoNow()) {
         self.name = name
@@ -83,6 +93,7 @@ public struct MemberDoc: Sendable, Equatable {
         name = d.str("name") ?? ""
         avatar = Wardrobe.normalize(d["avatar"], fallback: fallback)
         lastActive = d.str("lastActive") ?? ""
+        joinedMs = d.num("joinedAtMs")
     }
 
     public var doc: Doc { ["name": name, "avatar": Wardrobe.dictionary(avatar), "lastActive": lastActive] }

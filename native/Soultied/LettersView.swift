@@ -27,13 +27,18 @@ struct LettersView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     DarkHeading(title: "Letters", sub: Day.pretty(place.today, long: true)).id("top")
-                    tabs
+                    // (on your own there's only today's)
+                    if place.partnerHere { tabs }
                     Group {
                         if !place.partnerHere {
-                            NoPartner(place: place)
+                            FirstLetter(place: place)
                         } else {
                             switch tab {
                             case .today:
+                                // what they wrote before you moved in, still sealed
+                                if let left = place.waitingLetter {
+                                    LetterPanel(place: place, kind: .daily, key: left.dateKey, tag: "Waiting for you", title: "\(place.theirName) left you a letter").popIn()
+                                }
                                 LetterPanel(place: place, kind: .daily, key: place.today).popIn()
                                 JourneyNudge(place: place) { tab = .journey }.popIn(0.08)
                                 StreakCard(place: place).popIn(0.16)
@@ -88,16 +93,27 @@ struct LettersView: View {
     }
 }
 
-struct NoPartner: View {
+/// before your person's here: answer today's cards now, and they'll find a sealed letter when they sit down
+struct FirstLetter: View {
     let place: PlaceModel
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            GlyphView(glyph: Icons.envelope, scale: 5)
-            Text("Letters start once \(place.theirName) moves in. Every day you’ll both get five quick cards, answer them in secret, and open them together.")
-                .font(.px(19, 500)).foregroundStyle(Color.inkSoft).fixedSize(horizontal: false, vertical: true)
-            Text("Send the invite from the Us tab.").font(.pxSmall).foregroundStyle(Color.muted)
+        let done = place.letter(.daily).sealed(place.me)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 14) {
+                GlyphView(glyph: done ? Icons.seal : Icons.envelope, scale: 4)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(done ? "A letter’s waiting for \(place.theirName)" : "Leave \(place.theirName) a letter")
+                        .font(.pxHeading).foregroundStyle(Color.inkSoft).fixedSize(horizontal: false, vertical: true)
+                    Text(done
+                        ? "It’s sealed, and it opens for you both once they’ve answered too. A good thing to say when you send the invite."
+                        : "Five quick cards. Answer yours now, and it’ll be sealed on the table when they sit down.")
+                        .font(.pxBody).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .pxCard()
+            LetterPanel(place: place, kind: .daily, key: place.today)
         }
-        .pxCard()
     }
 }
 
@@ -127,6 +143,8 @@ struct LetterPanel: View {
                 }
                 .frame(maxWidth: .infinity)
                 .pxCard()
+                // (the moment you'd most like to know when they answer: Push.swift)
+                if kind == .daily { PushAskCard(place: place) }
             } else {
                 LetterFlowView(place: place, kind: kind, key: key, night: night, tag: tag, title: title, sealLabel: sealLabel)
                     .id("\(kind.rawValue)-\(key)")

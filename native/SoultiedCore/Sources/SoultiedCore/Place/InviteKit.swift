@@ -31,7 +31,9 @@ public enum InviteKit {
     /// you'd text it yourself: they don't know what Soultied is yet, so it says what it is to the two of you, not
     /// what it does
     public static func message(_ tone: Tone, name: String, link: String) -> String {
-        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let said = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        // (no name given: don't call them "my person" to their face)
+        let n = ["my person", "your person"].contains(said.lowercased()) ? "" : said
         let hey = n.isEmpty ? "" : "\(n) "
         switch tone {
         case .sweet:

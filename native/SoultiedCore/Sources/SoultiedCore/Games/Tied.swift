@@ -317,16 +317,17 @@ public struct Tied: LiveRules {
     /// the floor to start on (asked when each climb starts: after a climb, the next one carries on from it)
     public let from: () -> Int
     /// the demo room: keep a trail for the pretend partner
-    public let demo: Bool
+    public var demo: Bool { pretend() }
+    private let pretend: () -> Bool
 
     public init(plus: Bool, from: Int, demo: Bool) {
-        self.init(plus: plus, demo: demo, from: { from })
+        self.init(plus: plus, demo: { demo }, from: { from })
     }
 
-    public init(plus: Bool, demo: Bool, from: @escaping () -> Int) {
+    public init(plus: Bool, demo: @escaping () -> Bool, from: @escaping () -> Int) {
         self.plus = plus
         self.from = from
-        self.demo = demo
+        pretend = demo
     }
 
     public func initial(_ rng: @escaping Random, now: Double) -> State {

@@ -487,8 +487,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.clearTimeout(t);
   }, [plusUntil]);
   // Every new place gets its first week of Plus free, with no payment asked for (the iPhone app does the same,
-  // SpaceDoc.freeWeekMs): it counts from when the place was made.
-  const madeAt = cloudMode ? Date.parse(cloudData.space?.createdAt ?? '') : NaN;
+  // SpaceDoc.freeWeekUntil): it counts from when the place was made, and again from when your person sits down (a week
+  // of waiting for them isn't much of a gift; a clock that's far ahead doesn't count).
+  const placeAt = cloudMode ? Date.parse(cloudData.space?.createdAt ?? '') : NaN;
+  const joinedAt = cloudData.members[cloudData.space?.partnerId ?? '']?.joinedAtMs ?? 0;
+  const madeAt = joinedAt > placeAt && joinedAt < Date.now() + 24 * 60 * 60 * 1000 ? joinedAt : placeAt;
   const freeWeekUntil = Number.isFinite(madeAt) ? madeAt + FREE_WEEK_MS : 0;
   useEffect(() => {
     // notice the moment the free week ends

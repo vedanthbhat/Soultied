@@ -5,8 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>I saved you a seat · Soultied</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<!-- Where an invite link goes (soultied.app/seat/?c=ST-…): its own preview in WhatsApp and Messages, then straight on
-     to the invite (soultied.app/?join=…), which shows whose seat it is. -->
+<!-- Where an invite link goes (soultied.app/seat/?c=ST-…), with its own preview in WhatsApp and Messages.
+       - an iPhone with Soultied on it never gets here: the link opens the app (/apple-app-site-association)
+       - an iPhone without it: get the app (the code's copied, to paste there; from 2.2, tapping the link again opens
+         it too), or carry on in the browser
+       - anything else: straight on to the invite (soultied.app/?join=…), which shows whose seat it is -->
+<meta name="apple-itunes-app" content="app-id=6836223812">
 <meta name="description" content="I made us a cute little place to hang out, even when we’re far apart. Make your little character and come sit with me.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Soultied">
@@ -25,24 +29,51 @@
     var c = '';
     try { c = new URLSearchParams(location.search).get('c') || ''; } catch (e) {}
     if (!c) { var m = /[?&#]c=([^&]+)/.exec(location.href); if (m) c = decodeURIComponent(m[1]); }
-    location.replace(c ? '/?join=' + encodeURIComponent(c.trim()) : '/');
+window.seat = c.trim();
+    window.on = seat ? '/?join=' + encodeURIComponent(seat) : '/';
+    if (!seat || !/iPhone|iPod/.test(navigator.userAgent)) location.replace(on);
+    else document.documentElement.className = 'phone';
   })();
 </script>
 <style>
 @font-face { font-family: 'Pixelify Sans'; src: url('/fonts/PixelifySans-Variable.ttf') format('truetype'); font-weight: 400 700; font-display: swap; }
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f7ebd4; color: #3a2a26; font-family: 'Pixelify Sans', system-ui, sans-serif; text-align: center; padding: 16px; box-sizing: border-box; }
 a { color: #8f4b3a; }
+.phone .going, html:not(.phone) .choose { display: none; }
+.choose { max-width: 340px; background: #f4e8d0; border: 3px solid #2b1e1c; box-shadow: 6px 6px 0 rgba(43, 30, 28, 0.22); padding: 22px 20px; }
+.choose img { width: 100%; display: block; border: 3px solid #2b1e1c; box-sizing: border-box; margin-bottom: 16px; image-rendering: pixelated; }
+.choose p { margin: 0 0 14px; font-size: 17px; line-height: 1.45; color: #6d5142; }
+.choose .btn { display: block; background: #b8674f; color: #fff; border: 3px solid #2b1e1c; padding: 13px 10px; font-size: 19px; font-weight: 700; text-decoration: none; box-shadow: 4px 4px 0 rgba(43, 30, 28, 0.3); }
+.choose ol { margin: 16px 0; padding: 0; list-style: none; text-align: left; font-size: 16px; line-height: 1.4; }
+.choose li { display: flex; gap: 10px; margin-top: 8px; }
+.choose li b { flex: none; width: 24px; height: 24px; background: #6a7856; color: #fff; display: grid; place-items: center; font-size: 15px; }
 </style>
 </head>
 <body>
   <main>
-    <h1 style="margin:0 0 8px;font-size:28px">I saved you a seat.</h1>
-    <p style="margin:0">Taking you to it… <a id="go" href="/">Open Soultied</a></p>
+    <div class="going">
+      <h1 style="margin:0 0 8px;font-size:28px">I saved you a seat.</h1>
+      <p style="margin:0">Taking you to it… <a id="go" href="/">Open Soultied</a></p>
+    </div>
+    <div class="choose">
+      <img src="/og/seat.png" alt="A little pixel couch by the sea at sunset, with the seat next to them saved">
+      <h1 style="margin:0 0 8px;font-size:27px">Your seat’s saved.</h1>
+      <p>Soultied is a tiny home for the two of you. It’s best as the app: hugs buzz in your pocket.</p>
+      <a class="btn" id="app" href="https://apps.apple.com/app/soultied/id6836223812?ct=seat">Get the free iPhone app</a>
+      <ol>
+        <li><b>1</b><span>Get the app and sign in.</span></li>
+        <li><b>2</b><span>Tap “Got an invite” and paste. Your code’s already copied.</span></li>
+      </ol>
+      <a id="web" href="/">Or carry on in the browser</a>
+    </div>
   </main>
   <script>
     (function () {
-      var m = /[?&]c=([^&#]+)/.exec(location.search);
-      if (m) document.getElementById('go').href = '/?join=' + m[1];
+      document.getElementById('go').href = document.getElementById('web').href = window.on || '/';
+      // (the code goes with them, for the app's Paste button)
+      document.getElementById('app').addEventListener('click', function () {
+        try { navigator.clipboard.writeText(window.seat); } catch (e) {}
+      });
     })();
   </script>
 </body>

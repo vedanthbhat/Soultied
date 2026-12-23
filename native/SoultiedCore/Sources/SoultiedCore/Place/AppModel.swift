@@ -235,7 +235,7 @@ public final class AppModel {
             return .full
         }
         do {
-            try await db.set("spaces/\(sid)/members/\(u.uid)", MemberDoc(name: name, avatar: look).doc, merge: false)
+            try await db.set("spaces/\(sid)/members/\(u.uid)", MemberDoc(name: name, avatar: look).doc.merging(["joinedAtMs": Values.nowMs()]) { a, _ in a }, merge: false)
             let a = Activity.joined(name)
             try await db.set("spaces/\(sid)/activities/\(a.id)", a.doc, merge: false)
         } catch {
@@ -245,6 +245,17 @@ public final class AppModel {
         justJoined = true
         open(sid, uid: u.uid)
         return .ok
+    }
+
+    /// You'd each made a place of your own, and one of you has the other's invite: leave yours for theirs, as you are
+    /// (your name and character come with you). Only from a place nobody's joined.
+    @MainActor
+    public func joinInstead(code: String) async -> JoinResult {
+        guard let p = place, !demo else { return .failed("Sign in first.") }
+        guard !p.partnerHere else { return .failed("\(p.theirName) is already here with you.") }
+        let c = Places.cleanCode(code)
+        if c == p.space?.inviteCode { return .failed("That’s your own invite. It’s for your person: send it to them.") }
+        return await join(code: c, myName: p.myName, look: p.myLook)
     }
 
     private func clean(_ s: String, _ fallback: String) -> String {

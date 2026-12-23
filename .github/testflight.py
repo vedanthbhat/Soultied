@@ -1,5 +1,5 @@
 # Gets one of Soultied's iPhone builds to testers outside the Apple team (friends and family) through TestFlight.
-# Used by .github/workflows/testflight.yml (after the web-shell app's builds) and .github/workflows/native-ios.yml
+# Used by .github/workflows/native-ios.yml
 # (after the native app's builds), so both say the same things to Apple.
 #
 # It fills in what Apple asks for before outside testers can get builds (the app's beta description, contact for
@@ -7,7 +7,7 @@
 # Apple's beta review when it needs one. Apple then emails the tester an invite that works with any Apple Account.
 #
 # Reads from the environment:
-#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8  the App Store Connect API key (see ios.yml)
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8  the App Store Connect API key (see native-ios.yml)
 #   REVIEW_PHONE, TESTER_EMAIL             secrets: a phone Apple's beta reviewer can call, and the testers' emails
 #                                          (one, or several separated by commas: "you@x.com, them@y.com"; the first
 #                                          is also the contact testers and Apple see). Never printed: the logs are public
@@ -37,9 +37,9 @@ def texts(native):
             'This is the iPhone app, made for the iPhone, with Sign in with Apple.'
         )
         WHATS_NEW = (
-            'The new Soultied, made for the iPhone: the room, the daily letter, your wall, the games and the escape '
-            'rooms are all built in. Sign in with the account you use on soultied.app and your place is right here. '
-            'Tell us anything that feels off.'
+            'New: practice rounds in every live game, invite links that open the app, a first letter you can leave '
+            'before your person joins, gentle reminders, and numbers you can actually read. Please try an invite link '
+            'between two iPhones, and tell us anything that feels off.'
         )
         NOTES = (
             'Soultied has no usernames or passwords: people sign in with Sign in with Apple (or Google), so any Apple '

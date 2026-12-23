@@ -1,0 +1,20 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "WM7BVM25PV.app.soultied.ios"
+        ],
+        "components": [
+          {
+            "/": "/seat/*",
+            "comment": "an invite: AppModel.handle(url:)"
+          },
+          {
+            "/": "/seat"
+          }
+        ]
+      }
+    ]
+  }
+}

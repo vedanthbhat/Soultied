@@ -345,7 +345,9 @@ public final class PlaceModel {
     public var myLook: AvatarConfig { members[me]?.avatar ?? (me == hostId ? Wardrobe.defaultA : Wardrobe.defaultB) }
     public var theirName: String {
         if let t = them, let n = members[t]?.name, !n.isEmpty { return n }
-        return space?.partnerPlaceholderName.isEmpty == false ? space!.partnerPlaceholderName : "Your person"
+        let p = space?.partnerPlaceholderName ?? ""
+        // ("my person": what a place without their name was started with)
+        return p.isEmpty ? "Your person" : p == "my person" ? "your person" : p
     }
     public var theirLook: AvatarConfig? { them.flatMap { members[$0]?.avatar } }
 
@@ -490,6 +492,17 @@ public final class PlaceModel {
         let d = letter(.daily)
         return !d.sealed(me) || (d.opened && d.by[me]?.seenAt == nil)
     }
+
+    /// The letter whoever made the place left for you before you moved in: they've sealed theirs, you haven't answered,
+    /// and its day has passed (so Today doesn't show it). The newest of them, until you've answered it.
+    public var waitingLetter: LetterDay? {
+        guard let t = them, me != hostId else { return nil }
+        return letters[.daily].values
+            .filter { $0.dateKey < today && $0.sealed(t) && !$0.sealed(me) && $0.revealedAt == nil && $0.dateKey <= (movedInKey ?? "") }
+            .max { $0.dateKey < $1.dateKey }
+    }
+    /// the day you took your seat (nil for whoever made the place)
+    private var movedInKey: String? { members[me]?.joinedMs.map { Day.today(Date(timeIntervalSince1970: $0 / 1000)) } }
 
     /// older letters than the live copy keeps (newest first)
     public func olderLetters(before key: String, _ n: Int = 30) async -> [LetterDay] {
@@ -938,7 +951,12 @@ public final class PlaceModel {
     /// whoever made the place is "a", the person who joined is "b"
     public var mySeat: Side { space == nil || space?.creatorId == me ? .a : .b }
     public func seatName(_ s: Side) -> String { s == mySeat ? myName : theirName }
-    public func seatLook(_ s: Side) -> AvatarConfig? { s == mySeat ? myLook : theirLook }
+    /// (practising before your person's made their character: someone stands in for them)
+    public func seatLook(_ s: Side) -> AvatarConfig? {
+        s == mySeat ? myLook : theirLook ?? (practising == nil ? nil : me == hostId ? Wardrobe.defaultB : Wardrobe.defaultA)
+    }
+    /// the live game you're practising against the bot, if you are (LiveSession)
+    public internal(set) var practising: GameKind?
 
     /// the games waiting on you: your move, boats to hide, or an invitation
     public var gamesWaiting: [GameKind] {
@@ -1062,13 +1080,13 @@ public final class PlaceModel {
     /* ---------- Soultied Plus ---------- */
 
     /// this place has Soultied Plus (bought by either of you, on the App Store or the website, or its free week)
-    public var hasPlus: Bool { space?.hasPlus ?? false }
+    public var hasPlus: Bool { paidPlus || onFreeWeek }
     /// Plus that's been paid for
     public var paidPlus: Bool { space?.paidPlus ?? false }
     /// the place's first week, when everything's open without paying (Place.freeWeekMs)
-    public var onFreeWeek: Bool { space?.onFreeWeek ?? false }
-    /// when the free week ends (ms)
-    public var freeWeekUntil: Double? { space?.freeWeekUntil }
+    public var onFreeWeek: Bool { !paidPlus && (freeWeekUntil ?? 0) > Values.nowMs() }
+    /// when the free week ends (ms): it counts from when your person moved in, if that was after the place was made
+    public var freeWeekUntil: Double? { space?.freeWeekUntil(joinedMs: member(space?.partnerId)?.joinedMs) }
     /// when it runs to (ms), if it has it
     public var plusUntil: Double? { space?.plusUntil }
     /// Plus can be bought here (the App Store's plans have loaded): until then nothing's locked

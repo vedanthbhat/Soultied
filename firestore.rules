@@ -19,6 +19,16 @@ service cloud.firestore {
     function isMemberAfter(sid) {
       return signedIn() && me() in getAfter(spacePath(sid)).data.members;
     }
+    // a time (ms) that's now, give or take ten minutes for the phone's clock
+    function nowish(ms) {
+      return ms is number && math.abs(ms - request.time.toMillis()) < 600000;
+    }
+    // an ISO date ("2026-12-23T09:41:00.000Z") that's come, give or take a day
+    function madeByNow(iso) {
+      return iso is string
+        && iso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T.*$')
+        && timestamp.date(int(iso[0:4]), int(iso[5:7]), int(iso[8:10])) < request.time + duration.value(1, 'd');
+    }
     // Soultied Plus on a place: a code you've added (it's real, still valid, and yours), with its end date
     function plusCode(code) {
       return get(/databases/$(database)/documents/plusCodes/$(code)).data;
@@ -58,7 +68,11 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.creatorId == me()
         && request.resource.data.members == [me()]
-        && request.resource.data.id == sid;
+        && request.resource.data.id == sid
+        // Plus comes from a payment, never from the place's own first page
+        && !('plus' in request.resource.data)
+        // (the free week counts from createdAt: it can't be a day that hasn't come yet)
+        && madeByNow(request.resource.data.createdAt);
 
       allow update: if signedIn() && (
         // either of you can rename the place, set your anniversary, refresh the invite
@@ -85,10 +99,15 @@ service cloud.firestore {
 
       allow delete: if false;
 
-      // each person's name and look: readable by both, written only by its owner
+      // each person's name and look: readable by both, written only by its owner. When they took the empty seat
+      // (joinedAtMs, which the free week counts from) is the time it was, and it's written once.
       match /members/{uid} {
         allow read: if isMember(sid);
-        allow create, update: if uid == me() && isMemberAfter(sid);
+        allow create: if uid == me() && isMemberAfter(sid)
+          && (!('joinedAtMs' in request.resource.data) || nowish(request.resource.data.joinedAtMs));
+        allow update: if uid == me() && isMemberAfter(sid)
+          && (!('joinedAtMs' in request.resource.data.diff(resource.data).affectedKeys())
+            || (!('joinedAtMs' in resource.data) && nowish(request.resource.data.joinedAtMs)));
         allow delete: if false;
       }
 

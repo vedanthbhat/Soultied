@@ -58,7 +58,7 @@ struct HomeView: View {
                             // (counting down to a day: near the top; no day set yet: a nudge further down)
                             if place.partnerHere && place.visitDays != nil { CountdownCard(place: place).id("countdown").popIn(0.12) }
                             if place.recordOn { RecordCard(place: place, listening: listening, open: { onRoom(.music) }).popIn(0.14) }
-                            LetterCard(place: place, open: place.partnerHere ? { go(.letters) } : invite).popIn(0.18)
+                            LetterCard(place: place, open: { go(.letters) }).popIn(0.18)
                             AsksCard(place: place, open: { go(.letters) }).popIn(0.22)
                             // what you were part way through: one tap carries on in Watch (TapeViews.swift)
                             ContinueCard(place: place) { t in
@@ -226,7 +226,9 @@ struct LetterCard: View {
         let name = place.theirName
         let (title, line, button): (String, String, String) = {
             if !place.partnerHere {
-                return ("Today’s letter", "Letters start once \(name) moves in. Every day you’ll both get five quick cards, answer them in secret, and open them together.", "Send the invite")
+                return mine
+                    ? ("Sealed for \(name)", "It’s on the table. Once they’ve moved in and answered too, it opens for you both.", "Look at it")
+                    : ("Leave \(name) a letter", "Five quick cards. Answer yours now, and it’ll be waiting when they sit down.", "Write it")
             }
             if d.opened, let t = place.them {
                 let s = scoreDay(d, me: place.me, them: t)

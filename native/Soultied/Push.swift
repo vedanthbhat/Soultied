@@ -70,6 +70,30 @@ final class Push: NSObject {
         Messaging.messaging().apnsToken = data
     }
 
+    /// the little reminders this phone gives by itself, for the days neither of you has opened Soultied
+    /// (Reminders.swift): all taken back and worked out again each time the app closes
+    static let remindersOffKey = "soultied_reminders_off"
+    @MainActor
+    func planReminders(_ place: PlaceModel?) {
+        let c = UNUserNotificationCenter.current()
+        let list = UserDefaults.standard.bool(forKey: Self.remindersOffKey) ? [] : place?.reminders() ?? []
+        let ok = status == .authorized || status == .provisional
+        c.getPendingNotificationRequests { old in
+            c.removePendingNotificationRequests(withIdentifiers: old.map(\.identifier).filter { $0.hasPrefix(Reminders.prefix) })
+            guard ok else { return }
+            for r in list {
+                let n = UNMutableNotificationContent()
+                n.title = r.title
+                n.body = r.body
+                n.sound = .default
+                n.threadIdentifier = "reminder"
+                n.userInfo = ["open": r.open]
+                let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: r.at)
+                c.add(UNNotificationRequest(identifier: r.id, content: n, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
+            }
+        }
+    }
+
     @MainActor
     private func keepToken() {
         guard let place, let token, !Launch.demo else { return }
@@ -139,6 +163,7 @@ private let PUSH_GROUPS: [(id: String, name: String, about: String)] = [
 struct NotificationsCard: View {
     let place: PlaceModel
     @State private var push = Push.shared
+    @AppStorage(Push.remindersOffKey) private var remindersOff = false
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -174,6 +199,17 @@ struct NotificationsCard: View {
                     }
                     .tint(Color.sage)
                 }
+                // (this phone's own: Reminders.swift)
+                Toggle(isOn: Binding(get: { !remindersOff }, set: { on in
+                    Haptics.select()
+                    remindersOff = !on
+                })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Reminders").font(.pxBodyBold).foregroundStyle(Color.inkSoft)
+                        Text("Tonight’s letter if you haven’t answered it, and the days before you see each other").font(.pxTiny).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .tint(Color.sage)
             }
         }
         .pxCard()

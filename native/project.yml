@@ -11,7 +11,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2.1"
+    MARKETING_VERSION: "2.2"
     # (builds sent to TestFlight are numbered 1000 + the run's number instead; see .github/workflows/native-ios.yml)
     CURRENT_PROJECT_VERSION: "1"
     # the app's bundle id; its home-screen widgets are this + .widget, and the keychain group they share is this + .shared
@@ -70,6 +70,8 @@ targets:
         com.apple.developer.applesignin: [Default]
         # SharePlay: watching together on a FaceTime call (SharePlay.swift)
         com.apple.developer.group-session: true
+        # an invite link (soultied.app/seat/?c=…) opens the app when it's on the phone: public/apple-app-site-association
+        com.apple.developer.associated-domains: ["applinks:soultied.app"]
         # notifications (Push.swift); an App Store build gets "production" when it's exported
         aps-environment: development
         # its own group first (so where Firebase and Google keep things doesn't move), then the one it shares

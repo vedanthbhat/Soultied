@@ -246,6 +246,8 @@ struct SeatCard: View {
             Text("Send \(them) the invite. The room comes alive when you’re both on the couch.")
                 .font(.pxBody).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
             Button("Invite \(them)") { invite() }.buttonStyle(.px(.terracotta, wide: true))
+            Button("They sent me one: take my seat") { JoinInstead.shared.ask() }
+                .font(.px(14, 700)).foregroundStyle(Color.terracottaD).underline()
             Text("Things that glow in the room are worth a tap.").font(.pxTiny).foregroundStyle(Color.muted)
         }
         .pxCard()
@@ -304,7 +306,9 @@ struct AboutRule: ViewModifier {
     let place: PlaceModel
     let tourActive: Bool
     @State private var asking = false
-    @AppStorage("soultied_review_asked") private var reviewAsked = false
+    /// when a rating was last asked for (seconds): again after four months at the soonest, and Apple shows it three times a
+    /// year at most, whatever's asked
+    @AppStorage("soultied_review_asked_at") private var reviewAskedAt = 0.0
     @Environment(\.requestReview) private var requestReview
 
     private var key: String { "soultied_about_\(place.sid)" }
@@ -323,9 +327,9 @@ struct AboutRule: ViewModifier {
             .onChange(of: tourActive) { _, on in if !on { offer(delay: 0.8) } }
             // a good moment for a rating: you've both shown up today, and the fire's burning steady
             .onChange(of: place.togetherToday) { _, on in
-                guard on, !reviewAsked, !place.isDemo, place.fire.level >= 2 else { return }
+                guard on, Date().timeIntervalSince1970 - reviewAskedAt > 120 * 86400, !place.isDemo, place.fire.level >= 2 else { return }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                    reviewAsked = true
+                    reviewAskedAt = Date().timeIntervalSince1970
                     requestReview()
                 }
             }

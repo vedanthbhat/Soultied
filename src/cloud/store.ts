@@ -16,6 +16,8 @@ export interface MemberDoc {
   name: string;
   avatar: AvatarConfig;
   lastActive: string;
+  /** when they took the empty seat (ms), on whoever joined: the free week counts from it */
+  joinedAtMs?: number;
 }
 
 export interface SpaceDoc extends CoupleSpace {

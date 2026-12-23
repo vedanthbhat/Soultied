@@ -144,7 +144,7 @@ export async function joinSpace(db: Firestore, uid: string, code: string, me: Me
       .catch(() => false);
     return already ? { result: 'ok', spaceId: sid } : { result: 'full' };
   }
-  await setDoc(memberRef(db, sid, uid), me);
+  await setDoc(memberRef(db, sid, uid), { ...me, joinedAtMs: Date.now() });
   await setDoc(activityRef(db, sid, joined.id), { ...joined, at: new Date().toISOString() });
   return { result: 'ok', spaceId: sid };
 }

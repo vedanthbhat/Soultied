@@ -90,6 +90,7 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
                 MiniChip(place: place, side: place.mySeat.other, note: coop?(place.mySeat.other))
             }
             Spacer(minLength: 0)
+            if session.practising { PixelTag(text: "Practice") }
             if let r = session.rule {
                 Text(r.name)
                     .font(.px(11, 700))
@@ -212,14 +213,16 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
 
     /// before the game: its poster (the picture, the name, the two or three things to know), the two of you, where
     /// the invitation's got to, and the button
+    /// (on a tall screen the card sits in the middle and the button at the bottom, where your thumb is)
     private func before(_ stage: LiveStage, _ partner: String) -> some View {
-        ScrollView {
+        GeometryReader { geo in ScrollView {
             VStack(spacing: 14) {
                 HStack(spacing: 8) {
                     Button("← All games") { dismiss() }.buttonStyle(.px(.paper, small: true))
                     Spacer()
                     MusicToggle()
                 }
+                Spacer(minLength: 0)
                 GamePosterCard(kind: session.kind, title: title, points: points) { poster() }
                 HStack(spacing: 12) {
                     if let coop {
@@ -245,12 +248,13 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
                     Text(session.mode.words).font(.pxTiny).foregroundStyle(Color.paper.opacity(0.7)).frame(maxWidth: .infinity).padding(.top, -8)
                 }
                 if let r = session.rule, stage == .inviting || stage == .invited || stage == .waiting { ruleCard(r) }
+                Spacer(minLength: 0)
                 actions(stage, partner)
             }
             .padding(16)
-            .padding(.bottom, 40)
+            .frame(minHeight: geo.size.height)
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .scrollBounceBehavior(.basedOnSize) }
     }
 
     /// this game's house rule, and (once, before it starts) a way to swap it
@@ -276,8 +280,17 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
         .overlay(Rectangle().strokeBorder(Color(hex: "#e2b359"), lineWidth: 3))
     }
 
+    /// a game against the computer: nothing of it's saved or sent (LiveSession.practise)
+    private func practiceButton(_ tone: PixelTone, _ words: String = "Play a practice round") -> some View {
+        Button(words) {
+            Haptics.tap()
+            session.practise()
+        }
+        .buttonStyle(.px(tone, wide: true))
+    }
+
     private func status(_ stage: LiveStage, _ partner: String) -> Text {
-        if !session.ready { return say(("Live games need two. Once \(partner) has joined your place, you can play here together.", false)) }
+        if !session.ready { return say(("Best with two, and \(partner) hasn’t moved in yet. ", false), ("Try it against the computer meanwhile", true), (": it’s quick, and it doesn’t count.", false)) }
         switch stage {
         case .idle: return say(("Ready when you are.", false))
         case .inviting: return say(("Waiting for ", false), (partner, true), (" to join. They’ll see your invitation in the room (or here, if they’re already looking).", false))
@@ -290,13 +303,32 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
             if let outcome { return outcome(r) }
             if r.winner == "draw" { return say(("A draw!", true)) }
             if r.winner == place.mySeat.rawValue { return say(("You win!", true), (" You \(r.line).", false)) }
+            if session.practising { return say(("The computer wins.", true), (" It \(r.line).", false)) }
             return say(("\(partner) wins.", true), (" They \(r.line).", false))
         }
     }
 
     @ViewBuilder
     private func actions(_ stage: LiveStage, _ partner: String) -> some View {
-        if session.ready {
+        if !session.ready {
+            practiceButton(.sage)
+        } else if session.practising {
+            // (a practice game: another one, or the real thing)
+            if stage == .over {
+                VStack(spacing: 10) {
+                    if place.partnerHere {
+                        Button("Invite \(partner) to play") {
+                            Haptics.tap()
+                            session.invite()
+                        }
+                        .buttonStyle(.px(.sage, wide: true))
+                    } else {
+                        Text("Now imagine it with \(partner).").font(.pxSmall).foregroundStyle(Color.muted)
+                    }
+                    practiceButton(place.partnerHere ? .paper : .sage, "Practice again")
+                }
+            }
+        } else {
             switch stage {
             case .idle, .over:
                 Button(stage == .over && session.result != nil ? "Play again" : "Invite \(partner) to play") {
@@ -304,7 +336,10 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
                     session.invite()
                 }
                 .buttonStyle(.px(.sage, wide: true))
+                if stage == .idle, !session.demo { practiceButton(.paper, "Practice on my own") }
             case .inviting:
+                // (a warm-up while you wait: it stops by itself when they join)
+                if !session.demo { practiceButton(.sage, "Warm up while you wait") }
                 Button("Cancel") { session.cancel() }.buttonStyle(.px(.paper))
             case .invited:
                 Button("Join \(partner)") {

@@ -68,7 +68,9 @@ const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
  *   daysLeft  whole days until it runs out
  */
 export function seatText(n, { partner, shared, opened, daysLeft }) {
-  const name = clean(partner, 24);
+  const said = clean(partner, 24);
+  // ("my person": what a place without their name was started with)
+  const name = said.toLowerCase() === 'my person' ? '' : said;
   const p = name || 'your person';
   const seen = name ? `${cap(name)} has seen` : 'They’ve seen';
   if (n === 0) {
