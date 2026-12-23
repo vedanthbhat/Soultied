@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import SoultiedCore
 
 /*
  * What the app and its home-screen widget share: which place you're in, who your person is, a way for the
@@ -21,7 +22,9 @@ enum WidgetShare {
     /// and your person's newest voice note, and a memory from your wall (KeepsakeFaces.swift)
     static let voiceKind = "SoultiedVoice"
     static let memoryKind = "SoultiedMemories"
-    static var usKinds: [String] { [fireKind, countdownKind, moodKind, usKind, apartKind] }
+    /// and the last thing they said to you
+    static let chatKind = "SoultiedChat"
+    static var usKinds: [String] { [fireKind, countdownKind, moodKind, usKind, apartKind, chatKind] }
 
     struct Config: Codable, Equatable {
         var sid: String
@@ -64,9 +67,19 @@ enum WidgetShare {
         var moodAt = 0.0
         /// the wallpaper, for the picture of the fire
         var wall = "sage"
+        /// and the rest of what shows in it, how close you sit (0 to 1), and the two of you
+        var couch: String?
+        var rug: String?
+        var pet: String?
+        var closeness: Double?
+        var lookMe: AvatarConfig?
+        var lookThem: AvatarConfig?
         /// your person's time zone, and how far apart you are (km, once you've both shared roughly where)
         var themTz: String?
         var apartKm: Double?
+        /// the last thing they said to you, and when (ms)
+        var said: String?
+        var saidAt: Double?
     }
 
     struct Saved: Codable, Equatable {

@@ -102,3 +102,35 @@ https://creativecommons.org/publicdomain/zero/1.0/
 "Comfort Games 3" HoliznaCC0 (freemusicarchive.org/music/holiznacc0)
 Dedicated to the public domain: CC0 1.0 Universal
 https://creativecommons.org/publicdomain/zero/1.0/
+
+
+Music in the iPhone app's games
+
+Loops by Komiku and Loyalty Freak Music, who gave them to the public domain.
+Their volume was evened out and they were re-encoded (scripts/game-audio.mjs);
+nothing else was changed.
+Dedicated to the public domain: CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+"Night in a seashell" Komiku, from Poupi's incredible adventures !
+"I'm on a boat !" Komiku, from Poupi's incredible adventures !
+"Time for the walk of the day" Komiku, from Poupi's incredible adventures !
+"Quiet Saturday" Komiku, from Poupi's incredible adventures !
+"Sunset on the beach" Komiku, from Poupi's incredible adventures !
+"Road 2" Komiku, from Hélice Awesome Dance Adventure !!
+"Dance contest to the meowsic" Komiku, from Poupi's incredible adventures !
+"Flamenco Circuit" Komiku, from Incredible Kart Game
+"Pick an instrument, decorate it !" Komiku, from Animal Summer Music Camp
+"Rock'n Roll Circuit" Komiku, from Incredible Kart Game
+"Road 4" Komiku, from Hélice Awesome Dance Adventure !!
+"The weekly fair" Komiku, from Poupi's incredible adventures !
+"Tea with Granma" Komiku, from Poupi's incredible adventures !
+"Little town before Big city" Komiku, from Hélice Awesome Dance Adventure !!
+"Cliff Road" Komiku, from Hélice Awesome Dance Adventure !!
+"Road 1" Komiku, from Hélice Awesome Dance Adventure !!
+"The Ruins" Komiku, from Hélice Awesome Dance Adventure !!
+"Shoe shop" Komiku, from Hélice Awesome Dance Adventure !!
+"The Old Witch Place" Loyalty Freak Music, from Witchy, Batty, Spooky, Halloween In September !!
+"Poupi on a scooter" Komiku, from Poupi's incredible adventures !
+"Treasure finding" Komiku, from Poupi's incredible adventures !
+"Merfolk Music Box" Komiku, from Poupi's incredible adventures !

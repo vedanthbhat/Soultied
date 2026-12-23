@@ -9,7 +9,8 @@ import { deepMerge } from './useSharedDoc';
  * the demo room. Ids start with the prefix and sort by when they were made.
  *
  * `put` writes a whole document; `patch` merges a change into one (to take one down, patch it gone).
- * `enabled: false` doesn't load anything yet (say, until the panel that shows them opens).
+ * `enabled: false` doesn't load anything yet (say, until the panel that shows them opens); online, `from` loads
+ * only the documents from that id on.
  */
 
 export interface SharedList<T> {
@@ -27,7 +28,8 @@ export function useSharedList<T extends { id: string }>(
   prefix: string,
   normalize: (id: string, raw: unknown) => T | null,
   demoItems: () => Record<string, unknown>,
-  enabled = true
+  enabled = true,
+  from?: string
 ): SharedList<T> {
   const { space, demo, cloudMode, cloudTarget, currentUser } = useApp();
   const sid = space?.id || 'solo';
@@ -65,7 +67,7 @@ export function useSharedList<T extends { id: string }>(
     if (mode === 'cloud') {
       const o = cloudTarget();
       if (!o) return;
-      return store.subscribeMetaList(o.db, o.sid, prefix, (docs) => set(Object.fromEntries(docs.map((d) => [d.id, d.data]))));
+      return store.subscribeMetaList(o.db, o.sid, prefix, (docs) => set(Object.fromEntries(docs.map((d) => [d.id, d.data]))), from);
     }
     set(loadLocal());
     const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(`soultied-list-${prefix}-${sid}`) : null;
@@ -79,7 +81,7 @@ export function useSharedList<T extends { id: string }>(
       window.removeEventListener('storage', onStorage);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scope, enabled, currentUser.id]);
+  }, [scope, enabled, currentUser.id, from]);
 
   const commit = useCallback(
     (id: string, next: unknown, write: () => Promise<unknown> | void) => {

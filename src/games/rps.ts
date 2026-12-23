@@ -27,7 +27,7 @@ export interface RpsState {
   showUntil: number;
   last: { hands: Partial<Record<Seat, Hand>>; winner: Seat | null } | null;
   winner: Seat | null;
-  /** the house rule (houseRules.ts): 'quick', 'banned' or 'quickest' */
+  /** a house rule, in a game an older iPhone app started (new games don't have them): 'quick', 'banned' or 'quickest' */
   rule?: string;
   /** Banned hand: the hand that isn't allowed, round by round (round 1 is the first) */
   bans?: Hand[];

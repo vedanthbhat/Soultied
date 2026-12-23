@@ -22,7 +22,7 @@ public enum GamePosters {
     public static let height = 7 * PlatformArt.T
 
     /// the games that have a poster
-    public static let kinds: [GameKind] = [.tied, .trustfall, .trapswap]
+    public static let kinds: [GameKind] = [.tied, .kitchen, .trustfall, .trapswap]
 
     private static let painter = PlatformArt.Painter()
 
@@ -32,6 +32,7 @@ public enum GamePosters {
         case .tied: return tied(me, them, clock)
         case .trapswap: return trapSwap(me, them, clock)
         case .trustfall: return trustFall(me, them, clock)
+        case .kitchen: return KitchenArt.poster(me, them, clock)
         default: return nil
         }
     }

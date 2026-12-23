@@ -14,18 +14,12 @@ private func hexK(_ s: String) -> Color {
 }
 
 private let inkK = hexK("#3a2a26")
-private let paperK = hexK("#fbf3e2")
 private let mutedK = hexK("#7d6a5c")
 private let terraK = hexK("#b8674f")
-private let barK = hexK("#d6c29c")
 private let creamK = hexK("#fff4e2")
 private let nightK = hexK("#1a1214")
 
 enum KeepsakeGlyphs {
-    /// a little microphone
-    static let mic = Glyph([".rrr.", "rrrrr", "rrrrr", "rrrrr", "rrrrr", ".rrr.", "k...k", ".kkk.", "..k..", ".kkk."], ["r": "#c4453f", "k": "#3a2a26"])
-    /// the play button's triangle
-    static let play = Glyph(["w....", "ww...", "www..", "wwww.", "wwwww", "wwww.", "www..", "ww...", "w...."], ["w": "#fff4e2"])
     /// a little star, for memories
     static let star = Icons.star
 }
@@ -48,17 +42,6 @@ struct VoiceNow: Codable, Equatable {
 }
 
 enum KeepsakeArt {
-    /// the loudness bars, fitted to `n` bars (the loudest in each stretch)
-    static func squeeze(_ peaks: [Int], _ n: Int) -> [Int] {
-        guard n > 0 else { return [] }
-        guard !peaks.isEmpty else { return Array(repeating: 2, count: n) }
-        return (0..<n).map { i in
-            let a = i * peaks.count / n
-            let b = max(a + 1, (i + 1) * peaks.count / n)
-            return peaks[min(a, peaks.count - 1)..<min(b, peaks.count)].max() ?? 2
-        }
-    }
-
     /// which memory to show today: one from this day in an earlier year (the newest), or else a different one
     /// each day, taking turns (`days` are YYYY-MM-DD, in a fixed order)
     static func pick(_ days: [String], today: String) -> (index: Int, onThisDay: Bool)? {
@@ -106,7 +89,7 @@ private func glyphK(_ g: Glyph, _ scale: CGFloat) -> some View {
     PixelPic(image: UsArt.glyph(g)).frame(width: CGFloat(g.pixelWidth) * scale, height: CGFloat(g.pixelHeight) * scale)
 }
 
-/// your person's newest voice note: their name, a play button, its loudness bars, how long and when
+/// your person's newest voice note, on tape: their voice written across the label, how long it is and when they left it
 struct VoiceFace: View {
     let voice: VoiceNow?
     let name: String
@@ -115,61 +98,72 @@ struct VoiceFace: View {
     var now = Date()
 
     private var who: String { name.isEmpty ? "Your person" : name }
+    private var fresh: Bool { voice?.heard == false }
 
     var body: some View {
         ZStack {
-            paperK
-            VStack(alignment: .leading, spacing: medium ? 8 : 6) {
-                HStack(spacing: 6) {
-                    glyphK(KeepsakeGlyphs.mic, 2)
-                    Text(setUp ? who : "Voice notes").font(WidgetFont.px(11, bold: true)).foregroundStyle(mutedK).lineLimit(1)
-                    Spacer(minLength: 0)
-                    if voice?.heard == false {
-                        Text("NEW").font(WidgetFont.px(9, bold: true)).foregroundStyle(creamK)
-                            .padding(.horizontal, 4).padding(.vertical, 1).background(terraK)
+            stripes
+            if medium {
+                HStack(spacing: 14) {
+                    tape.frame(height: 118)
+                    VStack(alignment: .leading, spacing: 5) {
+                        if fresh { new }
+                        words
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Spacer(minLength: 0)
-                if let v = voice {
-                    HStack(spacing: 8) {
-                        playButton
-                        bars(v.peaks, medium ? 30 : 13)
+                .padding(.horizontal, 14)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 6) {
+                        Text(setUp ? "From \(who)" : "Voice notes").font(WidgetFont.px(12, bold: true)).foregroundStyle(inkK).lineLimit(1).minimumScaleFactor(0.7)
+                        Spacer(minLength: 0)
+                        if fresh { new }
                     }
-                    Spacer(minLength: 0)
-                    Text(medium ? "\(who) left you a voice note" : "A voice note for you")
-                        .font(WidgetFont.px(medium ? 14 : 12, bold: true)).foregroundStyle(inkK).lineLimit(1).minimumScaleFactor(0.8)
-                    Text("\(voiceLength(v.secs)) · \(WidgetShare.ago(v.at, now: now))").font(WidgetFont.px(10)).foregroundStyle(mutedK).lineLimit(1)
-                } else {
-                    Text(setUp ? "No voice notes yet" : "Open Soultied").font(WidgetFont.px(14, bold: true)).foregroundStyle(inkK)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(setUp ? "When \(who) leaves you one, it’s here. Tap to leave the first." : "Then your person’s voice notes show up here.")
-                        .font(WidgetFont.px(10)).foregroundStyle(mutedK).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    tape
+                    Spacer(minLength: 4)
+                    words
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .padding(12)
         }
     }
 
-    /// a pixel play button (the whole widget's a tap to play it in Soultied)
-    private var playButton: some View {
-        ZStack {
-            Rectangle().fill(inkK)
-            Rectangle().fill(terraK).padding(3)
-            glyphK(KeepsakeGlyphs.play, 2).offset(x: 1)
-        }
-        .frame(width: 36, height: 36)
+    private var tape: some View {
+        PixelPic(image: UsArt.image(WidgetArt.cassette(voice?.peaks ?? [], fresh: fresh))).aspectRatio(64 / 40, contentMode: .fit)
+            .accessibilityHidden(true)
     }
 
-    private func bars(_ peaks: [Int], _ n: Int) -> some View {
-        let ps = KeepsakeArt.squeeze(peaks, n)
-        return HStack(alignment: .center, spacing: 2) {
-            ForEach(ps.indices, id: \.self) { i in
-                Rectangle().fill(i % 3 == 0 ? terraK : barK).frame(width: 4, height: 4 + CGFloat(ps[i]) * 2.6)
+    private var new: some View {
+        Text("NEW").font(WidgetFont.px(9.5, bold: true)).foregroundStyle(creamK).padding(.horizontal, 5).padding(.vertical, 1).background(terraK)
+    }
+
+    /// the wallpaper it's lying against
+    private var stripes: some View {
+        Canvas { ctx, size in
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(hexK("#e9d3b4")))
+            var x: CGFloat = 0
+            while x < size.width {
+                ctx.fill(Path(CGRect(x: x, y: 0, width: 8, height: size.height)), with: .color(hexK("#e4cba8")))
+                x += 16
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 30)
+    }
+
+    @ViewBuilder private var words: some View {
+        let big: CGFloat = medium ? 15 : 13, little: CGFloat = medium ? 11 : 10
+        VStack(alignment: .leading, spacing: 1) {
+            if let v = voice {
+                Text(medium ? "\(who) left you a voice note" : "Tap to play").font(WidgetFont.px(big, bold: true)).foregroundStyle(inkK).lineLimit(2).minimumScaleFactor(0.8)
+                Text("\(voiceLength(v.secs)) · \(WidgetShare.ago(v.at, now: now))").font(WidgetFont.px(little)).foregroundStyle(mutedK).lineLimit(1).minimumScaleFactor(0.8)
+                if medium { Text("Tap to play").font(WidgetFont.px(12, bold: true)).foregroundStyle(terraK).padding(.top, 5) }
+            } else {
+                Text(setUp ? "No voice notes yet" : "Open Soultied").font(WidgetFont.px(big, bold: true)).foregroundStyle(inkK).lineLimit(1).minimumScaleFactor(0.8)
+                Text(setUp ? "Tap to leave the first" : "Then theirs show up here").font(WidgetFont.px(little)).foregroundStyle(mutedK).lineLimit(1).minimumScaleFactor(0.8)
+            }
+        }
     }
 }
 
@@ -209,20 +203,23 @@ struct MemoryFace: View {
                 .padding(.bottom, 10)
             }
         } else {
+            // pinned to the cork: its photo if it has one, and a page from your notebook
             ZStack {
-                paperK
-                HStack(alignment: .top, spacing: 12) {
+                CorkBoard()
+                HStack(alignment: .center, spacing: 12) {
                     if let m = memory, let photo = m.photo {
                         Image(uiImage: photo).resizable().scaledToFill()
-                            .frame(width: size == .large ? 130 : 96, height: size == .large ? 130 : 96).clipped()
+                            .frame(width: size == .large ? 130 : 100, height: size == .large ? 130 : 100).clipped()
                             .padding(5).padding(.bottom, 10).background(Color.white)
-                            .shadow(color: .black.opacity(0.25), radius: 0, x: 2, y: 2)
+                            .shadow(color: .black.opacity(0.3), radius: 0, x: 2, y: 2)
                             .rotationEffect(.degrees(-3))
                     }
                     words
+                        .padding(.leading, 17).padding(.trailing, 7).padding(.top, 13).padding(.bottom, 5)
+                        .background(NotebookPage())
+                        .rotationEffect(.degrees(memory?.photo == nil ? -1.5 : 1.5))
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(12)
+                .padding(size == .small ? 11 : 14)
             }
         }
     }
@@ -249,5 +246,25 @@ struct MemoryFace: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// a ruled page, its holes down the side, held up with a strip of tape
+private struct NotebookPage: View {
+    var body: some View {
+        // (drawn a little bigger than the page, for the tape and the shadow over its edges)
+        Canvas { ctx, all in
+            let size = CGSize(width: all.width - 12, height: all.height - 12)
+            func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ c: Color) { ctx.fill(Path(CGRect(x: x + 6, y: y + 6, width: w, height: h)), with: .color(c)) }
+            box(2, 2, size.width, size.height, nightK.opacity(0.28))
+            box(0, 0, size.width, size.height, hexK("#fffaf0"))
+            var y: CGFloat = 26
+            while y < size.height - 3 { box(0, y, size.width, 1, hexK("#d5e0e6")); y += 13 }
+            box(12, 0, 1, size.height, hexK("#e9b3a8"))
+            y = 12
+            while y < size.height - 6 { box(4, y, 4, 4, hexK("#b3844f")); y += 26 }
+            box(size.width / 2 - 21, -5, 42, 13, hexK("#f0cf7f").opacity(0.9))
+        }
+        .padding(-6)
     }
 }

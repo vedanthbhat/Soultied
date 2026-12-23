@@ -284,7 +284,7 @@ export const pushNote = onRequest(PUSH_OPTS, async (req, res) => {
       return p;
     });
     if (!plan.send) return res.json({ ok: true, sent: 0, why: plan.why });
-    const out = await getMessaging().sendEachForMulticast({ ...pushMessage(kind, text, sid), tokens: plan.tokens });
+    const out = await getMessaging().sendEachForMulticast({ ...pushMessage(kind, text, sid, plan.quiet), tokens: plan.tokens });
     // phones that have gone (the app deleted, notifications reset): forget them
     const gone = {};
     out.responses.forEach((r, i) => {

@@ -8,7 +8,7 @@ import SoultiedCore
  * The app's side of the home-screen widgets (SoultiedWidget): it leaves them a way in, the last doodle
  * your person sent, and what the fire, countdown and mood widgets show, in the keychain group they share
  * (WidgetShare), and asks iOS to draw them again when something new turns up. A tap on a widget comes back
- * here as soultied://doodle, soultied://photos, soultied://countdown, soultied://voices, soultied://memories or
+ * here as soultied://doodle, soultied://photos, soultied://countdown, soultied://voices, soultied://memories, soultied://chat or
  * soultied://home.
  */
 
@@ -16,8 +16,8 @@ import SoultiedCore
 @Observable
 final class WidgetLink {
     static let shared = WidgetLink()
-    /// which part of the wall to open: the doodle pad, the photos, the voice notes or the memories (or the countdown)
-    enum Destination { case doodle, photos, countdown, voices, memories }
+    /// which part of the wall to open: the doodle pad, the photos, the voice notes or the memories (or the countdown, or the chat)
+    enum Destination { case doodle, photos, countdown, voices, memories, chat }
     var open: Destination?
     /// play your person's newest voice note once the voice notes are open (a tap on the voice widget)
     var playVoice = false
@@ -34,6 +34,7 @@ final class WidgetLink {
             playVoice = true
             self.open = .voices
         case "memories": open = .memories
+        case "chat": open = .chat
         default: break
         }
         return true
@@ -79,8 +80,20 @@ enum WidgetBridge {
         u.moodText = m?.text ?? ""
         u.moodAt = m?.at ?? 0
         u.wall = place.decor.wall
+        u.couch = place.decor.couch
+        u.rug = place.decor.rug
+        u.pet = place.decor.pet
+        u.closeness = Double(place.couchLevel) / Double(COUCH_STEPS)
+        // (the two of you, so the pictures have you in them: left alone while they're still loading)
+        if let l = place.theirLook {
+            u.lookMe = place.myLook
+            u.lookThem = l
+        }
         u.themTz = place.whereTheirs?.tz
         u.apartKm = place.apartKm
+        // the last thing they said
+        u.said = place.chatDoc.last[them]?.text
+        u.saidAt = place.chatDoc.last[them]?.at
         s.us = u
         if WidgetShare.store(s) {
             if before.config != s.config || before.drawing != s.drawing { WidgetCenter.shared.reloadTimelines(ofKind: WidgetShare.kind) }
@@ -135,9 +148,12 @@ struct WidgetSync: ViewModifier {
             .onChange(of: place.them) { _, _ in WidgetBridge.sync(place) }
             .onChange(of: place.couch) { _, _ in WidgetBridge.sync(place) }
             .onChange(of: place.moods) { _, _ in WidgetBridge.sync(place) }
+            .onChange(of: place.chatDoc) { _, _ in WidgetBridge.sync(place) }
             .onChange(of: place.visit) { _, _ in WidgetBridge.sync(place) }
             .onChange(of: place.space?.togetherSince) { _, _ in WidgetBridge.sync(place) }
-            .onChange(of: place.decor.wall) { _, _ in WidgetBridge.sync(place) }
+            .onChange(of: place.decor) { _, _ in WidgetBridge.sync(place) }
+            .onChange(of: place.myLook) { _, _ in WidgetBridge.sync(place) }
+            .onChange(of: place.theirLook) { _, _ in WidgetBridge.sync(place) }
             .onChange(of: link.open) { _, _ in open() }
     }
 }

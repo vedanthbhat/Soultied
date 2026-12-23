@@ -18,6 +18,8 @@ struct HomeView: View {
     var onRoom: (HotspotId) -> Void
     var invite: () -> Void
     var openGame: (GameKind) -> Void = { _ in }
+    /// the two of you, texting (ChatViews.swift)
+    var chat: () -> Void = {}
     @Environment(\.displayScale) private var displayScale
     /// on FaceTime: the room goes up to the top with the place's name on a sign on its wall, and FaceTime's window
     /// hangs in a picture frame on the other side (CallWatch.swift)
@@ -38,6 +40,11 @@ struct HomeView: View {
                                 if let c = call { sign.frame(maxWidth: max(140, geo.size.width - c.width - 44), alignment: .leading).padding(10) }
                             }
                             .overlay(alignment: .bottom) { Rectangle().fill(Color.ink).frame(height: PX) }
+                            // what they just said, over their side of the couch
+                            .overlay(alignment: .bottom) {
+                                SaidBubble(place: place, left: place.hostId != place.me, open: chat)
+                                    .animation(.spring(response: 0.35, dampingFraction: 0.65), value: place.chatUnread.last?.id)
+                            }
                             // (added to the spots inside it, which a plain anchorPreference would replace)
                             .transformAnchorPreference(key: TourSpots.self, value: .bounds) { $0["room"] = $1 }
                         nameplates
@@ -52,6 +59,8 @@ struct HomeView: View {
                             touches.id("touches").popIn()
                             // would you like a nudge when they've been by? (Push.swift)
                             PushAskCard(place: place).popIn(0.04)
+                            // no widgets on this phone yet: what they're for (WidgetsPage.swift)
+                            WidgetHintCard(place: place)
                             // one more quick question about the two of you, a day at a time (AboutViews.swift)
                             QuickAskCard(place: place).popIn(0.05)
                             if place.partnerHere { SnapCard(place: place).id("snap").popIn(0.06) }
@@ -157,8 +166,10 @@ struct HomeView: View {
         let s = place.seats
         return HStack(alignment: .top, spacing: 10) {
             plate(s.left, place.hostId, .left)
+            if place.partnerHere { ChatButton(place: place, open: chat) }
             plate(s.right, place.guestId, .right)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 12)
         .padding(.top, 8)
         .transformAnchorPreference(key: TourSpots.self, value: .bounds) { $0["names"] = $1 }

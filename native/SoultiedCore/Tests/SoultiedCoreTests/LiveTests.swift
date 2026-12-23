@@ -78,28 +78,49 @@ final class LiveRulesTests: XCTestCase {
         XCTAssertEqual(kinds, ["tug", "rps", "quickdraw", "kitchen"])
     }
 
-    /// the house rules are the website's: the same list, and the same one for the same seed (and swap)
-    func testHouseRules() throws {
-        guard let fx = LettersTests.fx?["houseRules"] as? Doc else { throw XCTSkip("no fixtures (set SOULTIED_FIXTURES)") }
-        let list = fx["list"] as! Doc
-        XCTAssertEqual(Set(list.keys), Set(HouseRules.list.keys.map(\.rawValue)))
-        for (k, raw) in list {
-            let kind = GameKind(rawValue: k)!
-            let want = (raw as! [[String]]).map { HouseRule(id: $0[0], name: $0[1], line: $0[2]) }
-            XCTAssertEqual(HouseRules.list[kind], want, k)
+    /// Kitchen Rush's shifts are the website's: the same menus and stars, opened the same way, paying the same
+    func testKitchenShifts() throws {
+        guard let fx = LettersTests.fx?["kitchen"] as? Doc else { throw XCTSkip("no fixtures (set SOULTIED_FIXTURES)") }
+        let want = fx.list("shifts").compactMap { $0 as? [Any] }
+        XCTAssertEqual(want.count, Kitchen.shifts.count)
+        for (x, w) in zip(Kitchen.shifts, want) {
+            XCTAssertEqual(x.name, w[0] as? String)
+            XCTAssertEqual(x.menu.map(\.rawValue), w[1] as? [String])
+            XCTAssertEqual([x.gap.0, x.gap.1], (w[2] as! [Any]).map { Values.num($0)! })
+            XCTAssertEqual(x.patience, Values.num(w[3]))
+            XCTAssertEqual(x.stars.map(Double.init), (w[4] as! [Any]).map { Values.num($0)! })
         }
-        for p in fx["picks"] as! [[Any]] {
-            let kind = GameKind(rawValue: p[0] as! String)!
-            let seed = Int(Values.num(p[1])!), rerolls = Int(Values.num(p[2])!)
-            XCTAssertEqual(HouseRules.rule(kind, seed: seed, rerolls: rerolls)?.id, p[3] as? String, "\(kind) \(seed) \(rerolls)")
+        for case let p as [Any] in fx.list("opens") { XCTAssertEqual(Kitchen.newest(BestsDoc(["shifts": p[0]]).shifts), Int(Values.num(p[1])!)) }
+        for case let p as [Any] in fx.list("pays") {
+            let n = p.map { Values.num($0)! }
+            XCTAssertEqual(Kitchen.pay(Kitchen.Order(id: 1, dish: .stew, at: 0, until: 45_000), streak: Int(n[0]), now: n[1]), Int(n[2]))
         }
-        // a swap, once, only while you're waiting for each other
-        var m = Play.newLive(.rps, starter: .a)
-        let first = HouseRules.of(m)
-        m = HouseRules.reroll(m, .b)!
-        XCTAssertNotEqual(HouseRules.of(m), first)
-        XCTAssertNil(HouseRules.reroll(m, .a), "only once")
-        XCTAssertNil(HouseRules.reroll(Play.liveJoin(Play.newLive(.tug, starter: .a), .b)!, .a), "not once you're both in")
+    }
+
+    /// a pot left on catches fire; nobody cooks till it's out, and either of you can put it out
+    func testKitchenFire() {
+        let k = Kitchen(from: { 3 })
+        var s = k.initial(seeded(7), now: 0)
+        XCTAssertEqual(s.shift, 3)
+        let t = s.startAt + 100
+        s.pot = [.potato]
+        s.pass = [.onion]
+        s.streak = 4
+        s = k.act(s, s.cook, .cook, now: t)!
+        // stirring only ever brings it forward to done, never past it
+        for _ in 0..<40 { s = k.act(s, s.cook, .stir, now: t + 10) ?? s }
+        XCTAssertEqual(Kitchen.potState(s, now: t + 10), .done)
+        s = k.tick(s, now: t + 10 + Kitchen.burnMs)!
+        XCTAssertEqual(s.fire, Kitchen.fireTaps)
+        XCTAssertEqual(s.streak, 0)
+        XCTAssertEqual(s.burnt, 1)
+        XCTAssertNil(k.act(s, s.cook, .add(0), now: t + 20))
+        XCTAssertEqual(k.bot(s, s.chop, now: t + 20), .douse)
+        for i in 0..<Kitchen.fireTaps { s = k.act(s, i % 2 == 0 ? .a : .b, .douse, now: t + 30)! }
+        XCTAssertEqual(s.fire, 0)
+        XCTAssertEqual(s.news?.kind, "out")
+        XCTAssertNil(k.act(s, .a, .douse, now: t + 40))
+        XCTAssertNotNil(k.act(s, s.cook, .add(0), now: t + 40))
     }
 
     func testRulesBits() {
@@ -156,12 +177,12 @@ final class LiveRulesTests: XCTestCase {
         XCTAssertEqual(s.news?.kind, "burnt")
         XCTAssertTrue(s.pot.isEmpty)
         // nobody served them
-        s = try XCTUnwrap(k.tick(s, now: 3000 + Kitchen.patienceMs))
+        s = try XCTUnwrap(k.tick(s, now: 3000 + Kitchen.shift(1).patience))
         XCTAssertEqual(s.missed, 2)
         XCTAssertEqual(s.news?.kind, "missed")
         s = try XCTUnwrap(k.tick(s, now: s.endsAt))
         XCTAssertTrue(s.over)
-        XCTAssertEqual(k.result(s)?.line, "served 0 orders together")
+        XCTAssertEqual(k.result(s)?.line, "served 0 orders together and made 0 coins")
         XCTAssertEqual(Kitchen.Act(["t": "add", "i": 1.5]), nil, "a whole number")
     }
 

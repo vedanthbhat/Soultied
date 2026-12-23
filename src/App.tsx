@@ -20,6 +20,8 @@ import { GamesProvider, useGames } from './games/GamesContext';
 import { GAMES, otherSeat } from './games/types';
 import { noteFor, waitingLabel } from './games/registry';
 import { TurntableProvider, useTurntable } from './music/TurntableContext';
+import { ChatDock } from './components/ChatDock';
+import { CHAT_ON_WEB } from './together/chat';
 import { NowPlaying } from './components/NowPlaying';
 import { DecorProvider, useDecor } from './decor/DecorContext';
 import { TogetherProvider, useTogether } from './together/TogetherContext';
@@ -523,6 +525,7 @@ const Home: React.FC = () => {
 
       {!welcomeOpen && !veil && panel !== 'decor' && <StreamChip />}
       {!welcomeOpen && !veil && panel !== 'decor' && <NowPlaying />}
+      {!welcomeOpen && !veil && partnerUser && (CHAT_ON_WEB || demo) && (!panel || panel === 'us') && <ChatDock />}
 
       {touchNote && !welcomeOpen && !veil && !couchNote && !seatCard && !panel && (
         <div className="fixed left-1/2 bottom-5 z-30 -translate-x-1/2 px-ui w-[min(92vw,520px)]" role="status">

@@ -12,7 +12,7 @@ struct UsView: View {
     let place: PlaceModel
 
     private enum Panel: String, Identifiable {
-        case apart, list, recap, lately, you, notifications, settings, invite
+        case apart, list, recap, lately, you, notifications, widgets, settings, invite
         var id: String { rawValue }
     }
     @State private var panel: Panel?
@@ -40,6 +40,9 @@ struct UsView: View {
                         GridRow {
                             tile("You", place.myName, Icons.us, .you)
                             tile("Nudges", "What buzzes your phone", Icons.seal, .notifications)
+                        }
+                        GridRow {
+                            tile("Widgets", "\(place.partnerHere ? place.theirName : "Your person") on your lock screen and home screen", Icons.pin, .widgets).gridCellColumns(2)
                         }
                     }
                     Button(place.hasPlus ? "Your Soultied Plus plan" : "Explore Soultied Plus") { PlusGate.shared.show(.plain) }
@@ -85,6 +88,7 @@ struct UsView: View {
             case .recap: RecapCard(place: place)
             case .lately: history
             case .notifications: NotificationsCard(place: place)
+            case .widgets: WidgetsCard(place: place)
             case .invite: InviteCard(place: place)
             case .you, .settings: EmptyView()
             }

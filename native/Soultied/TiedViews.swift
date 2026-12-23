@@ -137,6 +137,8 @@ private final class TiedMemory {
     var reelN = 0
     var stepT: Double = 0
     var warnAt: Double = -100_000
+    /// how close the water is, for the music (0 far off, 1 at your heels)
+    var heat = 0.0
     var rising = false
     /// both at the door: when (this screen's clock), and where the two of you were
     var clearAt: Double = -1
@@ -169,12 +171,12 @@ private struct TiedBoard: View {
         let partner = place.theirName
         let f = Tied.floor(s?.floor ?? start.floor())
         LiveFrame(place: place, session: session, title: "Tied",
-                  points: ["Hold ◀ ▶ to run, and tap the big button to jump.", "You’re tied by a red thread: if one of you slips, the other holds on.",
+                  points: ["Hold ◀︎ ▶︎ to run, and tap the big button to jump.", "You’re tied by a red thread: if one of you slips, the other holds on.",
                            f.index == 0 ? "Reach the door together. From floor 7, the water rises." : "Carrying on from floor \(f.index + 1) of \(Tied.floorCount): \(f.name)\(Tied.floods(f) ? ", with the water rising" : "")."],
                   playing: playing(s, f, partner), now: now,
                   outcome: { r in outcome(r, s) },
                   coop: { side in note(side, s, f) },
-                  fullBleed: true) {
+                  fullBleed: true, heat: memory.heat) {
             GamePosterArt(kind: .tied, place: place)
         } content: {
             GeometryReader { g in
@@ -497,6 +499,7 @@ private struct TiedBoard: View {
             }
         }
         if mem.acc > Tied.step * 4 { mem.acc = 0 }
+        mem.heat = mem.rising ? max(0, min(1, 1.3 - (Tied.tideAt(f, mem.simT) - (mem.me.y + Tied.ch)) / 90)) : 0
         // the water close behind you: a low warning
         if mem.rising && Tied.tideAt(f, mem.simT) - (mem.me.y + Tied.ch) < 28 && t - mem.warnAt > 560 {
             mem.warnAt = t

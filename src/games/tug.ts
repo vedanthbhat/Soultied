@@ -18,7 +18,7 @@ export interface TugState {
   pos: number;
   endsAt: number;
   winner: Seat | 'draw' | null;
-  /** the house rule (houseRules.ts): 'final', 'short' or 'sprint' */
+  /** a house rule, in a game an older iPhone app started (new games don't have them): 'final', 'short' or 'sprint' */
   rule?: string;
   /** Final stretch: the extra pull from taps in the last five seconds */
   bonus?: Record<Seat, number>;

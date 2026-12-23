@@ -5,8 +5,8 @@
  *
  *   - their phones: spaces/{sid}/meta/push devices[uid][key] = { token, tz, platform, at } (the iPhone app keeps it)
  *   - what they want to hear about: prefs[uid][group] = false turns a group off (letters, touches, games, watch,
- *     wall, pet)
- *   - not between 11pm and 8am where they are
+ *     wall, pet, chat)
+ *   - not between 11pm and 8am where they are (a text comes through then too, but without a sound)
  *   - not too often: each kind has a gap (per game, per show), remembered in sent[...]
  *
  * The words live here (not in the apps), so a phone on an old version still says the right thing.
@@ -14,6 +14,7 @@
 
 /** which switch in the app each kind of notification belongs to */
 export const PUSH_GROUP = {
+  chat: 'chat',
   letter: 'letters',
   ask: 'letters',
   answer: 'letters',
@@ -31,6 +32,7 @@ export const PUSH_GROUP = {
 
 /** the least time between two of the same (ms) */
 export const PUSH_GAP = {
+  chat: 0,
   letter: 20 * 60e3,
   ask: 60e3,
   answer: 60e3,
@@ -47,6 +49,7 @@ export const PUSH_GAP = {
 
 /** where a tap takes you in the app */
 export const PUSH_OPEN = {
+  chat: 'chat',
   letter: 'letters',
   ask: 'letters',
   answer: 'letters',
@@ -102,6 +105,10 @@ export function pushText(kind, args, name) {
     case 'answer': {
       const p = clean(a.prompt, 80);
       return { title: `${n} answered`, body: p ? `“${p}”: see what you both said.` : 'See what you both said.' };
+    }
+    case 'chat': {
+      const t = clean(a.text, 140);
+      return t ? { title: n, body: t } : null;
     }
     case 'touch': {
       const did = TOUCH_DID[a.touch];
@@ -169,7 +176,7 @@ export function gapKey(from, kind, args) {
 }
 
 /**
- * Whether to send, and to which phones: { send: true, tokens, keys } or { send: false, why }. `doc` is
+ * Whether to send, and to which phones: { send: true, quiet, tokens, keys } or { send: false, why }. `doc` is
  * meta/push as stored, `to` your person, `now` the time.
  */
 export function pushPlan(doc, { from, to, kind, args, now = Date.now() }) {
@@ -182,19 +189,27 @@ export function pushPlan(doc, { from, to, kind, args, now = Date.now() }) {
   if (!devices.length) return { send: false, why: 'no phone' };
   // their most recently seen phone says where they are
   const tz = devices.map(([, v]) => v).sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0))[0].tz;
-  if (quietHours(tz, now)) return { send: false, why: 'asleep' };
+  const quiet = quietHours(tz, now);
+  if (quiet && kind !== 'chat') return { send: false, why: 'asleep' };
   const key = gapKey(from, kind, args);
   const last = Number(d.sent && d.sent[key]) || 0;
   if (now - last < PUSH_GAP[kind]) return { send: false, why: 'too soon' };
-  return { send: true, key, tokens: devices.map(([, v]) => v.token), keys: devices.map(([k]) => k) };
+  return { send: true, quiet, key, tokens: devices.map(([, v]) => v.token), keys: devices.map(([k]) => k) };
 }
 
-/** The message for Firebase Cloud Messaging (to send to each of `tokens`). */
-export function pushMessage(kind, text, sid) {
+/**
+ * The message for Firebase Cloud Messaging (to send to each of `tokens`). `quiet`: no sound, and the screen stays
+ * dark. (content-available wakes the app for a moment, so the widgets are drawn again with what's new.)
+ */
+export function pushMessage(kind, text, sid, quiet = false) {
   const m = {
     notification: text.body ? { title: text.title, body: text.body } : { title: text.title },
     data: { open: PUSH_OPEN[kind] || 'home', kind, sid },
-    apns: { payload: { aps: { sound: 'default', 'thread-id': PUSH_GROUP[kind] || 'soultied' } } },
+    apns: {
+      payload: {
+        aps: { ...(quiet ? { 'interruption-level': 'passive' } : { sound: 'default' }), 'content-available': 1, 'thread-id': PUSH_GROUP[kind] || 'soultied' },
+      },
+    },
   };
   return m;
 }

@@ -61,6 +61,13 @@ public final class PlaceModel {
     /// the notes and doodles up on the wall, newest first
     public internal(set) var notes: [Note] = []
     public internal(set) var photos: [Photo] = []
+    /// what the two of you have said to each other lately, oldest first (Chat.swift)
+    public internal(set) var chat: [ChatMessage] = []
+    public internal(set) var chatDoc = ChatDoc()
+    /// how many days of it are loaded, and whether asking for earlier ones found any
+    public private(set) var chatDays = Chat.days
+    public private(set) var chatMore = true
+    @ObservationIgnored private var chatListener: Listener?
     /// voice notes on the wall (newest first)
     public internal(set) var voices: [VoiceNote] = []
     public internal(set) var memoryItems: [String: Memory] = [:]
@@ -223,6 +230,10 @@ public final class PlaceModel {
                 self?.notes = rows.compactMap { Note(id: $0.id, $0.data) }.sorted { $0.at > $1.at }
                 self?.loaded.insert("notes")
             },
+            db.listen(meta("chat")) { [weak self] d in
+                self?.chatDoc = ChatDoc(d)
+                self?.loaded.insert("chatDoc")
+            },
             db.listen(prefixQuery("voice-")) { [weak self] rows in
                 self?.voices = rows.compactMap { VoiceNote(id: $0.id, $0.data) }.sorted { $0.at > $1.at }
                 self?.loaded.insert("voices")
@@ -265,6 +276,7 @@ public final class PlaceModel {
                 self?.loaded.insert("plus")
             },
         ]
+        listenToChat()
         let t = Timer(timeInterval: 30, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)
         timer = t
@@ -275,6 +287,8 @@ public final class PlaceModel {
     public func stop() {
         listeners.forEach { $0.stop() }
         listeners = []
+        chatListener?.stop()
+        chatListener = nil
         timer?.invalidate()
         timer = nil
     }
@@ -695,6 +709,13 @@ public final class PlaceModel {
         save(meta("bests"), p, "your bests")
     }
 
+    /// how a Kitchen Rush shift went (kept if it's your most stars on it; either phone may say so)
+    public func noteShift(_ n: Int, stars: Int) {
+        guard loaded.contains("bests"), stars > (bests.shifts[n] ?? 0) else { return }
+        bests.shifts[n] = stars
+        save(meta("bests"), ["shifts": ["\(n)": stars] as Doc], "your stars")
+    }
+
     /// a way out of an escape room (kept if it's your fastest)
     public func noteEscape(_ room: RoomId, ms: Double) {
         guard loaded.contains("bests"), let p = bests.escapePatch(room, ms: ms) else { return }
@@ -841,6 +862,75 @@ public final class PlaceModel {
         if kind == .doodle, let ref { d["drew"] = [me: ["id": ref, "at": at]] }
         save(meta("board"), d, "wall")
         if kind != .voice { nudge("wall", ["what": kind.rawValue]) }
+    }
+
+    /* ---------- texting ---------- */
+
+    /// the days of chat that are loaded, live
+    private func listenToChat() {
+        chatListener?.stop()
+        let from = Chat.docName(Values.nowMs() - Double(chatDays) * 86_400_000)
+        let q = QuerySpec(path("meta"), filters: [Filter(Filter.documentId, .greaterOrEqual, from), Filter(Filter.documentId, .less, Chat.prefix + "\u{f8ff}")])
+        chatListener = db.listen(q) { [weak self] rows in
+            self?.chat = Chat.sorted(rows.flatMap { Chat.day($0.data) })
+            self?.loaded.insert("chat")
+        }
+    }
+
+    /// what they've said since you last looked
+    public var chatUnread: [ChatMessage] {
+        guard let them else { return [] }
+        let since = chatDoc.seen[me] ?? 0
+        return chat.filter { $0.by == them && $0.at > since }
+    }
+
+    /// they've seen everything you've said up to this one
+    public var chatSeenId: String? {
+        guard let them, let at = chatDoc.seen[them] else { return nil }
+        return chat.last { $0.by == me && $0.at <= at }?.id
+    }
+
+    /// when you last said something (it may not be back from the cloud yet), so two sent quickly stay in order
+    @ObservationIgnored private var lastSaid = 0.0
+
+    /// say something (false if there was nothing in it)
+    @discardableResult
+    public func say(_ text: String) -> Bool {
+        let t = Chat.clean(text)
+        guard !t.isEmpty else { return false }
+        // (never before what they just said, if one of your clocks is a little off)
+        let at = Swift.max(Values.nowMs(), (chat.last?.at ?? 0) + 1, lastSaid + 1)
+        lastSaid = at
+        let id = Values.newKey("m-")
+        save(meta(Chat.docName(at)), ["m": [id: ["by": me, "text": t, "at": at]]], "message")
+        save(meta("chat"), ["last": [me: ["id": id, "text": t, "at": at]]], "message")
+        nudge("chat", ["text": String(t.prefix(140))])
+        demoPartner?.told()
+        return true
+    }
+
+    /// take back something you said
+    public func unsay(_ m: ChatMessage) {
+        guard m.by == me else { return }
+        save(meta(Chat.docName(m.at)), ["m": [m.id: ["text": "", "gone": true]]], "message")
+        if chatDoc.last[me]?.id == m.id {
+            let before = chat.last { $0.by == me && $0.id != m.id }
+            save(meta("chat"), ["last": [me: ["id": before?.id ?? "", "text": before?.text ?? "", "at": before?.at ?? 0]]], "message")
+        }
+    }
+
+    /// you're looking at it
+    public func markChatSeen() {
+        if let at = chatUnread.last?.at { save(meta("chat"), ["seen": [me: at]], "chat") }
+    }
+
+    /// load another month of it
+    public func earlierChat() async {
+        let had = chat.count
+        chatDays += Chat.more
+        listenToChat()
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        if chat.count == had { chatMore = false }
     }
 
     /* ---------- voice notes ---------- */

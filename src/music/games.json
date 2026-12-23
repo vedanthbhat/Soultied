@@ -1,0 +1,204 @@
+[
+  {
+    "game": "fireflies",
+    "slug": "night-in-a-seashell",
+    "title": "Night in a seashell",
+    "album": "Poupi's incredible adventures !",
+    "artist": "Komiku",
+    "secs": 64.0,
+    "from": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku_-_42_-_Night_in_a_seashell.mp3"
+  },
+  {
+    "game": "boats",
+    "slug": "im-on-a-boat",
+    "title": "I'm on a boat !",
+    "album": "Poupi's incredible adventures !",
+    "artist": "Komiku",
+    "secs": 108.0,
+    "from": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku_-_37_-_Im_on_a_boat_.mp3"
+  },
+  {
+    "game": "noughts",
+    "slug": "walk-of-the-day",
+    "title": "Time for the walk of the day",
+    "album": "Poupi's incredible adventures !",
+    "artist": "Komiku",
+    "secs": 109.7143,
+    "from": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku-PoupisIncredibleAdventures-03TimeForTheWalkOfTheDay.mp3"
+  },
+  {
+    "game": "fence",
+    "slug": "quiet-saturday",
+    "title": "Quiet Saturday",
+    "album": "Poupi's incredible adventures !",
+    "artist": "Komiku",
+    "secs": 113.1429,
+    "from": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku_-_57_-_Quiet_Saturday.mp3"
+  },
+  {
+    "game": "lanterns",
+    "slug": "sunset-on-the-beach",
+    "title": "Sunset on the beach",
+    "album": "Poupi's incredible adventures !",
+    "artist": "Komiku",
+    "secs": 80.0,
+    "from": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku_-_55_-_Sunset_on_the_beach.mp3"
+  },
+  {
+    "game": "tug",
+    "slug": "road-2",
+    "title": "Road 2",
+    "album": "Hélice Awesome Dance Adventure !!",
+    "artist": "Komiku",
+    "secs": 68.0,
+    "from": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2015%20Road%202%20Chill.mp3",
+    "intense": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2016%20Road%202%20Fight.mp3"
+  },
+  {
+    "game": "rps",
+    "slug": "dance-contest",
+    "title": "Dance contest to the meowsic",
+    "album": "Poupi's incredible adventures !",
+    "artist": "Komiku",
+    "secs": 96.0,
+    "from": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku-PoupisIncredibleAdventures-18DanceContestToTheMeowsic.mp3"
+  },
+  {
+    "game": "quickdraw",
+    "slug": "flamenco-circuit",
+    "title": "Flamenco Circuit",
+    "album": "Incredible Kart Game",
+    "artist": "Komiku",
+    "secs": 118.1539,
+    "from": "https://archive.org/download/komiku-incredible-kart-game/Flamenco%20Circuit.mp3"
+  },
+  {
+    "game": "doodle",
+    "slug": "pick-an-instrument",
+    "title": "Pick an instrument, decorate it !",
+    "album": "Animal Summer Music Camp",
+    "artist": "Komiku",
+    "secs": 160.0,
+    "from": "https://archive.org/download/komiku-animal-summer-music-camp/Komiku%20-%20Animal%20Summer%20Music%20Camp%20-%2005%20Pick%20an%20instrument%2C%20decorate%20it%20%21.mp3"
+  },
+  {
+    "game": "coasters",
+    "slug": "rock-n-roll-circuit",
+    "title": "Rock'n Roll Circuit",
+    "album": "Incredible Kart Game",
+    "artist": "Komiku",
+    "secs": 92.16,
+    "from": "https://archive.org/download/komiku-incredible-kart-game/Rock%27n%20Roll%20Circuit.mp3"
+  },
+  {
+    "game": "kitchen",
+    "slug": "road-4",
+    "title": "Road 4",
+    "album": "Hélice Awesome Dance Adventure !!",
+    "artist": "Komiku",
+    "secs": 88.0,
+    "from": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2025%20Road%204%20Chill.mp3",
+    "intense": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2026%20Road%204%20Fight.mp3"
+  },
+  {
+    "game": "ludo",
+    "slug": "weekly-fair",
+    "title": "The weekly fair",
+    "album": "Poupi's incredible adventures !",
+    "artist": "Komiku",
+    "secs": 80.0,
+    "from": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku-PoupisIncredibleAdventures-04TheWeeklyFair.mp3"
+  },
+  {
+    "game": "chess",
+    "slug": "tea-with-granma",
+    "title": "Tea with Granma",
+    "album": "Poupi's incredible adventures !",
+    "artist": "Komiku",
+    "secs": 79.0588,
+    "from": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku_-_56_-_Tea_with_Granma.mp3"
+  },
+  {
+    "game": "carrom",
+    "slug": "little-town",
+    "title": "Little town before Big city",
+    "album": "Hélice Awesome Dance Adventure !!",
+    "artist": "Komiku",
+    "secs": 122.4,
+    "from": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2018%20Little%20town%20before%20Big%20city.mp3"
+  },
+  {
+    "game": "tied",
+    "slug": "cliff-road",
+    "title": "Cliff Road",
+    "album": "Hélice Awesome Dance Adventure !!",
+    "artist": "Komiku",
+    "secs": 88.0,
+    "from": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2029%20Cliff%20Road%20Chill.mp3",
+    "intense": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2030%20Cliff%20Road%20Fight.mp3"
+  },
+  {
+    "game": "trapswap",
+    "slug": "road-1",
+    "title": "Road 1",
+    "album": "Hélice Awesome Dance Adventure !!",
+    "artist": "Komiku",
+    "secs": 107.52,
+    "from": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2012%20Road%201%20Chill.mp3",
+    "intense": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2013%20Road%201%20Fight.mp3"
+  },
+  {
+    "game": "trustfall",
+    "slug": "the-ruins",
+    "title": "The Ruins",
+    "album": "Hélice Awesome Dance Adventure !!",
+    "artist": "Komiku",
+    "secs": 86.4,
+    "from": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2033%20The%20Ruins.mp3"
+  },
+  {
+    "game": "movein",
+    "slug": "shoe-shop",
+    "title": "Shoe shop",
+    "album": "Hélice Awesome Dance Adventure !!",
+    "artist": "Komiku",
+    "secs": 80.0,
+    "from": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2014%20Shoe%20shop.mp3"
+  },
+  {
+    "game": "snack",
+    "slug": "old-witch-place",
+    "title": "The Old Witch Place",
+    "album": "Witchy, Batty, Spooky, Halloween In September !!",
+    "artist": "Loyalty Freak Music",
+    "secs": 96.0,
+    "from": "https://archive.org/download/LoyaltyFreakMusic-WitchyBattySpookyHalloweenInSeptember/Loyalty%20Freak%20Music%20-%20Witchy%2C%20Batty%2C%20Spooky%2C%20Halloween%20in%20September%20%21%21%20-%2011%20The%20Old%20Witch%20Place.mp3"
+  },
+  {
+    "game": "halfway",
+    "slug": "on-a-scooter",
+    "title": "Poupi on a scooter",
+    "album": "Poupi's incredible adventures !",
+    "artist": "Komiku",
+    "secs": 67.5377,
+    "from": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku_-_21_-_Poupi_on_a_scooter.mp3"
+  },
+  {
+    "game": "guesswho",
+    "slug": "treasure-finding",
+    "title": "Treasure finding",
+    "album": "Poupi's incredible adventures !",
+    "artist": "Komiku",
+    "secs": 80.0,
+    "from": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku_-_40_-_Treasure_finding.mp3"
+  },
+  {
+    "game": "copyme",
+    "slug": "music-box",
+    "title": "Merfolk Music Box",
+    "album": "Poupi's incredible adventures !",
+    "artist": "Komiku",
+    "secs": 63.4641,
+    "from": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku_-_46_-_Merfolk_Music_Box.mp3"
+  }
+]

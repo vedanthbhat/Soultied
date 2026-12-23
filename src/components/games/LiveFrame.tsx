@@ -100,7 +100,7 @@ export const LiveFrame: React.FC<{
   outcome?: (r: LiveResult) => React.ReactNode;
   children?: React.ReactNode;
 }> = ({ title, onBack, game, marker, howTo, playing, poster, width = 820, coop, outcome, children }) => {
-  const { partner, ready, mySeat, result, startAt, partnerHere, mode, demo, match, rule } = game;
+  const { partner, ready, mySeat, result, startAt, partnerHere, mode, demo, match } = game;
   const now = useNow(game.stage === 'count' || game.stage === 'waiting', 100);
   // the countdown ends on this screen's clock, whether or not anything else has changed
   const stage = game.stage === 'count' && now >= startAt ? 'play' : game.stage;
@@ -179,26 +179,10 @@ export const LiveFrame: React.FC<{
   const showGame = !!game.state && (stage === 'count' || stage === 'play' || stage === 'over');
   const linkLine = !demo && match?.status === 'playing' ? LINK_WORDS[mode] : '';
 
-  // before the game: the usual page, with how to play, the invitation and this game's house rule
+  // before the game: the usual page, with how to play, and the invitation
   if (!showGame) {
     return (
       <GameFrame title={title} onBack={onBack} match={game.m} marker={marker} status={status} width={width} actions={actions} coop={coop}>
-        {rule && (stage === 'inviting' || stage === 'invited' || stage === 'waiting') && (
-          <div className="px-box flex items-center gap-3 px-4 py-3 flex-wrap" style={{ color: 'var(--ink-soft)', background: '#fff4d6', boxShadow: '0 0 0 3px #e2b359' }}>
-            <span className="flex flex-col min-w-0 flex-1">
-              <span className="text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: '#a84f4b' }}>
-                House rule
-              </span>
-              <strong className="text-lg leading-tight">{rule.name}</strong>
-              <span className="text-sm leading-snug">{rule.line}</span>
-            </span>
-            {game.canReroll && (
-              <button className="px-btn px-btn--paper px-btn--small" onClick={game.reroll} title="Swap it for another rule (once a game)">
-                Another rule
-              </button>
-            )}
-          </div>
-        )}
         <div className="relative">{poster}</div>
       </GameFrame>
     );
@@ -219,11 +203,6 @@ export const LiveFrame: React.FC<{
           <span className="text-sm font-bold opacity-60 shrink-0">{coop ? '&' : 'vs'}</span>
           <MiniChip seat={them} note={coop ? coop.note(them) : undefined} />
           <span className="ml-auto flex items-center gap-2 min-w-0">
-            {rule && (
-              <span className="px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap" style={{ background: '#e2b359', color: '#2b1e1c' }} title={rule.line}>
-                {rule.name}
-              </span>
-            )}
             <span className="text-lg font-bold truncate hidden sm:inline">{title}</span>
           </span>
         </div>
@@ -238,12 +217,6 @@ export const LiveFrame: React.FC<{
               <div className="px-box px-shadow px-pop flex flex-col items-center px-8 py-4" style={{ color: 'var(--ink-soft)' }}>
                 <div className="text-sm font-semibold uppercase tracking-[0.14em] opacity-80">Starting in</div>
                 <div className="text-7xl font-bold leading-none">{left || '…'}</div>
-                {rule && (
-                  <div className="mt-2 text-center max-w-[260px] leading-snug">
-                    <strong>House rule: {rule.name}</strong>
-                    <div className="text-sm">{rule.line}</div>
-                  </div>
-                )}
               </div>
             </div>
           )}

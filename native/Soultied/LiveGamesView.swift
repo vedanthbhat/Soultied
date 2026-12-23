@@ -27,6 +27,11 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
     /// the game fills the whole screen, edge to edge, with the bar floating over its top (the climbing games, which
     /// draw their own line of what's happening)
     var fullBleed = false
+    /// something to pick before you invite them (Kitchen Rush: which shift)
+    var setup: AnyView? = nil
+    /// how tense the game is (0 to 1), and a moment to be quiet for: the music follows (GameMusic.swift)
+    var heat = 0.0
+    var hush = false
     @ViewBuilder var poster: () -> Poster
     @ViewBuilder var content: () -> Content
     @Environment(\.dismiss) private var dismiss
@@ -69,6 +74,8 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
         .onChange(of: stage == .play) { _, playing in
             if playing { Chiptune.shared.game(.go) }
         }
+        .onChange(of: stage == .play ? heat : 0) { _, h in GameMusic.shared.heat = h }
+        .onChange(of: stage == .play && hush) { _, h in GameMusic.shared.hush = h }
     }
 
     /// the game itself: the bar along the top (leave, the two of you, the music), a line on what's happening,
@@ -78,7 +85,7 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
         if fullBleed { fullScreen(stage, partner) } else { framed(stage, partner) }
     }
 
-    /// the bar along the top: leave, the two of you, the house rule, the music
+    /// the bar along the top: leave, the two of you, the music
     private func bar(_ partner: String) -> some View {
         HStack(spacing: 10) {
             Button("✕") { dismiss() }
@@ -91,16 +98,6 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
             }
             Spacer(minLength: 0)
             if session.practising { PixelTag(text: "Practice") }
-            if let r = session.rule {
-                Text(r.name)
-                    .font(.px(11, 700))
-                    .foregroundStyle(Color(hex: "#2b1e1c"))
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .background(Color(hex: "#e2b359"))
-                    .lineLimit(1)
-                    .accessibilityLabel("House rule: \(r.name). \(r.line)")
-            }
             MusicToggle()
         }
         .padding(.trailing, call.map { $0.width + 6 } ?? 0)
@@ -174,15 +171,6 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
             Text("\(count)").font(.px(64, 700)).foregroundStyle(Color.inkSoft)
                 .contentTransition(.numericText(countsDown: true))
                 .animation(.snappy(duration: 0.25), value: count)
-            if let r = session.rule {
-                VStack(spacing: 2) {
-                    Text("House rule: \(r.name)").font(.px(15, 700))
-                    Text(r.line).font(.pxSmall).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                }
-                .foregroundStyle(Color.inkSoft)
-                .frame(maxWidth: 240)
-                .padding(.top, 6)
-            }
         }
         .padding(.horizontal, 28)
         .padding(.vertical, 12)
@@ -224,6 +212,9 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
                 }
                 Spacer(minLength: 0)
                 GamePosterCard(kind: session.kind, title: title, points: points) { poster() }
+                    // (only as tall as it needs: its shading would stretch to fill a tall screen)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let setup, stage == .idle || stage == .over || !session.ready { setup }
                 HStack(spacing: 12) {
                     if let coop {
                         CoopChip(place: place, side: place.mySeat, note: coop(place.mySeat))
@@ -247,7 +238,6 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
                 if !session.demo, session.match?.status == .playing, !session.mode.words.isEmpty {
                     Text(session.mode.words).font(.pxTiny).foregroundStyle(Color.paper.opacity(0.7)).frame(maxWidth: .infinity).padding(.top, -8)
                 }
-                if let r = session.rule, stage == .inviting || stage == .invited || stage == .waiting { ruleCard(r) }
                 Spacer(minLength: 0)
                 actions(stage, partner)
             }
@@ -255,29 +245,6 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
             .frame(minHeight: geo.size.height)
         }
         .scrollBounceBehavior(.basedOnSize) }
-    }
-
-    /// this game's house rule, and (once, before it starts) a way to swap it
-    private func ruleCard(_ r: HouseRule) -> some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("HOUSE RULE").font(.px(11, 700)).tracking(1.5).foregroundStyle(Color(hex: "#a84f4b"))
-                Text(r.name).font(.px(18, 700)).foregroundStyle(Color.inkSoft)
-                Text(r.line).font(.pxSmall).foregroundStyle(Color.inkSoft).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            if session.canReroll {
-                Button("Another rule") {
-                    Haptics.tap()
-                    session.reroll()
-                }
-                .buttonStyle(.px(.paper, small: true))
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(Color(hex: "#fff4d6"))
-        .overlay(Rectangle().strokeBorder(Color(hex: "#e2b359"), lineWidth: 3))
     }
 
     /// a game against the computer: nothing of it's saved or sent (LiveSession.practise)
@@ -495,7 +462,7 @@ private struct TugBoard: View {
         let pos = s.map { me == .a ? $0.pos : -$0.pos } ?? 0
         LiveFrame(place: place, session: session, title: "Tug of War",
                   points: ["Tap the big pad as fast as you can.", "Pull the ribbon over to your side.", "Twenty seconds. No mercy."],
-                  playing: say(("Tap, tap, tap!", true), (" \(secs)s left.", false)), now: now) {
+                  playing: say(("Tap, tap, tap!", true), (" \(secs)s left.", false)), now: now, heat: secs <= 7 ? 1 : 0) {
             TugField(pos: 0, me: place.seatLook(me), you: place.seatLook(me.other)).frame(height: 170)
         } content: {
             VStack(spacing: 14) {
@@ -752,7 +719,7 @@ private struct QuickDrawBoard: View {
         let flick = playingRound && !lit && fake > 0 && now >= fake && now < fake + QuickDraw.fakeMs
         LiveFrame(place: place, session: session, title: "Quick Draw",
                   points: ["Wait for the lantern to light.", "Then tap, fast: the quickest wins the round.", "Tap while it’s dark and you lose it."],
-                  playing: playing(s, partner), now: now) {
+                  playing: playing(s, partner), now: now, hush: playingRound && !lit) {
             GlyphView(glyph: LanternArt.dark, scale: 14).padding(.vertical, 20)
         } content: {
             VStack(spacing: 14) {

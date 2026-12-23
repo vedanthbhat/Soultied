@@ -204,7 +204,10 @@ jobs:
           shot quickdraw -demo -game quickdraw -invite
           shot doodle -demo -game doodle -invite
           shot coasters -demo -game coasters -invite
-          shot kitchen -demo -game kitchen -invite
+          # Kitchen Rush: the poster and its shifts, then a busy shift (whoever chops is drawn from the game's seed)
+          shot kitchen-poster -demo -game kitchen
+          shot kitchen -demo -game kitchen -invite -shift 9
+          shot kitchen-again -demo -game kitchen -invite -shift 9
           # Tied: before the climb, then the first floor, the hatch and the roof, live with the demo room's partner
           shot tied-poster -demo -game tied
           shot tied -demo -game tied -invite -tiedShot
@@ -292,6 +295,7 @@ jobs:
           shot widgets-empty -widgets empty
           # the fire behind the couch, the countdown, and their widgets
           shot widgets-us -widgets us
+          shot widgets-lock -widgets lock
           shot widgets-fires -widgets fires
           shot home-countdown -demo -tab home -scrollHome
           # today's photo: Rohan's is in, yours to take
@@ -305,6 +309,10 @@ jobs:
           shot us-apart -demo -tab us -scrollUs apart
           shot widgets-apart -widgets apart
           shot widgets-keepsakes -widgets keepsakes
+          # texting each other: the chat, its widgets, and how to put one on the lock screen
+          shot chat -demo -open chat
+          shot widgets-chat -widgets chat
+          shot us-widgets -demo -tab us -scrollUs widgets
           # our list (on Us, and open)
           shot us-list -demo -tab us -scrollUs list
           shot bucket -demo -tab us -scrollUs list -bucket

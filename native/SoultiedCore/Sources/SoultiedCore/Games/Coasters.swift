@@ -98,7 +98,7 @@ public struct Coasters: LiveRules {
         public var hits: Int
         public var lastGoal: Side?
         public var winner: Side?
-        /// the house rule: "big", "turbo" or "sudden"
+        /// a house rule, in a game an older app started (new games don't have them): "big", "turbo" or "sudden"
         public var rule: String?
 
         /// how the cap behaves under the house rule

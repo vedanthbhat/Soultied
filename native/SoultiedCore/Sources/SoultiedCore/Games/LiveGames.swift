@@ -26,7 +26,7 @@ public struct Tug: LiveRules {
         public var pos: Double
         public var endsAt: Double
         public var winner: String?
-        /// the house rule: "final", "short" or "sprint"
+        /// a house rule, in a game an older app started (new games don't have them): "final", "short" or "sprint"
         public var rule: String?
         /// Final stretch: the extra pull from taps in the last five seconds
         public var bonus: [Side: Int]?
@@ -161,7 +161,7 @@ public struct Rps: LiveRules {
         public var showUntil: Double
         public var last: (hands: [Side: Hand], winner: Side?)?
         public var winner: Side?
-        /// the house rule: "quick", "banned" or "quickest"
+        /// a house rule, in a game an older app started (new games don't have them): "quick", "banned" or "quickest"
         public var rule: String?
         /// Banned hand: the hand that isn't allowed, round by round (round 1 is the first)
         public var bans: [Hand]?
@@ -359,7 +359,7 @@ public struct QuickDraw: LiveRules {
         /// what happened last round
         public var last: (winner: Side?, taps: [Side: Tap])?
         public var winner: Side?
-        /// the house rule: "fake", "fuse" or "five"
+        /// a house rule, in a game an older app started (new games don't have them): "fake", "fuse" or "five"
         public var rule: String?
         /// Fake-outs: when the lantern flickers this round, before it really lights (0: it doesn't)
         public var fakeAt: Double?

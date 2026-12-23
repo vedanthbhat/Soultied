@@ -110,6 +110,8 @@ struct ChessGameView: View {
                             square(sq, st, legal: legal, targets: targets, checked: checked, cell: cell, labelRank: vc == 0, labelFile: vr == 7)
                         }
                     }
+                    // (the piece on its way passes over the rows it crosses)
+                    .zIndex(st.last.map { (mine == .w ? $0.to / 8 : 7 - $0.to / 8) == vr } ?? false ? 1 : 0)
                 }
             }
             .padding(6)
@@ -137,7 +139,7 @@ struct ChessGameView: View {
                 bg
                 if !empty {
                     GlyphView(glyph: GameArt.piece(p), scale: cell * 0.8 / 10)
-                        .modifier(Land(key: st.last?.to == sq ? "\(st.full)\(st.side.rawValue)" : ""))
+                        .modifier(Slide(key: st.last?.to == sq ? "\(st.full)\(st.side.rawValue)" : "", from: cameFrom(st, sq, mine, cell)))
                 }
                 if isTarget {
                     if empty { Rectangle().fill(Color.ink.opacity(0.4)).frame(width: cell * 0.26, height: cell * 0.26) }
@@ -157,8 +159,16 @@ struct ChessGameView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .zIndex(st.last?.to == sq ? 1 : 0)
         .disabled(!(isTarget || pickable || sel != nil))
         .accessibilityLabel("\(Chess.squareName(sq))\(empty ? "" : ", \(Chess.colorOf(p) == .w ? "white" : "black") \(Chess.pieceName(p))")\(isTarget ? ": move here" : "")")
+    }
+
+    /// how far away the square it came from is, on this screen
+    private func cameFrom(_ st: Chess.State, _ sq: Int, _ mine: Chess.Color, _ cell: CGFloat) -> CGSize {
+        guard let l = st.last, l.to == sq else { return .zero }
+        let way: CGFloat = mine == .w ? 1 : -1
+        return CGSize(width: CGFloat(l.from % 8 - sq % 8) * cell * way, height: CGFloat(l.from / 8 - sq / 8) * cell * way)
     }
 
     private func tap(_ sq: Int, legal: [Chess.Move], targets: [Chess.Move]) {
@@ -259,19 +269,25 @@ struct ChessGameView: View {
     }
 }
 
-/// a piece settling onto its square when it's just moved there
-private struct Land: ViewModifier {
+/// a piece gliding from the square it left to the one it's on, when it's just moved
+private struct Slide: ViewModifier {
     let key: String
-    @State private var lift: CGFloat = 0
+    let from: CGSize
+    @State private var off: CGSize = .zero
+    @State private var shown = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func body(content: Content) -> some View {
         content
-            .offset(y: lift)
-            .onAppear { drop() }
-            .onChange(of: key) { _, _ in drop() }
+            .offset(off)
+            .onAppear(perform: go)
+            .onChange(of: key) { _, _ in go() }
     }
-    private func drop() {
-        guard !key.isEmpty else { return }
-        lift = -6
-        withAnimation(.easeOut(duration: 0.18)) { lift = 0 }
+
+    private func go() {
+        guard !key.isEmpty, key != shown, !reduceMotion else { return }
+        shown = key
+        off = from
+        withAnimation(.easeInOut(duration: 0.32)) { off = .zero }
     }
 }

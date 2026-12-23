@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 import WebKit
 import AVFoundation
 import FirebaseFirestore
@@ -741,6 +742,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Push.shared.apnsToken(deviceToken)
+    }
+
+    /// something new from your person while the app's away: the widgets go and look for it
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        WidgetCenter.shared.reloadAllTimelines()
+        return .newData
     }
 
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {

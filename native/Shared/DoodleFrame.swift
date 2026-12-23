@@ -86,6 +86,31 @@ enum FrameArt {
     }
 }
 
+extension FrameArt {
+    /// a doodle as white ink on nothing, solid where it's darkest: for the lock screen, which only has one colour
+    static func ink(_ px: String) -> CGImage? {
+        guard Doodle.isDoodle(px) else { return nil }
+        // (how far each of the paint box's colours is from the paper, from 0 to 255)
+        let paper = RGB(DOODLE_PAL[0])
+        let ink = DOODLE_PAL.map { hex -> UInt8 in
+            let c = RGB(hex)
+            let d = abs(Int(c.r) - Int(paper.r)) + abs(Int(c.g) - Int(paper.g)) + abs(Int(c.b) - Int(paper.b))
+            return d == 0 ? 0 : UInt8(min(255, 90 + d / 2))
+        }
+        var data = [UInt8](repeating: 255, count: DOODLE_W * DOODLE_H * 4)
+        for (i, ch) in Doodle.full(px).utf8.enumerated() where i < DOODLE_W * DOODLE_H {
+            let k = ch >= 97 ? Int(ch) - 87 : Int(ch) - 48
+            data[i * 4 + 3] = ink[max(0, min(ink.count - 1, k))]
+        }
+        guard let provider = CGDataProvider(data: Data(data) as CFData) else { return nil }
+        return CGImage(
+            width: DOODLE_W, height: DOODLE_H, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: DOODLE_W * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
+        )
+    }
+}
+
 /// the wall behind it: wallpaper stripes (and a few stars, at night)
 struct FrameWall: View {
     let look: FrameLook

@@ -18,11 +18,11 @@ import { type CarromState, botShot as carromBot, simulate as carromSim } from '.
 import { TUG } from '../src/games/tug';
 import { RPS } from '../src/games/rps';
 import { QUICK } from '../src/games/quickdraw';
-import { HOUSE_RULES, houseRule } from '../src/games/live/houseRules';
 import { COUNTDOWN_MS, type LiveDef, seeded } from '../src/games/live/lobby';
 import { DH, DW, OLD_DH, OLD_DW, WORDS, brushLine, brushSize, fillCells, fullCanvas, fullOps, judge, packCells, pickChoices } from '../src/games/doodle';
 import { COASTERS } from '../src/games/coasters';
-import { KITCHEN } from '../src/games/kitchen';
+import gameMusic from '../src/music/games.json';
+import { KITCHEN, SHIFTS, newestShift, payFor } from '../src/games/kitchen';
 import { CLEAR_MS, FLOORS, floorAt, stepClimber, tideAt, tiedEnv, tiedRules, type TiedAct, type TiedOptions, type TiedState } from '../src/games/tied';
 import { CH, CW, STEP, TILE, crumbled, critterAt, gatesOpen, moverOut, spawnBody, stepBody, tileKey, type Body, type Item, type Other, type StepOut } from '../src/games/platform';
 import { RULES as TRAP_RULES, ROUNDS as TRAP_ROUNDS, botAt, canTrap, courseAt, edgeAt, trapOver, trapRules, type TrapAct, type TrapKind, type TrapState, type Trap } from '../src/games/trapSwap';
@@ -265,11 +265,18 @@ type LiveStep = { t: number; op: 'init' | 'tick' | 'act'; seat?: Seat; a?: unkno
 const live: Array<{ kind: string; seed: number; start: number; rule?: string; steps: LiveStep[]; result: unknown }> = [];
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const liveDefs: Record<string, LiveDef<any, any>> = { tug: TUG, rps: RPS, quickdraw: QUICK, kitchen: KITCHEN };
+const SET_TO: Record<string, string[]> = {
+  tug: ['final', 'final', 'short', 'short', 'sprint', 'sprint'],
+  rps: ['quick', 'quick', 'banned', 'banned', 'quickest', 'quickest'],
+  quickdraw: ['fake', 'fake', 'fuse', 'fuse', 'five', 'five'],
+  kitchen: SHIFTS.map((_, i) => String(i + 1)),
+};
 const realRandom = Math.random;
 for (const kind of Object.keys(liveDefs)) {
   const def = liveDefs[kind];
-  // six plain games, then two played by each of the game's house rules
-  const rules = [...Array(6).fill(undefined), ...(HOUSE_RULES[kind as GameKind] || []).flatMap((r) => [r.id, r.id])] as Array<string | undefined>;
+  // six plain games, then two by each of the house rules older apps still start games with (Kitchen Rush: a game on
+  // each of its shifts)
+  const rules = [...Array(6).fill(undefined), ...(SET_TO[kind] || [])] as Array<string | undefined>;
   for (let g = 0; g < rules.length; g++) {
     const rule = rules[g];
     const seed = int(2 ** 31);
@@ -442,12 +449,11 @@ for (const room of ROOMS)
         escape.push({ room: room.id, side, step, t, hash: fnv(s.data, fnv(s.emit, 0x811c9dc5)) });
       }
 
-// house rules: the list, and which one a game gets from its seed (and after a swap)
-const houseRules = {
-  list: Object.fromEntries(Object.entries(HOUSE_RULES).map(([k, l]) => [k, (l || []).map((r) => [r.id, r.name, r.line])])),
-  picks: (Object.keys(HOUSE_RULES) as GameKind[]).flatMap((kind) =>
-    [0, 1, 2, 5, 1234567, 2147483646, int(2 ** 31), int(2 ** 31)].flatMap((seed) => [0, 1, 2].map((rerolls) => [kind, seed, rerolls, houseRule(kind, seed, rerolls)?.id ?? null])),
-  ),
+// Kitchen Rush: the shifts, how stars open them, and what orders pay
+const kitchen = {
+  shifts: SHIFTS.map((x) => [x.name, x.menu, x.gap, x.patience, x.stars]),
+  opens: [{}, { 1: 1 }, { 1: 3, 2: 2 }, { 2: 3 }, { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 3 }].map((x) => [x, newestShift(x as Record<string, number>)]),
+  pays: [0, 1, 2, 5, 9].flatMap((streak) => [0, 9_999, 22_500, 45_000, 60_000].map((t) => [streak + 1, t, payFor({ id: 1, dish: 'stew', at: 0, until: 45_000 }, streak + 1, t)])),
 };
 
 // the record player: where the record is at any moment (from both sides of the start, and many times round),
@@ -1634,5 +1640,5 @@ trustScript({ plus: true, from: 4, demo: false }, (go) => {
 const trust = { free: 3, levels: trustLevels, runs: trustRuns, nexts: trustNexts, games: trustGames };
 
 const out = process.argv[2] || 'native-fixtures.json';
-writeFileSync(out, JSON.stringify({ houseRules, cards, days, hashes, rngSeq, streaks, demo, same, chapters, games, live, doodle: { judges, brushes, fills, choices, games: doodles, olds, sizes }, coasters: coasterSteps, escape, record, watch: { looks, ...watch }, wall: { doodles: wallDoodles }, room: { scenes: roomScenes, fires, visits, seasons }, snaps, recaps: { cases: recaps, months: recapMonths }, wheres, buckets, voices, carromFrames, ranks, pet: { docs: pets, ...petWords }, tapes, tied, trap, trust }));
+writeFileSync(out, JSON.stringify({ kitchen, gameMusic, cards, days, hashes, rngSeq, streaks, demo, same, chapters, games, live, doodle: { judges, brushes, fills, choices, games: doodles, olds, sizes }, coasters: coasterSteps, escape, record, watch: { looks, ...watch }, wall: { doodles: wallDoodles }, room: { scenes: roomScenes, fires, visits, seasons }, snaps, recaps: { cases: recaps, months: recapMonths }, wheres, buckets, voices, carromFrames, ranks, pet: { docs: pets, ...petWords }, tapes, tied, trap, trust }));
 console.log(`wrote ${cards.length} card days, ${streaks.length} streaks, ${demo.length} demo rooms, ${games.length} game moves, ${live.length} live games, ${doodles.length} doodle moves to ${out}`);

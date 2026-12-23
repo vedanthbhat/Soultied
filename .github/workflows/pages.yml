@@ -43,13 +43,16 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/ft" && "$RUNNER_TEMP/ft/bin/pip" install -q fonttools
           "$RUNNER_TEMP/ft/bin/python" scripts/pixel-five.py public/fonts/PixelifySans-Variable.ttf public/fonts/PixelifySans-Variable.ttf
-      # the record shelf's songs (scripts/shelf-audio.mjs, run before the build): made once, then kept between runs,
-      # so only a song that's new or changed in src/music/shelf.json is downloaded and made again
+      # the record shelf's songs and the games' music (scripts/shelf-audio.mjs and game-audio.mjs, run before the
+      # build): made once, then kept between runs, so only one that's new or changed in src/music/shelf.json or
+      # games.json is downloaded and made again
       - id: shelf
         uses: actions/cache@v5
         with:
-          path: public/audio/shelf
-          key: shelf-audio-${{ hashFiles('src/music/shelf.json', 'scripts/shelf-audio.mjs') }}
+          path: |
+            public/audio/shelf
+            public/audio/games
+          key: shelf-audio-${{ hashFiles('src/music/shelf.json', 'scripts/shelf-audio.mjs', 'src/music/games.json', 'scripts/game-audio.mjs') }}
           restore-keys: shelf-audio-
       - if: steps.shelf.outputs.cache-hit != 'true'
         run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)

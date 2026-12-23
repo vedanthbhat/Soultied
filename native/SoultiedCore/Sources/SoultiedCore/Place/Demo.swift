@@ -45,6 +45,21 @@ public enum Demo {
         db.seed("\(p)/meta/stream", Tapes.demo(now: nowMs, them: them))
         db.seed("\(p)/meta/moods", ["by": [them: ["mood": "missing", "text": "counting the days", "at": nowMs - 2 * 3600e3]], "seen": Doc()])
         db.seed("\(p)/meta/touch", ["items": Doc(), "seen": Doc()])
+        // a little texting (the last of it not read yet)
+        let said: [(String, String, Double)] = [
+            (them, "did you eat", 200), (me, "yes. maggi counts", 197), (them, "it does not", 196), (me, "it had an egg in it", 195), (them, "okay it counts", 190),
+            (me, "text me when you land", 62), (them, "landed! call you from the cab?", 4),
+        ]
+        var days: [String: Doc] = [:]
+        for (i, m) in said.enumerated() {
+            let at = nowMs - m.2 * 60e3
+            days[Chat.docName(at), default: Doc()]["m-demo-\(i)"] = ["by": m.0, "text": m.1, "at": at] as Doc
+        }
+        for (name, m) in days { db.seed("\(p)/meta/\(name)", ["m": m]) }
+        db.seed("\(p)/meta/chat", [
+            "last": [them: ["id": "m-demo-6", "text": said[6].1, "at": nowMs - 4 * 60e3] as Doc, me: ["id": "m-demo-5", "text": said[5].1, "at": nowMs - 62 * 60e3] as Doc] as Doc,
+            "seen": [me: nowMs - 62 * 60e3, them: nowMs - 62 * 60e3] as Doc,
+        ])
         // Rohan's taken today's photo (the view from his window)
         db.seed("\(p)/meta/\(snapDocName(today))", ["by": [them: ["photo": DEMO_SNAP_PHOTO, "w": 384, "h": 288, "caption": "from my window, just now", "at": nowMs - 50 * 60e3] as Doc]])
         // Rohan hummed you a little tune
@@ -267,6 +282,20 @@ final class DemoPartner {
                 guard let p = self?.place, let cur = p.games[kind], cur.id == m.id, cur.seq == m.seq, let next = Play.botAct(cur, bot) else { return }
                 p.commitGame(next, by: bot)
             }
+        }
+    }
+
+    /// says something back, once, a few seconds after you do
+    private var replied = 0
+    func told() {
+        let lines = ["haha okay okay", "I was just about to text you", "tell me everything later?", "miss your face"]
+        let line = lines[replied % lines.count]
+        replied += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { [weak self] in
+            guard let p = self?.place, let db = p.db as? MemoryBackend else { return }
+            let at = Values.nowMs(), id = Values.newKey("m-")
+            db.apply(Write("spaces/\(p.sid)/meta/\(Chat.docName(at))", ["m": [id: ["by": Demo.them, "text": line, "at": at]]], merge: true))
+            db.apply(Write("spaces/\(p.sid)/meta/chat", ["seen": [Demo.them: at], "last": [Demo.them: ["id": id, "text": line, "at": at]]], merge: true))
         }
     }
 

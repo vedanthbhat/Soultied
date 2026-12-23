@@ -1,11 +1,12 @@
 import SwiftUI
 import UIKit
+import WidgetKit
 import SoultiedCore
 
 /*
- * The faces of the fire, countdown and mood widgets (home screen and lock screen), drawn by the widget and,
- * for the screenshots, by the app (WidgetGallery). What they show is worked out from WidgetShare.Us for the
- * day they're showing (so the countdown and the fire move on at midnight by themselves).
+ * The faces of the fire, countdown, mood, time and chat widgets (home screen and lock screen), drawn by the widget and,
+ * for the screenshots, by the app (WidgetGallery). Each is a little scene (SoultiedCore's WidgetArt) with words over
+ * it. What they show is worked out from WidgetShare.Us for the day they're showing (so the countdown and the fire move on at midnight by themselves).
  */
 
 private func hexC(_ s: String) -> Color {
@@ -14,8 +15,6 @@ private func hexC(_ s: String) -> Color {
 }
 
 private let inkU = hexC("#3a2a26")
-private let paperU = hexC("#fbf3e2")
-private let mutedU = hexC("#7d6a5c")
 private let emberU = hexC("#ffd76a")
 private let nightU = hexC("#1a1214")
 
@@ -44,6 +43,16 @@ struct UsNow {
     var themTz = ""
     var myTz = TimeZone.current.identifier
     var apartKm: Double?
+    /// the last thing they said to you, and how long ago
+    var said = ""
+    var saidAgo = ""
+    /// the two of you, and your room, for the pictures
+    var myLook: AvatarConfig?
+    var theirLook: AvatarConfig?
+    var decor = Decor()
+    var meLeft = true
+    var closeness = 0.0
+    var christmas = false
 
     init() {}
 
@@ -64,6 +73,12 @@ struct UsNow {
         logLeft = u.meLeft ? meToday : themToday
         logRight = u.meLeft ? themToday : meToday
         wall = u.wall
+        myLook = u.lookMe
+        theirLook = u.lookThem
+        meLeft = u.meLeft
+        closeness = u.closeness ?? 0
+        christmas = Season.christmas(today)
+        decor = Decor(wall: u.wall, couch: u.couch ?? decor.couch, rug: u.rug ?? decor.rug, pet: u.pet ?? decor.pet)
         if VisitDoc.isKey(u.since) {
             let n = Day.number(today) - Day.number(u.since)
             daysTogether = n >= 0 ? n : nil
@@ -74,6 +89,8 @@ struct UsNow {
         if let days = visitDays { planDate = Calendar.current.date(byAdding: .day, value: days, to: date) }
         themTz = u.themTz ?? ""
         apartKm = u.apartKm
+        said = (u.said ?? "").replacingOccurrences(of: "\n", with: " ")
+        saidAgo = said.isEmpty ? "" : WidgetShare.ago(u.saidAt ?? 0, now: date)
         let ms = date.timeIntervalSince1970 * 1000
         if u.mood != nil || !u.moodText.isEmpty, ms - u.moodAt < MOOD_TTL {
             mood = MoodEntry(mood: u.mood.flatMap { MoodId(rawValue: $0) }, text: u.moodText, at: u.moodAt)
@@ -97,6 +114,11 @@ struct UsNow {
         u.planDate = Calendar.current.date(byAdding: .day, value: 12, to: Date())
         u.mood = MoodEntry(mood: .missing, text: "counting the days", at: Date().timeIntervalSince1970 * 1000 - 2 * 3600e3)
         u.moodAgo = "2 hours ago"
+        u.said = "landed! call you from the cab?"
+        u.myLook = Wardrobe.defaultA
+        u.theirLook = Wardrobe.defaultB
+        u.closeness = 0.7
+        u.saidAgo = "12 min ago"
         // Aanya in Bengaluru, Rohan in London
         u.themTz = "Europe/London"
         u.myTz = "Asia/Kolkata"
@@ -106,6 +128,9 @@ struct UsNow {
 
     /// how far apart, in km or miles as people count where you are
     var apartLine: String? { apartKm.map { apartLabel($0, miles: countsInMiles(region: Locale.current.region?.identifier)) } }
+
+    /// how far along the way to seeing each other, 0 to 1 (over the last month of it)
+    var along: Double { visitDays.map { max(0.06, min(1, 1 - Double($0) / 30)) } ?? 0 }
 
     var fireName: String { CouchState.fireNames[max(0, min(3, level))] }
     /// "4 days in a row", or what lights it again
@@ -135,6 +160,8 @@ struct TheirClock {
     let text: String
     let hour: Int
     let ahead: String?
+    /// the hour with its minutes: 16.5 at half past four
+    let time: Double
 
     init?(zone: String, mine: String, at: Date) {
         guard !zone.isEmpty, let tz = TimeZone(identifier: zone) else { return nil }
@@ -144,10 +171,13 @@ struct TheirClock {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = tz
         hour = cal.component(.hour, from: at)
+        time = Double(hour) + Double(cal.component(.minute, from: at)) / 60
         ahead = zoneDiffMinutes(theirs: zone, mine: mine, at: at).map(aheadLine)
     }
 
     var asleep: Bool { asleepHour(hour) }
+    /// "morning", "afternoon", "evening" or "night"
+    var part: String { hour < 5 || hour >= 22 ? "night" : hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening" }
 }
 
 /* ---------- pictures ---------- */
@@ -166,22 +196,20 @@ enum UsArt {
 
     static func glyph(_ g: Glyph) -> CGImage? { image(g.rgba(), g.pixelWidth, g.pixelHeight) }
 
-    /// the fireplace behind the couch, burning as it is today (the room's own drawing, cropped close)
-    static func fire(_ u: UsNow) -> CGImage? {
-        var st = RoomState(left: .empty, right: .empty)
-        st.bare = true
+    static func image(_ b: PixelBuffer) -> CGImage? { image(b.data, b.w, b.h) }
+
+    /// the two of you on your couch in front of the fire, burning as it is today
+    static func couch(_ u: UsNow, wide: Bool) -> CGImage? {
+        func seat(_ l: AvatarConfig?) -> Seat { l.map { Seat(avatar: $0, name: "", status: .online) } ?? .empty }
+        var st = RoomState(left: seat(u.meLeft ? u.myLook : u.theirLook), right: seat(u.meLeft ? u.theirLook : u.myLook))
+        st.bare = u.myLook == nil && u.theirLook == nil
         st.flame = u.level
         st.logLeft = u.logLeft
         st.logRight = u.logRight
-        st.decor = Decor(wall: u.wall)
-        let room = RoomRenderer().render(st, 2.0)
-        let (x0, y0, w, h) = (192, 44, 80, 80)
-        var out = [UInt8](repeating: 0, count: w * h * 4)
-        for j in 0..<h {
-            let from = ((y0 + j) * ROOM_W + x0) * 4
-            out.replaceSubrange((j * w * 4)..<((j + 1) * w * 4), with: room.data[from..<(from + w * 4)])
-        }
-        return image(out, w, h)
+        st.closeness = u.closeness
+        st.decor = u.decor
+        st.christmas = u.christmas
+        return image(WidgetArt.couch(st, w: wide ? 180 : 84, h: 84, bottom: wide ? 162 : 166))
     }
 }
 
@@ -189,224 +217,389 @@ enum UsArt {
 struct PixelPic: View {
     let image: CGImage?
     var body: some View {
-        if let image { Image(decorative: image, scale: 1).resizable().interpolation(.none) } else { Color.clear }
+        if let image {
+            let i = Image(decorative: image, scale: 1).resizable().interpolation(.none)
+            // (with a tinted home screen, iOS would paint it as one flat shape: keep its own colours)
+            if #available(iOS 18.0, *) { i.widgetAccentedRenderingMode(.fullColor) } else { i }
+        } else { Color.clear }
     }
-}
-
-private func glyphView(_ g: Glyph, _ scale: CGFloat) -> some View {
-    PixelPic(image: UsArt.glyph(g)).frame(width: CGFloat(g.pixelWidth) * scale, height: CGFloat(g.pixelHeight) * scale)
 }
 
 /* ---------- home screen ---------- */
 
-/// the fire, filling a small widget, with how it's burning under it
+/// a scene filling the whole widget, whatever its shape
+struct SceneFill: View {
+    let image: CGImage?
+    var align: Alignment = .bottom
+    var body: some View {
+        Color.clear.overlay(alignment: align) { PixelPic(image: image).scaledToFill() }.clipped()
+    }
+}
+
+private extension Text {
+    /// words over a scene, with a hard little shadow under them so they read on anything
+    func onScene(_ size: CGFloat, bold: Bool = true, color: Color = hexC("#fffaf0"), shade: String = "#1a1428") -> some View {
+        font(WidgetFont.px(size, bold: bold)).foregroundStyle(color).shadow(color: hexC(shade), radius: 0, x: 0, y: 1.3).lineLimit(1).minimumScaleFactor(0.6)
+    }
+}
+
+/// a paper box with a dark edge (see-through with a tinted home screen, where it would only be a white block)
+struct PaperBox: ViewModifier {
+    @Environment(\.widgetRenderingMode) private var mode
+    func body(content: Content) -> some View {
+        if mode == .accented {
+            content.foregroundStyle(.white)
+        } else {
+            content
+                .background(hexC("#fffaf0"))
+                .padding(2)
+                .background { ZStack { inkU.padding(.horizontal, 2); inkU.padding(.vertical, 2) } }
+        }
+    }
+}
+
+/// the two of you by the fire, and how it's burning
 struct FireFace: View {
     let u: UsNow
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            PixelPic(image: UsArt.fire(u)).aspectRatio(1, contentMode: .fill)
-            LinearGradient(colors: [nightU.opacity(0), nightU.opacity(0.92)], startPoint: .top, endPoint: .bottom).frame(height: 70)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(u.setUp ? u.fireName : "The fire").font(WidgetFont.px(15, bold: true)).foregroundStyle(paperU)
-                Text(u.setUp ? u.fireLine : "Open Soultied to light it").font(WidgetFont.px(11)).foregroundStyle(emberU).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .padding(.horizontal, 12)
-            .padding(.bottom, 10)
+            SceneFill(image: UsArt.couch(u, wide: false))
+            LinearGradient(colors: [nightU.opacity(0), nightU.opacity(0.9)], startPoint: .top, endPoint: .bottom).frame(height: 50)
+            Text(!u.setUp ? "Open Soultied to light it" : u.level == 0 ? "Show up together to light it" : u.fireLine).onScene(14)
+                .padding(.horizontal, 13)
+                .padding(.bottom, 10)
         }
     }
 }
 
-/// a little paper card: the background of the countdown and the mood
-struct PaperFace<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-    var body: some View {
-        ZStack {
-            paperU
-            content().padding(12)
-        }
-    }
-}
-
-/// the next time you're together: a big number (or the days you've been together)
+/// the next time you're together: the plane on its way (or, with no day set, the days you've been together)
 struct CountdownFace: View {
     let u: UsNow
     var medium = false
     var body: some View {
-        PaperFace {
-            if let date = u.planDate, let days = u.visitDays {
-                let layout = medium ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
-                layout {
-                    VStack(spacing: 0) {
-                        Text(date.formatted(.dateTime.month(.abbreviated)).uppercased())
-                            .font(WidgetFont.px(11, bold: true)).foregroundStyle(.white)
-                            .frame(maxWidth: .infinity).background(hexC("#ad5a44"))
-                        Text(date.formatted(.dateTime.day())).font(WidgetFont.px(medium ? 34 : 21, bold: true))
-                    }
-                    .frame(width: medium ? 66 : 44)
-                    .background(hexC("#fff8e9"))
-                    .overlay(Rectangle().strokeBorder(inkU, lineWidth: 2))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(u.visitWhat.isEmpty ? "Our next date" : u.visitWhat)
-                            .font(WidgetFont.px(medium ? 21 : 16, bold: true)).lineLimit(2).minimumScaleFactor(0.75)
-                        Text(days == 0 ? "Today" : days == 1 ? "Tomorrow" : "\(days) days to go").font(WidgetFont.px(14))
-                        if medium { Text(date.formatted(.dateTime.weekday(.wide))).font(WidgetFont.px(12)).foregroundStyle(mutedU) }
-                    }
-                }
-                .foregroundStyle(inkU)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        ZStack(alignment: .topLeading) {
+            if let days = u.visitDays {
+                SceneFill(image: UsArt.image(WidgetArt.trip(w: medium ? 180 : 84, h: 84, along: u.along, today: days == 0)))
             } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        glyphView(UsGlyphs.calendar, 2.5)
-                        Text(u.visitDays != nil ? "Next time" : "Together").font(WidgetFont.px(11, bold: true)).foregroundStyle(mutedU).lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                    if let c = u.count {
-                        Text(c.n).font(WidgetFont.px(c.n.count > 3 ? 38 : 46, bold: true)).foregroundStyle(inkU).lineLimit(1).minimumScaleFactor(0.6)
-                        Text(c.label).font(WidgetFont.px(13)).foregroundStyle(inkU).lineLimit(2).minimumScaleFactor(0.8)
-                    } else {
-                        Text(u.setUp ? "When do you see each other next?" : "Open Soultied").font(WidgetFont.px(14, bold: true)).foregroundStyle(inkU).fixedSize(horizontal: false, vertical: true)
-                        Text("Set the day in Soultied").font(WidgetFont.px(11)).foregroundStyle(mutedU)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                SceneFill(image: UsArt.couch(u, wide: medium))
+                LinearGradient(colors: [nightU.opacity(0.85), nightU.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 76)
             }
+            VStack(alignment: .leading, spacing: medium ? 0 : -1) {
+                if let c = u.count {
+                    Text(c.n).onScene(c.n.count > 4 ? 28 : 36, shade: "#3d3870")
+                    Text(c.label).onScene(medium ? 14 : 12.5, shade: "#3d3870")
+                } else {
+                    Text(u.setUp ? "When next?" : "Countdown").onScene(17)
+                    Text(u.setUp ? "Set the day in Soultied" : "Open Soultied").onScene(11.5, bold: false, color: emberU)
+                }
+            }
+            .padding(.horizontal, 13)
+            .padding(.top, 8)
         }
     }
 }
 
-/// how your person's feeling
+/// how your person's feeling: them, with it over their head
 struct MoodFace: View {
     let u: UsNow
     var body: some View {
-        PaperFace {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(u.themName).font(WidgetFont.px(11, bold: true)).foregroundStyle(mutedU).lineLimit(1)
+        ZStack(alignment: .bottomLeading) {
+            SceneFill(image: UsArt.image(WidgetArt.portrait(w: 55, h: 55, look: u.theirLook, mood: u.mood?.mood, x: 41, bubble: u.mood?.glyph)), align: .bottomTrailing)
+            Text(u.setUp ? u.themName : "Their mood").font(WidgetFont.px(13, bold: true)).foregroundStyle(inkU).lineLimit(1)
+                .padding(.leading, 13).padding(.top, 10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            VStack(alignment: .leading, spacing: 1) {
                 if let m = u.mood {
-                    glyphView(m.glyph, 6)
-                    Spacer(minLength: 0)
-                    Text(moodDef(m.mood)?.label ?? "Says").font(WidgetFont.px(16, bold: true)).foregroundStyle(inkU).lineLimit(1).minimumScaleFactor(0.7)
-                    if !m.text.isEmpty {
-                        Text("“\(m.text)”").font(WidgetFont.px(12)).foregroundStyle(inkU).lineLimit(2).minimumScaleFactor(0.8)
-                    }
-                    Text(u.moodAgo).font(WidgetFont.px(10)).foregroundStyle(mutedU)
+                    Text(moodDef(m.mood)?.label ?? "Says").font(WidgetFont.px(12.5, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
+                    if !m.text.isEmpty { Text("“\(m.text)”").font(WidgetFont.px(10.5)).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true) }
+                    Text(u.moodAgo).font(WidgetFont.px(9.5)).opacity(0.7).lineLimit(1)
                 } else {
-                    glyphView(WORDS_GLYPH, 6)
-                    Spacer(minLength: 0)
-                    Text(u.setUp ? "Hasn’t said how they’re feeling today" : "Open Soultied").font(WidgetFont.px(13, bold: true)).foregroundStyle(inkU).fixedSize(horizontal: false, vertical: true)
+                    Text(u.setUp ? "No mood yet today" : "Open Soultied").font(WidgetFont.px(12, bold: true)).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .foregroundStyle(inkU)
+            .padding(.horizontal, 6).padding(.vertical, 4)
+            .frame(width: 80, alignment: .leading)
+            .modifier(PaperBox())
+            .padding(8)
         }
     }
 }
 
-/// all three, side by side: the fire, and the countdown and their mood beside it
+/// your whole living room: the two of you, the day you meet, and how they are
 struct UsFace: View {
     let u: UsNow
     var body: some View {
-        HStack(spacing: 0) {
-            FireFace(u: u).frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
-            PaperFace {
-                VStack(alignment: .leading, spacing: 10) {
-                    row(UsGlyphs.calendar, u.count.map { $0.n == "Today" ? "Today" : "\($0.n) \($0.label.split(separator: " ").first ?? "")" } ?? "Next time?", u.count.map { $0.n == "Today" ? $0.label : $0.label.split(separator: " ").dropFirst().joined(separator: " ") } ?? "Set the day in Soultied")
-                    if let m = u.mood {
-                        row(m.glyph, "\(u.themName): \(moodDef(m.mood)?.label.lowercased() ?? "says")", m.text.isEmpty ? u.moodAgo : "“\(m.text)”")
-                    } else {
-                        row(WORDS_GLYPH, u.themName, "No mood today yet")
-                    }
-                    Text(u.hereLine).font(WidgetFont.px(10)).foregroundStyle(mutedU).lineLimit(1)
+        ZStack(alignment: .top) {
+            SceneFill(image: UsArt.couch(u, wide: true))
+            LinearGradient(colors: [nightU.opacity(0.85), nightU.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 66)
+                // (dark behind the words at either side, and not over the fire in the middle)
+                .mask(LinearGradient(stops: [.init(color: .black, location: 0.3), .init(color: .clear, location: 0.46), .init(color: .clear, location: 0.6), .init(color: .black, location: 0.74)], startPoint: .leading, endPoint: .trailing))
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(u.countLine).onScene(15)
+                    Text(u.level > 0 ? u.fireLine : "The fire’s gone to embers").onScene(11.5, bold: false, color: emberU)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 0) {
+                    if let m = u.mood {
+                        Text("\(u.themName): \(moodDef(m.mood)?.label.lowercased() ?? "says")").onScene(12.5)
+                        Text(m.text.isEmpty ? u.moodAgo : "“\(m.text)”").onScene(11.5, bold: false)
+                    } else {
+                        Text(u.hereLine).onScene(12.5)
+                    }
+                }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    private func row(_ g: Glyph, _ title: String, _ sub: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            glyphView(g, 3).frame(width: 24, alignment: .center)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(WidgetFont.px(13, bold: true)).foregroundStyle(inkU).lineLimit(1).minimumScaleFactor(0.7)
-                Text(sub).font(WidgetFont.px(11)).foregroundStyle(mutedU).lineLimit(1).minimumScaleFactor(0.8)
-            }
+            .padding(.horizontal, 15)
+            .padding(.top, 10)
         }
     }
 }
 
-/// your person's time, big, and how far apart you are
+/// the sky where your person is, what time it is there, and how far apart you are
 struct ApartFace: View {
     let u: UsNow
     let date: Date
     var body: some View {
-        PaperFace {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    glyphView(UsGlyphs.pin, 2.5)
-                    Text(u.themName).font(WidgetFont.px(11, bold: true)).foregroundStyle(mutedU).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                if let c = TheirClock(zone: u.themTz, mine: u.myTz, at: date) {
-                    Text(c.text).font(WidgetFont.px(34, bold: true)).foregroundStyle(inkU).lineLimit(1).minimumScaleFactor(0.5)
-                    if let a = c.ahead {
-                        Text(c.asleep ? "\(a) · asleep?" : a).font(WidgetFont.px(11)).foregroundStyle(mutedU).lineLimit(2).minimumScaleFactor(0.8)
-                    }
-                    if let km = u.apartLine {
-                        Text(km).font(WidgetFont.px(13, bold: true)).foregroundStyle(inkU).lineLimit(1).minimumScaleFactor(0.7)
-                    }
+        let c = TheirClock(zone: u.themTz, mine: u.myTz, at: date)
+        ZStack(alignment: .topLeading) {
+            SceneFill(image: UsArt.image(WidgetArt.theirSky(w: 84, h: 84, hour: c?.time ?? 21, asleep: c?.asleep ?? false)))
+            VStack(alignment: .leading, spacing: 0) {
+                if let c {
+                    Text(c.text).onScene(28)
+                    Text(c.asleep ? "\(u.themName)’s asleep?" : "\(u.themName)’s \(c.part)").onScene(12)
                 } else {
-                    Text(u.setUp ? "Their time shows here once they’ve opened Soultied" : "Open Soultied").font(WidgetFont.px(13, bold: true)).foregroundStyle(inkU).fixedSize(horizontal: false, vertical: true)
+                    Text(u.setUp ? u.themName : "Their time").onScene(18)
+                    Text(u.setUp ? "Shows once they’ve been in" : "Open Soultied").onScene(11)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .padding(.horizontal, 13)
+            .padding(.top, 9)
+            if let l = u.apartLine ?? c?.ahead {
+                Text(l).onScene(12).padding(.horizontal, 13).padding(.bottom, 8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            }
         }
     }
 }
 
-/* ---------- lock screen (drawn in one colour by iOS; the shapes do the work) ---------- */
+/// the last thing they said, and them saying it
+struct SaidFace: View {
+    let u: UsNow
+    var medium = false
 
-/// round: the fire's flame and the days in a row
+    private var words: String { u.said.isEmpty ? (u.setUp ? "…" : "Open Soultied and pair up") : u.said }
+
+    var body: some View {
+        ZStack(alignment: medium ? .topTrailing : .top) {
+            SceneFill(image: UsArt.image(WidgetArt.portrait(w: medium ? 118 : 55, h: 55, look: u.theirLook, mood: nil, x: medium ? 17 : 14)), align: .bottomLeading)
+            Text(words)
+                .font(WidgetFont.px(medium ? 18 : 15, bold: true))
+                .foregroundStyle(inkU)
+                .lineLimit(medium ? 3 : 2)
+                .minimumScaleFactor(0.65)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .padding(.horizontal, 9)
+                .modifier(PaperBox())
+                .frame(height: medium ? 78 : 54)
+                .overlay(alignment: .bottomLeading) { SaidTail(side: medium).offset(x: medium ? -9 : 20, y: medium ? -14 : 8) }
+                .padding(.leading, medium ? 104 : 9)
+                .padding(.trailing, medium ? 14 : 9)
+                .padding(.top, medium ? 16 : 10)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(u.themName).onScene(13, shade: "#4a2c1e")
+                    Text(u.saidAgo).onScene(10.5, bold: false, shade: "#4a2c1e")
+                }
+                Spacer(minLength: 0)
+                if medium { Text("Tap to reply").onScene(12, shade: "#4a2c1e") }
+            }
+            .padding(.leading, medium ? 106 : 76)
+            .padding(.trailing, 14)
+            .padding(.bottom, 6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        }
+    }
+}
+
+/// the bubble's tail: down to them, or out to the side
+private struct SaidTail: View {
+    let side: Bool
+    @Environment(\.widgetRenderingMode) private var mode
+    var body: some View {
+        if mode != .accented {
+            Canvas { ctx, _ in
+                func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ c: Color) { ctx.fill(Path(CGRect(x: x, y: y, width: w, height: h)), with: .color(c)) }
+                for i in 0..<4 {
+                    let k = CGFloat(i)
+                    if side {
+                        box(k * 3, k * 3, 14 - k * 3, 3, inkU)
+                        if i > 0 { box(k * 3 + 1, k * 3 - 1, 14 - k * 3, 2, hexC("#fffaf0")) }
+                    } else {
+                        box(0, k * 3, 13 - k * 3, 3, inkU)
+                        if i < 3 { box(2, k * 3 - 2, 9 - k * 3, 3, hexC("#fffaf0")) }
+                    }
+                }
+            }
+            .frame(width: 14, height: 12)
+        }
+    }
+}
+
+/* ---------- lock screen (iOS draws it in one colour, so the pictures are white and see-through) ---------- */
+
+/// a white pixel picture at `scale` points a pixel
+private func lockArt(_ b: PixelBuffer, _ scale: CGFloat) -> some View {
+    PixelPic(image: UsArt.image(b)).frame(width: CGFloat(b.w) * scale, height: CGFloat(b.h) * scale)
+}
+
+/// round: the flame and the days in a row, in a ring of the last seven days
 struct FireRound: View {
     let u: UsNow
     var body: some View {
-        VStack(spacing: 1) {
-            glyphView(u.level > 0 ? UsGlyphs.flame : UsGlyphs.flameOut, 2.5)
-            Text(u.level > 0 ? "\(u.streak)" : "0").font(WidgetFont.px(16, bold: true)).lineLimit(1).minimumScaleFactor(0.6)
+        ZStack {
+            PixelPic(image: UsArt.image(WidgetArt.lockFire(streak: u.streak, level: u.level))).aspectRatio(1, contentMode: .fit)
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                Text("\(u.streak)").font(WidgetFont.px(20, bold: true)).lineLimit(1).minimumScaleFactor(0.6).padding(.bottom, 9)
+            }
         }
     }
 }
 
-/// round: the days to go (or together)
+/// round: the days to go, with a ring that closes as the day comes (or the days together)
 struct CountdownRound: View {
     let u: UsNow
     var body: some View {
-        VStack(spacing: 0) {
-            Text(u.count?.n ?? "?").font(WidgetFont.px((u.count?.n.count ?? 1) > 3 ? 15 : 20, bold: true)).lineLimit(1).minimumScaleFactor(0.5)
-            Text(u.visitDays != nil ? (u.visitDays == 0 ? "together" : "to go") : "together").font(WidgetFont.px(10)).lineLimit(1).minimumScaleFactor(0.7)
+        ZStack {
+            PixelPic(image: UsArt.image(WidgetArt.lockCount(along: u.visitDays == nil ? 1 : u.along))).aspectRatio(1, contentMode: .fit)
+            VStack(spacing: -1) {
+                if u.visitDays == 0 {
+                    lockArt(WidgetArt.lockGlyph(Icons.heart), 3)
+                    Text("today").font(WidgetFont.px(11, bold: true)).padding(.top, 3)
+                } else {
+                    Text(u.count?.n ?? "?").font(WidgetFont.px((u.count?.n.count ?? 1) > 3 ? 18 : 26, bold: true)).lineLimit(1).minimumScaleFactor(0.5)
+                    Text(u.visitDays == 1 ? "day" : "days").font(WidgetFont.px(11, bold: true))
+                }
+            }
+            .padding(9)
         }
-        .padding(4)
     }
 }
 
-/// round: their mood's picture
+/// round: their mood's picture, over their name
 struct MoodRound: View {
     let u: UsNow
-    var body: some View { glyphView(u.mood?.glyph ?? WORDS_GLYPH, 3.5) }
+    var body: some View {
+        VStack(spacing: 4) {
+            lockArt(WidgetArt.lockGlyph(u.mood?.glyph ?? WORDS_GLYPH), 4)
+            Text(u.themName).font(WidgetFont.px(11, bold: true)).lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .padding(8)
+    }
 }
 
-/// a line under the clock, with a picture
-struct LockRow: View {
-    let glyph: Glyph
-    let title: String
-    let sub: String
+/// round: the sun or the moon where they are, and the time there
+struct ApartRound: View {
+    let u: UsNow
+    let date: Date
     var body: some View {
+        let c = TheirClock(zone: u.themTz, mine: u.myTz, at: date)
+        VStack(spacing: 2) {
+            lockArt(WidgetArt.lockSky(hour: c?.time ?? 12), 1.45)
+            Text(c.map { String($0.text.split(separator: " ").first ?? "") } ?? "?").font(WidgetFont.px(14, bold: true)).lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .padding(6)
+    }
+}
+
+/// long: the flame, the days in a row, and a box for each of the last seven
+struct FireRow: View {
+    let u: UsNow
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 7) {
+                lockArt(WidgetArt.lockFlame(level: u.level), 2.6)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(u.level > 0 ? u.fireLine : "Just embers").font(WidgetFont.px(15, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(u.hereLine).font(WidgetFont.px(11.5)).lineLimit(1).minimumScaleFactor(0.7)
+                }
+            }
+            lockArt(WidgetArt.lockWeek(streak: u.streak), 2.4)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// long: the days to go, and the plane between your two houses
+struct TripRow: View {
+    let u: UsNow
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(u.countLine).font(WidgetFont.px(16, bold: true)).lineLimit(1).minimumScaleFactor(0.6)
+            lockArt(WidgetArt.lockTrip(along: u.along, today: u.visitDays == 0 || (u.visitDays == nil && u.daysTogether != nil)), 2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// long: the sky over them, the time there, and how far apart
+struct ApartRow: View {
+    let u: UsNow
+    let date: Date
+    var body: some View {
+        let c = TheirClock(zone: u.themTz, mine: u.myTz, at: date)
         HStack(spacing: 8) {
-            glyphView(glyph, 3)
+            lockArt(WidgetArt.lockSky(hour: c?.time ?? 12), 1.45)
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(WidgetFont.px(15, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
-                Text(sub).font(WidgetFont.px(12)).lineLimit(2).minimumScaleFactor(0.8)
+                Text(c?.text ?? "Their time").font(WidgetFont.px(18, bold: true)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(c == nil ? "Shows once they’ve been in" : "for \(u.themName)").font(WidgetFont.px(12, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
+                if let l = u.apartLine ?? c?.ahead { Text(l).font(WidgetFont.px(11)).lineLimit(1).minimumScaleFactor(0.7) }
             }
             Spacer(minLength: 0)
+        }
+    }
+}
+
+/// long: how they are, in their words
+struct MoodRow: View {
+    let u: UsNow
+    var body: some View {
+        HStack(spacing: 9) {
+            lockArt(WidgetArt.lockGlyph(u.mood?.glyph ?? WORDS_GLYPH), 5)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(u.themName).font(WidgetFont.px(12, bold: true)).lineLimit(1)
+                Text(u.mood.flatMap { moodDef($0.mood)?.label } ?? (u.mood == nil ? "No mood yet" : "Says")).font(WidgetFont.px(16, bold: true)).lineLimit(1).minimumScaleFactor(0.6)
+                if let t = u.mood?.text, !t.isEmpty { Text("“\(t)”").font(WidgetFont.px(11.5)).lineLimit(1).minimumScaleFactor(0.8) }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// long: their last words
+struct SaidRow: View {
+    let u: UsNow
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 5) {
+                lockArt(WidgetArt.lockGlyph(UsGlyphs.bubble), 1.5)
+                Text(u.themName).font(WidgetFont.px(12, bold: true)).lineLimit(1)
+                Text(u.saidAgo).font(WidgetFont.px(11)).opacity(0.75).lineLimit(1)
+            }
+            Text(u.said.isEmpty ? "Nothing yet. Say something first?" : u.said).font(WidgetFont.px(15, bold: true)).lineLimit(2).minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// their doodle in one colour: what's drawn is solid, the paper see-through
+struct DoodleInk: View {
+    let px: String?
+    var body: some View {
+        if let px, let img = FrameArt.ink(px) {
+            PixelPic(image: img).aspectRatio(CGFloat(DOODLE_W) / CGFloat(DOODLE_H), contentMode: .fit)
+        } else {
+            lockArt(WidgetArt.lockGlyph(Icons.pencil), 2.5)
         }
     }
 }
@@ -421,6 +614,11 @@ enum UsGlyphs {
     static let pin = Glyph(
         ["..#####..", ".#rrrrr#.", "#rrrwrrr#", "#rrwwwrr#", "#rrrwrrr#", ".#rrrrr#.", "..#rrr#..", "...#r#...", "....#...."],
         ["#": "#7a2e2a", "r": "#d9534f", "w": "#fffaf0"]
+    )
+    /// a speech bubble (its dots see-through, so it reads in one colour)
+    static let bubble = Glyph(
+        ["..ppppppp..", ".ppppppppp.", "ppppppppppp", "pp.pp.pp.pp", "ppppppppppp", ".ppppppppp.", "..ppp......", "..pp......."],
+        ["p": "#fffaf0"]
     )
     static let flame = Icons.flame
     static let flameOut = Icons.flameOut

@@ -410,9 +410,10 @@ export const writeMeta = (db: Firestore, sid: string, name: string, patch: objec
 export const writeMetaDoc = (db: Firestore, sid: string, name: string, value: object) => setDoc(metaNamed(db, sid, name), clean(value));
 
 /** Every `meta/{prefix}…` document (ids sort by when they were made), newest last. */
-export const subscribeMetaList = (db: Firestore, sid: string, prefix: string, fn: (docs: Array<{ id: string; data: unknown }>) => void) =>
+/** (`from`: only the ones from this id on) */
+export const subscribeMetaList = (db: Firestore, sid: string, prefix: string, fn: (docs: Array<{ id: string; data: unknown }>) => void, from?: string) =>
   onSnapshot(
-    query(collection(db, 'spaces', sid, 'meta'), where(documentId(), '>=', prefix), where(documentId(), '<', prefix + '\uf8ff')),
+    query(collection(db, 'spaces', sid, 'meta'), where(documentId(), '>=', from || prefix), where(documentId(), '<', prefix + '\uf8ff')),
     (s) => fn(s.docs.map((d) => ({ id: d.id, data: d.data() }))),
     () => undefined
   );

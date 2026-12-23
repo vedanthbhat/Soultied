@@ -6,13 +6,15 @@ import SoultiedCore
 
 /*
  * Soultied's home-screen widgets:
- *   Their doodle   your person's last doodle, in a frame (tap: draw one back)
+ *   Their doodle   your person's last doodle, in a frame, or in one colour on the lock screen (tap: draw one back)
+ *   Their words    the last thing they texted you, on the home screen and the lock screen (tap: reply)
  *   Our board      your newest wall photos as Polaroids on cork (tap: your photos)
- *   The fire       the fireplace behind the couch, burning as well as you've been showing up (and on the
- *                  lock screen: the flame and the days in a row)
+ *   The fire       the two of you on your couch, the fire behind it burning as well as you've been showing up (and
+ *                  on the lock screen: the flame, and the last seven days)
  *   Countdown      the days till you're next together (or the days you've been together)
  *   Their mood     how your person's feeling
- *   Us             all three, side by side
+ *   Us             your living room, with all three
+ *   Their time     the sky where your person is, the time there, and how far apart you are
  *   Their voice    your person's newest voice note (tap: it plays in Soultied)
  *   Memories       a memory from your wall each day, the ones from this day in other years first
  * The app leaves a way in (WidgetShare, a keychain group they share); the widgets look for new things
@@ -24,6 +26,7 @@ import SoultiedCore
 struct SoultiedWidgets: WidgetBundle {
     var body: some Widget {
         DoodleWidget()
+        SaidWidget()
         BoardWidget()
         FireWidget()
         CountdownWidget()
@@ -108,8 +111,20 @@ struct DoodleWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: DoodleEntry
     var body: some View {
-        DoodleCard(px: entry.drawing?.px, name: entry.name, at: entry.drawing?.at, look: entry.look, size: family.faceSize, setUp: entry.setUp, now: entry.date)
-            .containerBackground(for: .widget) { FrameWall(look: entry.look) }
+        Group {
+            switch family {
+            case .accessoryRectangular: DoodleInk(px: entry.drawing?.px).frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .accessoryCircular: DoodleInk(px: entry.drawing?.px).padding(5)
+            default: DoodleCard(px: entry.drawing?.px, name: entry.name, at: entry.drawing?.at, look: entry.look, size: family.faceSize, setUp: entry.setUp, now: entry.date)
+            }
+        }
+            .containerBackground(for: .widget) {
+                switch family {
+                case .systemSmall, .systemMedium, .systemLarge: FrameWall(look: entry.look)
+                case .accessoryCircular: AccessoryWidgetBackground()
+                default: Color.clear
+                }
+            }
             .widgetURL(URL(string: "soultied://doodle"))
     }
 }
@@ -121,7 +136,7 @@ struct DoodleWidget: Widget {
         }
         .configurationDisplayName("Their doodle")
         .description("The last doodle your person drew you, in a frame. Tap it to draw one back.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular])
         .contentMarginsDisabled()
     }
 }
@@ -341,7 +356,7 @@ struct FireWidgetView: View {
         Group {
             switch family {
             case .accessoryCircular: FireRound(u: u).widgetAccentable()
-            case .accessoryRectangular: LockRow(glyph: u.level > 0 ? UsGlyphs.flame : UsGlyphs.flameOut, title: u.fireName, sub: u.fireLine)
+            case .accessoryRectangular: FireRow(u: u)
             case .accessoryInline: Text(u.level > 0 ? "\(u.streak) \(u.streak == 1 ? "day" : "days") by the fire" : "Embers: show up together today")
             default: FireFace(u: u)
             }
@@ -355,7 +370,7 @@ struct FireWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetShare.fireKind, provider: UsProvider()) { FireWidgetView(entry: $0) }
             .configurationDisplayName("The fire")
-            .description("The fire behind your couch. It burns brighter every day you both show up.")
+            .description("The two of you by the fire. It burns brighter every day you both show up.")
             .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
             .contentMarginsDisabled()
     }
@@ -369,7 +384,7 @@ struct CountdownWidgetView: View {
         Group {
             switch family {
             case .accessoryCircular: CountdownRound(u: u)
-            case .accessoryRectangular: LockRow(glyph: UsGlyphs.calendar, title: u.count.map { $0.n == "Today" ? "Today" : "\($0.n) \($0.label.split(separator: " ").first ?? "")" } ?? "Next time together", sub: u.count.map { $0.n == "Today" ? $0.label : $0.label.split(separator: " ").dropFirst().joined(separator: " ") } ?? "Set the day in Soultied")
+            case .accessoryRectangular: TripRow(u: u)
             case .accessoryInline: Text(u.countLine)
             default: CountdownFace(u: u, medium: family == .systemMedium)
             }
@@ -397,7 +412,7 @@ struct MoodWidgetView: View {
         Group {
             switch family {
             case .accessoryCircular: MoodRound(u: u)
-            case .accessoryRectangular: LockRow(glyph: u.mood?.glyph ?? WORDS_GLYPH, title: u.themName, sub: u.mood?.line ?? "No mood today yet")
+            case .accessoryRectangular: MoodRow(u: u)
             case .accessoryInline: Text(u.mood.map { "\(u.themName): \($0.line)" } ?? "\(u.themName): no mood yet")
             default: MoodFace(u: u)
             }
@@ -411,8 +426,37 @@ struct MoodWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetShare.moodKind, provider: UsProvider()) { MoodWidgetView(entry: $0) }
             .configurationDisplayName("Their mood")
-            .description("How your person’s feeling today.")
+            .description("Your person, and how they’re feeling today.")
             .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+            .contentMarginsDisabled()
+    }
+}
+
+struct SaidWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: UsEntry
+    var body: some View {
+        let u = entry.u
+        Group {
+            switch family {
+            case .accessoryRectangular: SaidRow(u: u)
+            case .accessoryInline: Text(u.said.isEmpty ? "\(u.themName): nothing yet" : "\(u.themName): \(u.said)")
+            default: SaidFace(u: u, medium: family == .systemMedium)
+            }
+        }
+        // (hidden while the phone's locked, for anyone who has lock screen widgets hide what's private)
+        .privacySensitive()
+        .containerBackground(for: .widget) { Backdrop(family: family, color: Color(red: 0.914, green: 0.827, blue: 0.706)) }
+        .widgetURL(URL(string: "soultied://chat"))
+    }
+}
+
+struct SaidWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetShare.chatKind, provider: UsProvider()) { SaidWidgetView(entry: $0) }
+            .configurationDisplayName("Their words")
+            .description("The last thing your person texted you. Tap it to reply.")
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
             .contentMarginsDisabled()
     }
 }
@@ -425,7 +469,7 @@ struct UsWidget: Widget {
                 .widgetURL(homeURL)
         }
         .configurationDisplayName("Us")
-        .description("The fire, the countdown and how your person’s feeling, together.")
+        .description("Your whole living room: the two of you, the countdown and how your person’s feeling.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
     }
@@ -461,7 +505,8 @@ struct ApartWidgetView: View {
         let c = TheirClock(zone: u.themTz, mine: u.myTz, at: entry.date)
         Group {
             switch family {
-            case .accessoryRectangular: LockRow(glyph: UsGlyphs.pin, title: c.map { "\($0.text) for \(u.themName)" } ?? u.themName, sub: u.apartLine ?? c?.ahead ?? "Their time shows once they’ve opened Soultied")
+            case .accessoryCircular: ApartRound(u: u, date: entry.date)
+            case .accessoryRectangular: ApartRow(u: u, date: entry.date)
             case .accessoryInline: Text(c.map { "\(u.themName): \($0.text)\(u.apartLine.map { " · \($0)" } ?? "")" } ?? "\(u.themName)’s time")
             default: ApartFace(u: u, date: entry.date)
             }
@@ -475,8 +520,8 @@ struct ApartWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetShare.apartKind, provider: ApartProvider()) { ApartWidgetView(entry: $0) }
             .configurationDisplayName("Their time")
-            .description("What time it is for your person, and how far apart you are.")
-            .supportedFamilies([.systemSmall, .accessoryRectangular, .accessoryInline])
+            .description("The sky and the time where your person is, and how far apart you are.")
+            .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
             .contentMarginsDisabled()
     }
 }
@@ -676,6 +721,9 @@ enum Fetch {
                 u.since = space["togetherSince"] as? String ?? ""
                 if let host = space["creatorId"] as? String { u.meLeft = host == c.me }
             }
+            let said = ChatDoc(try await get(root(c) + "/meta/chat?" + mask(["last"]), t)).last[c.them]
+            u.said = said?.text
+            u.saidAt = said?.at
             s.us = u
             WidgetShare.store(s)
         } catch {

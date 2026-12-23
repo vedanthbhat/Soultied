@@ -47,6 +47,7 @@ enum GameBlurbs {
         case .tied: return "Tied by a red thread, up a tower of ledges, blocks and critters."
         case .trustfall: return "Mean traps only one of you can see. Talk each other up."
         case .trapswap: return "Hide traps on each other’s course, then race to the top."
+        case .kitchen: return "One chops, one cooks, and the queue keeps growing. Ten shifts, thirty stars."
         default: return k.info.tagline
         }
     }

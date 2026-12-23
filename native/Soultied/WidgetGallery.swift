@@ -6,7 +6,8 @@ import SoultiedCore
  * The home-screen widgets, drawn by the app at their real sizes on a pretend home screen, so each build's
  * screenshots show them (a simulator can't put a widget on its home screen from a script).
  *   -widgets doodle | board | empty | us (the fire, the countdown, their mood) | fires (the fire at each strength)
- *   | apart (their time, and how far apart) | keepsakes (their voice, and memories)
+ *   | lock (the round and long ones on the lock screen) | apart (their time, and how far apart) | keepsakes (their voice, and memories) | chat (their words, and the
+ *   lock screen's)
  */
 struct WidgetGallery: View {
     let which: String
@@ -24,23 +25,25 @@ struct WidgetGallery: View {
                 switch which {
                 case "us":
                     HStack(spacing: 22) {
-                        tile(small) { FireFace(u: .demo).background(Color(hex: "#1a1214")) }
+                        tile(small) { FireFace(u: .demo) }
                         tile(small) { CountdownFace(u: .demo) }
                     }
                     tile(medium) { CountdownFace(u: .demo, medium: true) }
                     tile(medium) { UsFace(u: .demo) }
                     HStack(spacing: 22) {
                         tile(small) { MoodFace(u: .demo) }
-                        lockScreen
+                        tile(small) { MoodFace(u: Self.feeling(.sleepy, "")) }
                     }
+                case "lock":
+                    lockScreen
                 case "fires":
                     HStack(spacing: 22) {
-                        tile(small) { FireFace(u: Self.fire(0, 0)).background(Color(hex: "#1a1214")) }
-                        tile(small) { FireFace(u: Self.fire(1, 2)).background(Color(hex: "#1a1214")) }
+                        tile(small) { FireFace(u: Self.fire(0, 0)) }
+                        tile(small) { FireFace(u: Self.fire(1, 2)) }
                     }
                     HStack(spacing: 22) {
-                        tile(small) { FireFace(u: Self.fire(2, 5)).background(Color(hex: "#1a1214")) }
-                        tile(small) { FireFace(u: Self.fire(3, 23)).background(Color(hex: "#1a1214")) }
+                        tile(small) { FireFace(u: Self.fire(2, 5)) }
+                        tile(small) { FireFace(u: Self.fire(3, 23)) }
                     }
                     HStack(spacing: 22) {
                         tile(small) { CountdownFace(u: Self.counting(nil)) }
@@ -51,10 +54,28 @@ struct WidgetGallery: View {
                         tile(small) { ApartFace(u: .demo, date: Self.evening) }
                         tile(small) { ApartFace(u: Self.timeOnly, date: Self.evening.addingTimeInterval(-6 * 3600)) }
                     }
+                    HStack(spacing: 22) {
+                        tile(small) { ApartFace(u: .demo, date: Self.evening.addingTimeInterval(-9.5 * 3600)) }
+                        tile(small) { ApartFace(u: .demo, date: Self.evening.addingTimeInterval(2.4 * 3600)) }
+                    }
                     VStack(spacing: 10) {
-                        LockRow(glyph: UsGlyphs.pin, title: "\(TheirClock(zone: "Europe/London", mine: "Asia/Kolkata", at: Self.evening)?.text ?? "") for Rohan", sub: UsNow.demo.apartLine ?? "")
-                            .frame(width: 158, height: 56)
+                        row { ApartRow(u: .demo, date: Self.evening) }
                         Text("Rohan: \(TheirClock(zone: "Europe/London", mine: "Asia/Kolkata", at: Self.evening)?.text ?? "") · \(UsNow.demo.apartLine ?? "")").font(WidgetFont.px(13))
+                    }
+                    .foregroundStyle(.white)
+                case "chat":
+                    HStack(spacing: 22) {
+                        tile(small) { SaidFace(u: .demo) }
+                        tile(small) { SaidFace(u: UsNow()) }
+                    }
+                    tile(medium) { SaidFace(u: .demo, medium: true) }
+                    VStack(spacing: 14) {
+                        row { SaidRow(u: .demo) }
+                        HStack(spacing: 14) {
+                            row { DoodleInk(px: Doodle.demo) }
+                            disc { DoodleInk(px: Doodle.demo).padding(6) }
+                        }
+                        Text("Rohan: \(UsNow.demo.said)").font(WidgetFont.px(13))
                     }
                     .foregroundStyle(.white)
                 case "board":
@@ -96,25 +117,49 @@ struct WidgetGallery: View {
 
     /// the lock screen's widgets, as iOS tints them (white on the wallpaper)
     private var lockScreen: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
+        VStack(spacing: 26) {
+            HStack(spacing: 12) {
                 disc { FireRound(u: .demo) }
                 disc { CountdownRound(u: .demo) }
+                disc { ApartRound(u: .demo, date: Self.evening) }
                 disc { MoodRound(u: .demo) }
             }
-            LockRow(glyph: UsGlyphs.flame, title: UsNow.demo.fireName, sub: UsNow.demo.fireLine)
-                .frame(width: 158, height: 56)
-                .foregroundStyle(.white)
-            Text(UsNow.demo.countLine).font(WidgetFont.px(13)).foregroundStyle(.white)
+            HStack(spacing: 14) {
+                row { TripRow(u: .demo) }
+                row { FireRow(u: .demo) }
+            }
+            HStack(spacing: 14) {
+                row { SaidRow(u: .demo) }
+                row { ApartRow(u: .demo, date: Self.evening.addingTimeInterval(7 * 3600)) }
+            }
+            HStack(spacing: 14) {
+                row { MoodRow(u: .demo) }
+                row { FireRow(u: Self.fire(0, 0)) }
+            }
+            HStack(spacing: 12) {
+                disc { FireRound(u: Self.fire(3, 123)) }
+                disc { CountdownRound(u: Self.counting(0)) }
+                disc { CountdownRound(u: Self.counting(nil)) }
+                disc { DoodleInk(px: Doodle.demo).padding(8) }
+            }
+            Text(UsNow.demo.countLine).font(WidgetFont.px(13))
         }
-        .frame(width: 158, height: 158)
+        .foregroundStyle(.white)
     }
 
+    /// (the lock screen's sizes on an iPhone 15 Pro)
     private func disc<V: View>(@ViewBuilder _ face: () -> V) -> some View {
-        face()
-            .foregroundStyle(.white)
-            .frame(width: 46, height: 46)
-            .background(Circle().fill(.white.opacity(0.18)))
+        face().frame(width: 74, height: 74).background(Circle().fill(.white.opacity(0.18))).clipShape(Circle())
+    }
+
+    private func row<V: View>(@ViewBuilder _ face: () -> V) -> some View {
+        face().frame(width: 164, height: 74)
+    }
+
+    private static func feeling(_ m: MoodId, _ text: String) -> UsNow {
+        var u = UsNow.demo
+        u.mood = MoodEntry(mood: m, text: text, at: Date().timeIntervalSince1970 * 1000)
+        return u
     }
 
     private static func fire(_ level: Int, _ streak: Int) -> UsNow {

@@ -12,7 +12,8 @@ import SoultiedCore
  *   - when you do something your person would want to know about, PlaceModel calls its nudger: this sends it to
  *     Soultied's server (functions/index.js pushNote), which decides whether to tell their phone (their
  *     switches, the time where they are, not too often) and what it says (functions/push.js)
- *   - a tap on one opens the right place (letters, games, the TV, the wall, the pet)
+ *   - a tap on one opens the right place (the chat, letters, games, the TV, the wall, the pet)
+ *   - one that arrives while the app's away also wakes it for a moment, to draw the widgets again
  * Nothing shows while the app's open: the room already shows it.
  */
 
@@ -152,6 +153,7 @@ extension Push: @unchecked Sendable {}
 
 /// each kind of notification, with its own switch (the groups in functions/push.js)
 private let PUSH_GROUPS: [(id: String, name: String, about: String)] = [
+    ("chat", "Messages", "They texted you (without a sound if it’s night where you are)"),
     ("letters", "Letters", "They sealed today’s letter, asked you something, or answered"),
     ("touches", "Touches", "A hug, a kiss, a high five"),
     ("games", "Games", "Your move, or they want to play now"),
@@ -171,7 +173,7 @@ struct NotificationsCard: View {
             Text("Notifications").font(.pxHeading).foregroundStyle(Color.inkSoft)
             switch push.status {
             case .notDetermined:
-                Text("Get a little nudge when \(place.theirName) writes, sends a hug or makes their move. Never between 11pm and 8am.")
+                Text("Get a little nudge when \(place.theirName) texts, sends a hug or makes their move. No sound between 11pm and 8am.")
                     .font(.pxSmall).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                 Button("Turn them on") {
                     Haptics.tap()
@@ -185,7 +187,7 @@ struct NotificationsCard: View {
                 }
                 .buttonStyle(.px(.paper, small: true))
             default:
-                Text("Never between 11pm and 8am where you are. Just for you: \(place.theirName) has their own.")
+                Text("Nothing makes a sound between 11pm and 8am where you are. Just for you: \(place.theirName) has their own.")
                     .font(.pxSmall).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                 ForEach(PUSH_GROUPS, id: \.id) { g in
                     Toggle(isOn: Binding(get: { place.pushOn(g.id) }, set: { on in
@@ -233,7 +235,7 @@ struct PushAskCard: View {
                     GlyphView(glyph: Icons.stitch, scale: 3)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Know when \(place.theirName)’s been by").font(.pxBodyBold).foregroundStyle(Color.inkSoft)
-                        Text("A nudge when they seal today’s letter, send a hug or make their move. Never at night.")
+                        Text("A nudge when they text you, seal today’s letter or make their move. No sound at night.")
                             .font(.pxSmall).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                     }
                 }

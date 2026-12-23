@@ -63,7 +63,7 @@ export interface CoastersState {
   hits: number;
   lastGoal: Seat | null;
   winner: Seat | null;
-  /** the house rule (houseRules.ts): 'big', 'turbo' or 'sudden' */
+  /** a house rule, in a game an older iPhone app started (new games don't have them): 'big', 'turbo' or 'sudden' */
   rule?: string;
 }
 

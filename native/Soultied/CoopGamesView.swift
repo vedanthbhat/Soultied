@@ -3,7 +3,8 @@ import SoultiedCore
 
 /*
  * Coasters (air hockey on the coffee table) and Kitchen Rush (one chops, one cooks) on the iPhone: live, over
- * the same line as the website's, so a phone can play a laptop.
+ * the same line as the website's, so a phone can play a laptop. Kitchen Rush fills the screen with one picture of
+ * the kitchen (SoultiedCore's KitchenArt); you tap the things in it.
  */
 
 /* ---------- a little pixel canvas ---------- */
@@ -180,7 +181,9 @@ private struct CoastersBoard: View {
         let serving = s.map { now < session.local($0.serveAt) && ($0.score[.a] ?? 0) + ($0.score[.b] ?? 0) > 0 } ?? false
         LiveFrame(place: place, session: session, title: "Coasters",
                   points: ["Drag your coaster around your half.", "Knock the bottle cap into \(place.theirName)’s goal.", "First to \(Coasters.toWin) wins."],
-                  playing: say(("You \(s?.score[me] ?? 0) · \(s?.score[them] ?? 0) \(partner)", true), (serving ? " · next serve in a moment…" : "", false)), now: now) {
+                  playing: say(("You \(s?.score[me] ?? 0) · \(s?.score[them] ?? 0) \(partner)", true), (serving ? " · next serve in a moment…" : "", false)), now: now,
+                  // (someone's one goal away)
+                  heat: s.map { max($0.score[.a] ?? 0, $0.score[.b] ?? 0) >= $0.toWin - 1 } == true ? 1 : 0) {
             table(nil, live: false).frame(height: 180).frame(maxWidth: .infinity)
         } content: {
             VStack(spacing: 10) {
@@ -305,296 +308,380 @@ private struct CoastersBoard: View {
 
 /* ---------- Kitchen Rush ---------- */
 
-enum VegArt {
-    static func whole(_ i: Kitchen.Ing) -> Glyph {
-        switch i {
-        case .tomato:
-            return Glyph(["....gg....", "..gGggGg..", ".rrrrrrrr.", "rrRrrrrrrr", "rRrrrrrrrr", "rrrrrrrrrr", "rrrrrrrrrr", ".rrrrrrrr.", "..rrrrrr..", "...rrrr..."], ["r": "#c4453f", "R": "#f08a80", "g": "#4d6b52", "G": "#8a9a72"])
-        case .onion:
-            return Glyph(["....gg....", "....g.....", "...pPPp...", "..pPppPp..", ".pPpppppp.", ".pppppPpp.", ".pppppppp.", "..pppppp..", "...pppp...", "....ww...."], ["p": "#9c4f6e", "P": "#c98fa6", "g": "#8a9a72", "w": "#e0c9a0"])
-        case .carrot:
-            return Glyph(["....gG.g..", ".....gGg..", "....ooo...", "....oOo...", "...ooOo...", "...oooo...", "..ooOo....", "..ooo.....", ".ooo......", ".o........"], ["o": "#e07a3a", "O": "#f2a65a", "g": "#4d6b52", "G": "#8a9a72"])
-        case .mushroom:
-            return Glyph(["...bbbb...", ".bbBbbbbb.", "bbbbbbBbbb", "bBbbbbbbbb", "bbbbbbbbbb", "...cccc...", "...cccc...", "...cCcc...", "...cccc...", "..cccccc.."], ["b": "#8a5a3c", "B": "#c89a5c", "c": "#efe3cb", "C": "#d6c29c"])
-        case .potato:
-            return Glyph(["..........", "...pppp...", ".ppPpppp..", "ppppppdpp.", "pPpppppppp", "ppppdppppp", "pppppppPpp", ".pppppppp.", "..pppppp..", ".........."], ["p": "#c9a46a", "P": "#e2c48a", "d": "#8a6a36"])
-        }
-    }
+/// the shift the next game starts on: the one you picked, or the newest that's open
+@Observable
+final class KitchenStart {
+    let place: PlaceModel
+    var picked: Int?
+    init(place: PlaceModel) { self.place = place }
 
-    /// three cut slices: the skin round the edge, the cut face inside
-    static func chopped(_ i: Kitchen.Ing) -> Glyph {
-        let rows = ["..........", ".xxx......", "xXXXx.xxx.", "xXXXxxXXXx", ".xxx.xXXXx", "......xxx.", "..xxx.....", ".xXXXx....", ".xXXXx....", "..xxx....."]
-        switch i {
-        case .tomato: return Glyph(rows, ["x": "#c4453f", "X": "#f08a80"])
-        case .onion: return Glyph(rows, ["x": "#c98fa6", "X": "#f1dde6"])
-        case .carrot: return Glyph(rows, ["x": "#e07a3a", "X": "#f2c27a"])
-        case .mushroom: return Glyph(rows, ["x": "#c89a5c", "X": "#efe3cb"])
-        case .potato: return Glyph(rows, ["x": "#e2c48a", "X": "#fff1c9"])
-        }
-    }
-
-    static let steam = Glyph([".w...w...w.", "w...w...w..", ".w...w...w.", "..w...w...w", ".w...w...w.", "w...w...w.."], ["w": "#e7dcc6"])
-    static let flame = Glyph(["....r......", "...rr...r..", "..ryr..rr..", ".ryyrr.ryr.", ".ryyyrryyr.", "rryyyyyyyrr"], ["r": "#c4453f", "y": "#ffd76a"])
-
-    static func a(_ i: Kitchen.Ing) -> String { i == .onion ? "an onion" : "a \(i.name.lowercased())" }
-}
-
-private struct TicketBar: View {
-    let k: Double
-    let color: Color
-    var height: CGFloat = 8
-    var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Color.inkSoft.opacity(0.18)
-                color.frame(width: g.size.width * max(0, min(1, k)))
-            }
-        }
-        .frame(height: height)
-        .overlay(Rectangle().strokeBorder(Color.inkSoft.opacity(0.35), lineWidth: 2))
-    }
+    /// -shift 3   that shift, whatever's open (the screenshots)
+    private static var forced: Int? { Launch.number("-shift") }
+    var newest: Int { Kitchen.newest(place.bests.shifts) }
+    func isOpen(_ n: Int) -> Bool { n <= newest || place.isDemo }
+    var shift: Int { Self.forced ?? picked.flatMap { isOpen($0) ? $0 : nil } ?? newest }
 }
 
 struct KitchenGameView: View {
     let place: PlaceModel
-    var body: some View {
-        LiveHost(place: place, kind: .kitchen, rules: Kitchen()) { session, now in KitchenBoard(place: place, session: session, now: now) }
+    @State private var start: KitchenStart
+
+    init(place: PlaceModel) {
+        self.place = place
+        _start = State(initialValue: KitchenStart(place: place))
     }
+
+    var body: some View {
+        let s = start
+        LiveHost(place: place, kind: .kitchen, rules: Kitchen(from: { s.shift })) { session, now in KitchenBoard(place: place, session: session, now: now, start: s) }
+    }
+}
+
+/// kept from one picture to the next (KitchenArt.swift)
+private final class KitchenMemory {
+    var stage = KitchenStage()
+    var startAt: Double = 0
+    var layout = KitchenArt.Layout(height: 390, top: 45, bottom: 8)
+    /// the last news heard, and the last thing worth a sound
+    var news: Double = 0
+    var pot = Kitchen.Pot.empty
 }
 
 private struct KitchenBoard: View {
     let place: PlaceModel
     let session: LiveSession<Kitchen>
     let now: Double
+    let start: KitchenStart
+    @State private var memory = KitchenMemory()
     @State private var toast: (text: String, at: Double)?
-    @State private var seenNews: Double = 0
+    /// on FaceTime: the line along the top stops short of its window (CallWatch.swift)
+    @Environment(\.callSlot) private var call
+
+    private var live: Bool {
+        guard let s = session.state else { return false }
+        return session.stage(now: now) == .play && !s.over && session.hostTime(now) < s.endsAt
+    }
 
     var body: some View {
         let s = session.state
         // the times in the game are by the host's clock: this screen's now, on the host's terms
         let hostNow = session.hostTime(now)
-        let live = session.stage(now: now) == .play && s != nil && s?.over == false && hostNow < (s?.endsAt ?? 0)
-        let chopper = s?.chop == place.mySeat
         let partner = place.theirName
-        let left = s.map { hostNow < $0.startAt ? Kitchen.shiftMs : $0.endsAt - hostNow } ?? Kitchen.shiftMs
-        let role = s == nil ? "" : chopper ? "You’re chopping. \(partner)’s cooking." : "You’re cooking. \(partner)’s chopping."
-        let tally = s.map { $0.missed + $0.burnt > 0 ? " (\($0.missed) gave up, \($0.burnt) burnt.)" : "" } ?? ""
         LiveFrame(place: place, session: session, title: "Kitchen Rush",
-                  points: ["One of you chops, the other cooks.", "Fill each ticket before it runs out.", "Ninety seconds, on the same side."],
-                  playing: say((role, true), (" Served \(s?.served ?? 0) · \(clock(left)) left", false)), now: now,
-                  outcome: { r in say(("Shift over!", true), (" You \(r.line).\(tally)", false)) },
-                  coop: { side in note(side, s, hostNow) }, scrolls: true) {
-            HStack(spacing: 10) { ForEach(Kitchen.Ing.allCases, id: \.self) { GlyphView(glyph: VegArt.whole($0), scale: 5) } }.padding(.vertical, 20)
+                  points: ["One of you chops, the other cooks.", "Give each customer what’s over their head, before they give up.", "Ninety seconds. Make enough for a star, and the next shift opens."],
+                  playing: say(("Shift \(s?.shift ?? start.shift)", true)), now: now,
+                  outcome: { r in outcome(r, s) },
+                  coop: { side in note(side, s, hostNow) }, fullBleed: true, setup: AnyView(ShiftPicker(start: start)), heat: heat(s, hostNow)) {
+            GamePosterArt(kind: .kitchen, place: place)
         } content: {
-            VStack(spacing: 14) {
-                if let s {
-                    tickets(s, hostNow)
-                    if chopper { chopStation(s, live) } else { cookStation(s, live, hostNow) }
-                }
-            }
-            .overlay(alignment: .bottom) {
-                if let t = toast, now - t.at < 2200 {
-                    Text(t.text).font(.px(15, 700)).foregroundStyle(Color.inkSoft).multilineTextAlignment(.center).padding(.horizontal, 14).padding(.vertical, 8).pxCard().padding(.bottom, 8)
-                        .allowsHitTesting(false)
-                }
-            }
-            .onChange(of: s?.news?.at) { _, at in
-                guard let at, let n = s?.news else { return }
-                if seenNews != 0 && at != seenNews {
-                    switch n.kind {
-                    case "served":
-                        toast = ("\(n.dish?.name ?? "That"), served!", now)
-                        Haptics.success()
-                        Chiptune.shared.game(.serve)
-                    case "wrong":
-                        toast = ("That’s not on any ticket. Into the bin it goes.", now)
-                        Haptics.soft()
-                        Chiptune.shared.game(.miss)
-                    case "burnt":
-                        toast = ("Burnt! The pot was left on too long.", now)
-                        Haptics.soft()
-                        Chiptune.shared.game(.miss)
-                    case "swap":
-                        toast = (s?.chop == place.mySeat ? "Switch! You’re chopping now." : "Switch! You’re cooking now.", now)
-                        Haptics.success()
-                        Chiptune.shared.game(.go)
-                    default:
-                        toast = ("A customer gave up on their \(n.dish?.name.lowercased() ?? "order").", now)
-                        Haptics.soft()
+            GeometryReader { g in
+                let top = Swift.max(g.safeAreaInsets.top, 44), bottom = Swift.max(g.safeAreaInsets.bottom, 10)
+                let scale = g.size.width / CGFloat(KitchenArt.W)
+                let layout = KitchenArt.Layout(height: Int((g.size.height / scale).rounded(.up)), top: Int((top + 48) / scale), bottom: Int(bottom / scale))
+                ZStack(alignment: .topLeading) {
+                    Color(hex: "#33211e")
+                    if let s, let image = picture(s, layout, hostNow) {
+                        Image(decorative: image, scale: 1).resizable().interpolation(.none)
+                            .frame(width: g.size.width, height: CGFloat(layout.H) * scale)
+                            // (a tap counts the moment it lands: chopping's quick)
+                            .overlay { TapPad { p in tap(Int(p.x / scale), Int(p.y / scale), layout) } }
+                        hud(s, hostNow)
+                            .padding(.horizontal, 12)
+                            .padding(.trailing, call.map { $0.width + 4 } ?? 0)
+                            .padding(.top, top + 44)
+                        prompt(s, hostNow, partner)
+                            .frame(maxWidth: .infinity)
+                            .offset(y: CGFloat(layout.station + 1) * scale)
                     }
                 }
-                seenNews = at
+                .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
+                .clipped()
             }
-            .onAppear { seenNews = s?.news?.at ?? 1 }
+        }
+        .onChange(of: s?.news?.at) { _, at in hear(s, at) }
+        .onChange(of: s?.pass.count) { was, n in if let was, let n, n > was { Chiptune.shared.game(.pick) } }
+        .onChange(of: s.map { Kitchen.potState($0, now: hostNow) }) { was, p in
+            guard live, s?.cook == place.mySeat else { return }
+            if p == .done, was == .cooking {
+                Haptics.success()
+                Chiptune.shared.game(.win)
+            }
+            if p == .burning { Haptics.soft() }
+        }
+        .onChange(of: s?.over) { _, over in
+            // (either of you may write it down; practice doesn't count)
+            guard over == true, let s else { return }
+            let n = Kitchen.stars(s.shift, coins: s.coins)
+            if !session.practising { place.noteShift(s.shift, stars: n) }
+            // Play again: on to the next one, once you've had a star on this
+            start.picked = n > 0 ? min(s.shift + 1, Kitchen.shifts.count) : s.shift
+        }
+        .onAppear { memory.news = s?.news?.at ?? 1 }
+    }
+
+    /// the last twenty-five seconds, a fire, or a pot about to catch
+    private func heat(_ s: Kitchen.State?, _ hostNow: Double) -> Double {
+        guard let s else { return 0 }
+        return s.fire > 0 || s.endsAt - hostNow < 25_000 || Kitchen.potState(s, now: hostNow) == .burning ? 1 : 0
+    }
+
+    /* ---------- the picture ---------- */
+
+    private func picture(_ s: Kitchen.State, _ l: KitchenArt.Layout, _ hostNow: Double) -> CGImage? {
+        let m = memory
+        if m.startAt != s.startAt {
+            m.stage = KitchenStage()
+            m.startAt = s.startAt
+        }
+        let looks: [Side: AvatarConfig] = [
+            .a: place.seatLook(.a) ?? Wardrobe.defaultA,
+            .b: place.seatLook(.b) ?? Wardrobe.defaultB,
+        ]
+        return Pixels.image(m.stage.paint(s, now: hostNow, clock: now / 1000, layout: l, mine: place.mySeat, looks: looks))
+    }
+
+    /// what a tap does: whatever it lands on knows what's next (the pot goes on, gets stirred, gets served)
+    private func tap(_ x: Int, _ y: Int, _ l: KitchenArt.Layout) {
+        guard live, let s = session.state else { return }
+        let chopping = s.chop == place.mySeat
+        if s.fire > 0 {
+            if y > l.hatch {
+                UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.6)
+                Chiptune.shared.game(.plop)
+                session.act(.douse)
+            }
+            return
+        }
+        switch KitchenStage.hit(x, y, l, chopping: chopping) {
+        case .crate(let i):
+            if s.board == nil {
+                Haptics.tap()
+                Chiptune.shared.game(.pick)
+                session.act(.take(i))
+            } else if s.board?.chops == 0, s.board?.ing != i {
+                // (changed your mind before the first chop)
+                Haptics.tap()
+                session.act(.toss)
+                session.act(.take(i))
+            }
+        case .board:
+            guard let b = s.board, b.chops < Kitchen.chops else { return }
+            UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.7)
+            Chiptune.shared.game(.chop)
+            session.act(.chop)
+        case .pass(let k):
+            guard k < s.pass.count, s.cookStart == nil, s.pot.count < Kitchen.potMax else { return }
+            Haptics.tap()
+            Chiptune.shared.game(.plop)
+            session.act(.add(k))
+        case .pot:
+            switch Kitchen.potState(s, now: session.hostTime(now)) {
+            case .filling:
+                Haptics.tap()
+                Chiptune.shared.game(.cook)
+                session.act(.cook)
+            case .cooking:
+                Haptics.tap()
+                Chiptune.shared.tick()
+                session.act(.stir)
+            case .done, .burning:
+                Haptics.tap()
+                session.act(.serve)
+            case .empty: break
+            }
+        case .bin:
+            guard !s.pot.isEmpty || s.cookStart != nil else { return }
+            Haptics.soft()
+            session.act(.bin)
+        case nil: break
         }
     }
 
-    private func clock(_ ms: Double) -> String {
-        let s = max(0, Int((ms / 1000).rounded(.up)))
-        return "\(s / 60):\(String(format: "%02d", s % 60))"
+    /* ---------- what's said ---------- */
+
+    /// the time left, what you've made, and the stars it's worth so far
+    private func hud(_ s: Kitchen.State, _ hostNow: Double) -> some View {
+        let left = hostNow < s.startAt ? Kitchen.shiftMs : Swift.max(0, s.endsAt - hostNow)
+        let secs = Int((left / 1000).rounded(.up))
+        let goal = Kitchen.shift(s.shift).stars
+        let have = Kitchen.stars(s.shift, coins: s.coins)
+        return HStack(spacing: 8) {
+            Text("\(secs / 60):\(String(format: "%02d", secs % 60))")
+                .font(.px(17, 700)).monospacedDigit()
+                .foregroundStyle(secs <= 10 && live ? Color(hex: "#ff9a8a") : Color.paper)
+            Spacer(minLength: 0)
+            if s.streak > 1 { Text("\(s.streak) in a row!").font(.px(13, 700)).foregroundStyle(Color(hex: "#ffe08a")) }
+            Text("\(s.coins)").font(.px(17, 700)).monospacedDigit().foregroundStyle(Color(hex: "#ffd76a")).contentTransition(.numericText()).animation(.snappy, value: s.coins)
+            Text(have < 3 ? "of \(goal[have])" : "coins").font(.px(13)).foregroundStyle(Color.paper.opacity(0.75))
+            HStack(spacing: 3) { ForEach(0..<3, id: \.self) { k in ShiftStar(on: k < have, scale: 2) } }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(secs) seconds left. \(s.coins) coins, \(have) of 3 stars.")
+        .allowsHitTesting(false)
+    }
+
+    /// what to do next, over your station; what just happened, for a moment
+    private func prompt(_ s: Kitchen.State, _ hostNow: Double, _ partner: String) -> some View {
+        let said: String = {
+            if let t = toast, now - t.at < 1800 { return t.text }
+            return next(s, hostNow, partner)
+        }()
+        return Text(said)
+            .font(.px(15, 700))
+            .foregroundStyle(s.fire > 0 ? Color.cream : Color(hex: "#2b1e1c"))
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.horizontal, 12).padding(.vertical, 4)
+            .background(s.fire > 0 ? Color(hex: "#c4453f") : Color(hex: "#fbf3e2"))
+            .overlay(Rectangle().strokeBorder(Color(hex: "#2b1e1c"), lineWidth: 2))
+            .opacity(said.isEmpty ? 0 : 1)
+            .allowsHitTesting(false)
+    }
+
+    private func next(_ s: Kitchen.State, _ hostNow: Double, _ partner: String) -> String {
+        if s.fire > 0 { return "FIRE! Both of you: tap to put it out" }
+        if s.chop == place.mySeat {
+            guard let b = s.board else {
+                if s.pass.count >= Kitchen.passMax { return "The pass is full. Tell \(partner)!" }
+                return s.served == 0 && s.pass.isEmpty ? "You’re chopping: tap a crate" : "Tap a crate"
+            }
+            return b.chops >= Kitchen.chops ? "No room on the pass. Tell \(partner)!" : "Chop, chop: tap the board"
+        }
+        switch Kitchen.potState(s, now: hostNow) {
+        case .empty: return s.pass.isEmpty ? "You’re cooking: wait for \(partner)’s chopping" : "Tap a plate to fill the pot"
+        case .filling:
+            if s.orders.contains(where: { Kitchen.sameDish($0.dish.needs, s.pot) }) { return "That’s an order! Tap the pot to cook it" }
+            if !s.orders.contains(where: { Kitchen.fitsDish(s.pot, $0.dish) }) { return "Nobody wants that. Bin it" }
+            return s.pass.isEmpty ? "Needs more. Ask \(partner)!" : "Keep filling it"
+        case .cooking: return "Stir! Tap, tap, tap"
+        case .done: return "Ready! Tap to serve it"
+        case .burning: return "Quick, serve it!"
+        }
+    }
+
+    private func outcome(_ r: LiveResult, _ s: Kitchen.State?) -> Text {
+        guard let s else { return say(("Shift over!", true), (" You \(r.line).", false)) }
+        let n = Kitchen.stars(s.shift, coins: s.coins)
+        let tail = s.missed + s.burnt > 0 ? " (\(s.missed) gave up, \(s.burnt) burnt.)" : ""
+        let head = ["Closing time.", "One star!", "Two stars!", "Three stars!"][n]
+        let then: String = {
+            if n == 0 { return "\n\(Kitchen.shift(s.shift).stars[0] - s.coins) more coins for a star." }
+            if n < 3 { return "\n\(Kitchen.shift(s.shift).stars[n] - s.coins) more for the next one." }
+            return s.shift < Kitchen.shifts.count ? "\nOn to \(Kitchen.shift(s.shift + 1).name)?" : "\nNobody runs a kitchen like you two."
+        }()
+        return say((head, true), (" You \(r.line).\(tail)\(then)", false))
+    }
+
+    private func hear(_ s: Kitchen.State?, _ at: Double?) {
+        guard let at, let n = s?.news, at != memory.news else { return }
+        memory.news = at
+        switch n.kind {
+        case "served":
+            toast = ("\(n.dish?.name ?? "That"), served!", now)
+            Haptics.success()
+            Chiptune.shared.game(.serve)
+        case "wrong":
+            toast = ("Nobody ordered that!", now)
+            Haptics.soft()
+            Chiptune.shared.game(.miss)
+        case "burnt":
+            Haptics.soft()
+            Chiptune.shared.game(.miss)
+        case "out":
+            toast = ("Phew. Back to work!", now)
+            Haptics.success()
+            Chiptune.shared.game(.go)
+        case "missed":
+            toast = ("Someone gave up on their \(n.dish?.name.lowercased() ?? "order")", now)
+            Haptics.soft()
+            Chiptune.shared.game(.miss)
+        default: break
+        }
     }
 
     private func note(_ side: Side, _ s: Kitchen.State?, _ hostNow: Double) -> String {
         guard let s else { return "" }
-        if side == s.chop {
-            guard let b = s.board else { return "Chopping" }
-            return b.chops >= Kitchen.chops ? "Waiting for room on the pass" : "Chopping \(VegArt.a(b.ing)) (\(b.chops)/\(Kitchen.chops))"
-        }
+        if side == s.chop { return s.board.map { $0.chops >= Kitchen.chops ? "Waiting" : "Chopping" } ?? "Chopping" }
         switch Kitchen.potState(s, now: hostNow) {
-        case .cooking: return "Cooking…"
-        case .done: return "Ready to serve!"
+        case .cooking: return "Stirring"
+        case .done: return "Serving"
         case .burning: return "It’s burning!"
-        case .filling: return "Filling the pot"
-        case .empty: return "Cooking"
+        default: return "Cooking"
         }
     }
+}
 
-    private func tickets(_ s: Kitchen.State, _ hostNow: Double) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-            ForEach(s.orders, id: \.id) { o in
-                let left = o.until - hostNow
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(o.dish.name).font(.px(15, 700)).foregroundStyle(Color.inkSoft).lineLimit(1).minimumScaleFactor(0.8)
-                    HStack(spacing: 4) { ForEach(Array(o.dish.needs.enumerated()), id: \.offset) { _, i in GlyphView(glyph: VegArt.whole(i), scale: 2.6) } }
-                    TicketBar(k: left / Kitchen.patienceMs, color: left < 12_000 ? Color(hex: "#c4453f") : left < 25_000 ? Color(hex: "#e2b359") : Color(hex: "#8a9a72"))
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .pxBox()
-            }
-            if s.orders.isEmpty {
-                Text("No orders right now. Get ahead: chop some onions.").font(.pxSmall).foregroundStyle(Color.inkSoft).padding(10).frame(maxWidth: .infinity).pxBox()
-            }
-        }
+struct ShiftStar: View {
+    let on: Bool
+    var scale: CGFloat = 2
+    var body: some View {
+        GlyphView(glyph: on ? Self.full : Self.empty, scale: scale)
     }
+    static let rows = ["...x...", "...x...", "xxxxxxx", ".xxxxx.", ".xx.xx.", ".x...x."]
+    static let full = Glyph(rows, ["x": "#f3c04f"])
+    static let empty = Glyph(rows, ["x": "#6d5a50"])
+}
 
-    private func pass(_ s: Kitchen.State, _ live: Bool, chopper: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("The pass \(chopper ? "(\(place.theirName) takes from here)" : "(tap one to put it in the pot)") · \(s.pass.count)/\(Kitchen.passMax)").font(.pxSmall).foregroundStyle(Color.paper.opacity(0.85))
-            HStack(spacing: 10) {
-                ForEach(0..<Kitchen.passMax, id: \.self) { k in
-                    let ing = k < s.pass.count ? s.pass[k] : nil
-                    let can = !chopper && live && ing != nil && s.cookStart == nil && s.pot.count < Kitchen.potMax
-                    Button {
-                        Haptics.tap()
-                        Chiptune.shared.game(.plop)
-                        session.act(.add(k))
-                    } label: {
-                        ZStack {
-                            (ing != nil ? Color(hex: "#efe3cb") : Color.paper.opacity(0.12))
-                            if let ing { GlyphView(glyph: VegArt.chopped(ing), scale: 4) }
-                        }
-                        .frame(height: 60)
-                        .overlay(Rectangle().strokeBorder(Color(hex: "#1b1411"), lineWidth: 3))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!can)
-                    .accessibilityLabel(ing.map { "Put the chopped \($0.name.lowercased()) in the pot" } ?? "Empty spot on the pass")
-                }
-            }
-        }
-    }
-
-    private func chopStation(_ s: Kitchen.State, _ live: Bool) -> some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 6) {
-                ForEach(Kitchen.Ing.allCases, id: \.self) { ing in
-                    Button {
-                        Haptics.tap()
-                        Chiptune.shared.game(.pick)
-                        session.act(.take(ing))
-                    } label: {
-                        VStack(spacing: 2) {
-                            GlyphView(glyph: VegArt.whole(ing), scale: 3.4)
-                            Text(ing.name).font(.px(11, 700)).foregroundStyle(Color.inkSoft).lineLimit(1).minimumScaleFactor(0.7)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                        .pxBox()
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!live || s.board != nil)
-                    .opacity(!live || s.board != nil ? 0.6 : 1)
-                    .accessibilityLabel("Take \(VegArt.a(ing)) from the crate")
-                }
-            }
-            PressPad(enabled: live && s.board != nil, onPress: {
-                guard let b = s.board, b.chops < Kitchen.chops else { return }
-                UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.7)
-                Chiptune.shared.game(.chop)
-                session.act(.chop)
-            }) {
-                VStack(spacing: 8) {
-                    if let b = s.board {
-                        GlyphView(glyph: b.chops >= Kitchen.chops ? VegArt.chopped(b.ing) : VegArt.whole(b.ing), scale: 7).rotationEffect(.degrees(Double(b.chops * 8 - 12)))
-                        Text(b.chops >= Kitchen.chops ? "Chopped! Waiting for room on the pass" : "CHOP! \(b.chops)/\(Kitchen.chops)").font(.px(18, 700))
-                    } else {
-                        Text("Take something from a crate").font(.px(18, 700)).opacity(0.8)
-                    }
-                }
-                .foregroundStyle(Color(hex: "#2b1e1c"))
-                .frame(maxWidth: .infinity)
-                .frame(height: 150)
-                .background(Color(hex: "#c89a5c"))
-                .overlay(alignment: .bottom) { Color(hex: "#a87a44").frame(height: 6) }
-                .overlay(Rectangle().strokeBorder(Color(hex: "#1b1411"), lineWidth: 4))
-            }
-            .accessibilityLabel("Chop")
+/// the ten shifts, on the poster: the stars you've had on each, and the one you'll start on
+private struct ShiftPicker: View {
+    let start: KitchenStart
+    var body: some View {
+        let on = start.shift, info = Kitchen.shift(on)
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Tap the board to chop.").font(.pxSmall).foregroundStyle(Color.paper.opacity(0.8))
+                Text("Shift \(on): \(info.name)").font(.px(16, 700)).foregroundStyle(Color.inkSoft).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
-                if s.board != nil { Button("Put it back") { session.act(.toss) }.buttonStyle(.px(.paper, small: true)).disabled(!live) }
+                Text("\(start.place.bests.shifts.values.reduce(0, +)) of 30").font(.px(13, 700)).foregroundStyle(Color.muted)
+                ShiftStar(on: true)
             }
-            pass(s, live, chopper: true)
+            ScrollViewReader { scroller in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(1...Kitchen.shifts.count, id: \.self) { n in
+                            let open = start.isOpen(n), have = start.place.bests.shifts[n] ?? 0
+                            Button {
+                                Haptics.select()
+                                start.picked = n
+                            } label: {
+                                VStack(spacing: 4) {
+                                    if open { Text("\(n)").font(.px(17, 700)).foregroundStyle(Color.inkSoft) } else { GlyphView(glyph: Icons.lock, scale: 1.8).frame(height: 20) }
+                                    HStack(spacing: 1) { ForEach(0..<3, id: \.self) { k in ShiftStar(on: k < have, scale: 1.3) } }
+                                }
+                                .frame(width: 48, height: 46)
+                                .background(n == on ? Color(hex: "#fff1dc") : open ? Color.paperHi : Color.paper2)
+                                .overlay(Rectangle().strokeBorder(n == on ? Color.terracotta : Color.ink.opacity(open ? 0.8 : 0.3), lineWidth: n == on ? 3 : 2))
+                            }
+                            .buttonStyle(.press)
+                            .disabled(!open)
+                            .id(n)
+                            .accessibilityLabel("Shift \(n), \(Kitchen.shift(n).name). \(open ? "\(have) of 3 stars" : "Locked")")
+                            .accessibilityAddTraits(n == on ? .isSelected : [])
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .onAppear { scroller.scrollTo(on, anchor: .center) }
+            }
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .pxBox()
+    }
+}
+
+/// says where each finger lands, the moment it does (a tap gesture waits for it to lift)
+struct TapPad: UIViewRepresentable {
+    let onDown: (CGPoint) -> Void
+
+    final class Pad: UIView {
+        var onDown: (CGPoint) -> Void = { _ in }
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { touches.forEach { onDown($0.location(in: self)) } }
     }
 
-    private func cookStation(_ s: Kitchen.State, _ live: Bool, _ hostNow: Double) -> some View {
-        let pot = Kitchen.potState(s, now: hostNow)
-        return VStack(spacing: 14) {
-            pass(s, live, chopper: false)
-            VStack(spacing: 10) {
-                Text("The pot · \(s.pot.count)/\(Kitchen.potMax)").font(.pxSmall).foregroundStyle(Color.paper.opacity(0.85))
-                ZStack {
-                    Color(hex: "#4a4548")
-                    VStack(spacing: 0) {
-                        Spacer()
-                        Color(hex: "#343033").frame(height: 8)
-                    }
-                    HStack(spacing: 6) { ForEach(Array(s.pot.enumerated()), id: \.offset) { _, i in GlyphView(glyph: VegArt.chopped(i), scale: 4) } }
-                }
-                .frame(width: 220, height: 92)
-                .overlay(Rectangle().strokeBorder(Color(hex: "#1b1411"), lineWidth: 3))
-                .overlay(alignment: .top) {
-                    if pot == .cooking || pot == .done || pot == .burning {
-                        GlyphView(glyph: pot == .burning ? VegArt.flame : VegArt.steam, scale: 4).modifier(Blink(on: pot == .burning)).offset(y: -30)
-                    }
-                }
-                .padding(.top, 24)
-                if pot == .cooking, let c = s.cookStart { TicketBar(k: (hostNow - c) / Kitchen.cookMs, color: Color(hex: "#e2b359"), height: 10).frame(width: 220) }
-                HStack(spacing: 10) {
-                    Button("Cook") {
-                        Haptics.tap()
-                        Chiptune.shared.game(.cook)
-                        session.act(.cook)
-                    }
-                    .buttonStyle(.px(.sage))
-                    .disabled(!live || pot != .filling)
-                    Button("Serve") {
-                        Haptics.tap()
-                        session.act(.serve)
-                    }
-                    .buttonStyle(.px(.terracotta))
-                    .disabled(!live || (pot != .done && pot != .burning))
-                    Button("Bin it") { session.act(.bin) }
-                        .buttonStyle(.px(.paper))
-                        .disabled(!live || pot == .empty)
-                }
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity)
-            .background(Color(hex: "#2b2224"))
-            .overlay(Rectangle().strokeBorder(pot == .burning ? Color(hex: "#c4453f") : Color(hex: "#1b1411"), lineWidth: 4))
-        }
+    func makeUIView(context: Context) -> Pad {
+        let v = Pad()
+        v.isMultipleTouchEnabled = true
+        v.backgroundColor = .clear
+        return v
     }
+    func updateUIView(_ v: Pad, context: Context) { v.onDown = onDown }
 }

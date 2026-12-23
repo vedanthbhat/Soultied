@@ -37,9 +37,37 @@ of them, so 2.2 is about that:
   app (`ios.yml`, `testflight.yml`), which could have sent the wrong app to testers. `ios/App/App/Assets.xcassets` stays:
   the app's icons are made there.
 
+## Also in 2.2 (23 Dec, after the first push): talking, Kitchen Rush, the table
+
+- **Chat** (`Chat.swift`, `ChatViews.swift`; the website's `together/chat.ts`, `ChatDock.tsx`). A button between your
+  names on Home and in the turn-by-turn games; what they said shows as a bubble over the couch until it's read. A day's
+  messages are one document (`meta/chat-YYYY-MM-DD`, UTC), so it costs few reads; `meta/chat` has the last thing each of
+  you said and what's been seen. Notifications: `functions/push.js` kind `chat`, which also comes through at night, but
+  silently. **The website's is off in real places** (`CHAT_ON_WEB` in `chat.ts`): turn it on the day 2.2 is on the App
+  Store, since a 2.1 iPhone has nowhere to answer. No rules change was needed (`meta/*` is open to the two of you).
+- **Widgets.** New: Their words (home and lock screen), and their doodle on the lock screen. The lock screen had widgets
+  all along (fire, countdown, mood, their time) and nobody knew, so `WidgetsPage.swift` shows them and how to add one,
+  from Us and once on Home. A notification now wakes the app so widgets update straight away (`UIBackgroundModes`).
+  Redrawn: each is now a small scene from your place (`SoultiedCore/Pixel/WidgetArt.swift`): the two of you by the fire,
+  a plane between your two houses, their sky at their hour, your person with their mood or their last words, a voice note
+  on tape. The app leaves the widgets both looks and the room's couch, rug and pet (`WidgetShare.Us`); without them the
+  couch is empty. Lock screen pictures are drawn in white only, because iOS tints them.
+- **House rules are gone.** New games never have one. The engines still play by a `rule` in a game an older app (2.1)
+  started; take those branches out once nobody's on 2.1.
+- **Kitchen Rush, remade.** `Kitchen.swift` and `games/kitchen.ts`: ten shifts with stars (`meta/bests` `shifts`), coins,
+  tips and streaks, stirring, and a fire you put out together. `KitchenArt.swift` draws the whole kitchen as one picture;
+  you tap the things in it. Three new dishes, which a 2.1 partner can't see (they start at shift 4).
+- **Real music in the games** (iPhone only). `src/music/games.json` lists a public-domain loop for each game, nearly all
+  by Komiku; `scripts/game-audio.mjs` makes them ready in the site's build; `GameMusic.swift` fetches each once and plays
+  it. `LiveFrame(heat:hush:)` is how a game says it's tense or should be quiet: some loops have an intense version in step
+  with the calm one, the rest speed up a little. `GameTracks.swift` must match the list (there's a test). The app is
+  silent in games until the site with these files is live. The old made-up tunes are gone.
+- **The turn-by-turn games** (`GameFrame`) are played on the coffee table: your own room and the two of you on the couch
+  over the board, your names under whoever's sitting there. Chess pieces glide.
+
 ## Tested
 
-- Core: 140 tests on Linux, 9 of them new (`FirstWeekTests`). `tied-check`, `trap-check` and `trust-check`: every floor,
+- Core: 145 tests on Linux (new: `FirstWeekTests`, `ChatTests`, Kitchen Rush's shifts and fire). `tied-check`, `trap-check` and `trust-check`: every floor,
   course and level can be finished.
 - Rules: 17 checks against the Firestore emulator, today's app version included.
 - Website: `tsc`, the build, and `/seat/` on an iPhone and a desktop.

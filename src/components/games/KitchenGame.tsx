@@ -9,15 +9,20 @@ import {
   INGS,
   KITCHEN,
   PASS_MAX,
-  PATIENCE_MS,
   POT_MAX,
   SHIFT_MS,
+  SHIFTS,
+  cleanStars,
+  newestShift,
+  shiftOf,
+  starsFor,
   potState,
   type Ing,
   type KitchenAct,
   type KitchenState,
 } from '../../games/kitchen';
 import type { Seat } from '../../games/types';
+import { useSharedDoc } from '../../together/useSharedDoc';
 import { sfx, tone } from '../../escape/sfx';
 import { LiveFrame, useNow } from './LiveFrame';
 import { Sprite } from './Pixel';
@@ -77,8 +82,26 @@ const Bar: React.FC<{ k: number; col: string; h?: number }> = ({ k, col, h = 8 }
 
 const PAPER: React.CSSProperties = { color: 'var(--ink-soft)' };
 
+/** the stars the two of you have (meta/bests `shifts`; the rest of that document is the couples board's) */
+const normalizeStars = (raw: unknown) => ({ shifts: cleanStars((raw as { shifts?: unknown } | null)?.shifts) });
+const noStars = () => normalizeStars(null);
+
+const STAR = ['...x...', '...x...', 'xxxxxxx', '.xxxxx.', '.xx.xx.', '.x...x.'];
+const Stars: React.FC<{ n: number; scale?: number }> = ({ n, scale = 2 }) => (
+  <span className="inline-flex gap-1" aria-label={`${n} of 3 stars`}>
+    {[0, 1, 2].map((k) => (
+      <Sprite key={k} rows={STAR} pal={{ x: k < n ? '#f3c04f' : '#a8957f' }} scale={scale} />
+    ))}
+  </span>
+);
+
 export const KitchenGame: React.FC<{ onBack: () => void }> = ({ onBack }) => {
-  const game = useLiveGame<KitchenState, KitchenAct>('kitchen', KITCHEN);
+  // which shift a game you start is on: the one you picked, or the newest that's open
+  const stars = useSharedDoc('bests', normalizeStars, noStars);
+  const newest = newestShift(stars.doc.shifts);
+  const [picked, setPicked] = useState<number | null>(null);
+  const shift = picked && (picked <= newest || stars.mode === 'demo') ? picked : newest;
+  const game = useLiveGame<KitchenState, KitchenAct>('kitchen', KITCHEN, String(shift));
   const { state: s, mySeat, partner, act, stage, clock } = game;
   const now = useNow(stage === 'play' || stage === 'count', 100);
   // the times in the game are by the host's clock: this screen's "now", on the host's terms
@@ -86,6 +109,21 @@ export const KitchenGame: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const live = stage === 'play' && !!s && !s.over && hostNow < s.endsAt;
   const chopper = s ? s.roles.chop === mySeat : false;
   const pot = s ? potState(s, hostNow) : 'empty';
+  // (a game an older iPhone app is keeping has no coins, shifts or fires)
+  const fire = s?.fire || 0;
+  const coins = s?.coins || 0;
+  const have = s ? starsFor(s.shift, coins) : 0;
+
+  // over: keep the stars (either screen may), and on to the next shift
+  const over = !!s?.over;
+  const overRef = useRef(false);
+  useEffect(() => {
+    if (over && !overRef.current && s?.shift) {
+      if (have > (stars.doc.shifts[String(s.shift)] || 0) && stars.mode === 'cloud' && stars.ready) stars.write({ shifts: { [String(s.shift)]: have } });
+      setPicked(have > 0 ? Math.min(s.shift + 1, SHIFTS.length) : s.shift);
+    }
+    overRef.current = over;
+  }, [over, s?.shift, have, stars]);
 
   // little sounds and a word about what just happened
   const [toast, setToast] = useState<string | null>(null);
@@ -96,19 +134,19 @@ export const KitchenGame: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     if (n && n.at !== seen.current.news && seen.current.news !== 0) {
       if (n.kind === 'served') {
         [660, 880, 1320].forEach((f, i) => tone(f, 0.09, i * 0.07, 'triangle', 0.05));
-        setToast(`${DISHES[n.dish!].name}, served!`);
+        setToast(`${DISHES[n.dish!].name}, served!${n.coins ? ` +${n.coins}` : ''}`);
       } else if (n.kind === 'wrong') {
         sfx.wrong();
         setToast('That’s not on any ticket. Into the bin it goes.');
       } else if (n.kind === 'burnt') {
         sfx.wrong();
-        setToast('Burnt! The pot was left on too long.');
+        setToast('Fire! Both of you: put it out.');
       } else if (n.kind === 'missed') {
         tone(220, 0.2, 0, 'triangle', 0.05);
         setToast(`A customer gave up on their ${DISHES[n.dish!].name.toLowerCase()}.`);
-      } else if (n.kind === 'swap') {
-        [523, 659, 523, 659].forEach((f, i) => tone(f, 0.08, i * 0.09, 'square', 0.04));
-        setToast(s.roles.chop === mySeat ? 'Switch! You’re chopping now.' : 'Switch! You’re cooking now.');
+      } else if (n.kind === 'out') {
+        [523, 659, 784].forEach((f, i) => tone(f, 0.08, i * 0.08, 'triangle', 0.05));
+        setToast('Phew. Back to work!');
       }
     }
     seen.current.news = n?.at || seen.current.news || 1;
@@ -158,13 +196,13 @@ export const KitchenGame: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         const left = o.until - hostNow;
         return (
           <div key={o.id} className="px-box px-pop px-3 py-2 flex flex-col gap-2" style={PAPER}>
-            <div className="font-bold leading-tight">{DISHES[o.dish].name}</div>
+            <div className="font-bold leading-tight">{DISHES[o.dish]?.name}</div>
             <div className="flex gap-1.5">
               {DISHES[o.dish].needs.map((i, k) => (
                 <Veg key={k} ing={i} scale={3} />
               ))}
             </div>
-            <Bar k={left / PATIENCE_MS} col={left < 12_000 ? '#c4453f' : left < 25_000 ? '#e2b359' : '#8a9a72'} />
+            <Bar k={left / (o.until - o.at)} col={left < (o.until - o.at) * 0.25 ? '#c4453f' : left < (o.until - o.at) * 0.55 ? '#e2b359' : '#8a9a72'} />
           </div>
         );
       })}
@@ -185,7 +223,7 @@ export const KitchenGame: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       <div className="grid grid-cols-4 gap-3">
         {[...Array(PASS_MAX).keys()].map((k) => {
           const ing = s?.pass[k];
-          const can = !chopper && live && !!ing && s!.cookStart === null && s!.pot.length < POT_MAX;
+          const can = !chopper && live && !fire && !!ing && s!.cookStart === null && s!.pot.length < POT_MAX;
           return (
             <button
               key={k}
@@ -276,8 +314,11 @@ export const KitchenGame: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         </div>
         {pot === 'cooking' && s?.cookStart != null && <Bar k={(hostNow - s.cookStart) / COOK_MS} col="#e2b359" h={10} />}
         <div className="flex gap-3 flex-wrap justify-center">
-          <button type="button" className="px-btn px-btn--sage" disabled={!live || pot !== 'filling'} onClick={() => send({ t: 'cook' })}>
+          <button type="button" className="px-btn px-btn--sage" disabled={!live || !!fire || pot !== 'filling'} onClick={() => send({ t: 'cook' })}>
             Cook
+          </button>
+          <button type="button" className="px-btn px-btn--paper" disabled={!live || pot !== 'cooking'} onClick={() => send({ t: 'stir' })}>
+            Stir
           </button>
           <button type="button" className={`px-btn ${pot === 'done' || pot === 'burning' ? 'px-pulse' : ''}`} disabled={!live || (pot !== 'done' && pot !== 'burning')} onClick={() => send({ t: 'serve' })}>
             Serve
@@ -290,6 +331,27 @@ export const KitchenGame: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     </div>
   );
 
+  /* ---------- a kitchen fire: both of you ---------- */
+  const blaze = fire > 0 && (
+    <button
+      type="button"
+      className="border-0 flex flex-col items-center gap-2 w-full py-4 select-none"
+      style={{ background: '#c4453f', color: '#fff4e2', boxShadow: '0 0 0 4px #1b1411', cursor: 'pointer', touchAction: 'manipulation' }}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        tone(180 + fire * 20, 0.05, 0, 'triangle', 0.05);
+        send({ t: 'douse' });
+      }}
+    >
+      <span className="flex gap-3 game-blink" aria-hidden>
+        {[0, 1, 2].map((k) => (
+          <Sprite key={k} rows={FLAME} pal={FLAME_PAL} scale={4} />
+        ))}
+      </span>
+      <strong className="text-xl">FIRE! Both of you: tap to put it out ({fire})</strong>
+    </button>
+  );
+
   const role = s ? (chopper ? `You’re chopping. ${partner}’s cooking.` : `You’re cooking. ${partner}’s chopping.`) : '';
   const left = s ? (hostNow < s.startAt ? SHIFT_MS : s.endsAt - hostNow) : SHIFT_MS;
 
@@ -300,30 +362,58 @@ export const KitchenGame: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       game={game as unknown as LiveGame<unknown, unknown>}
       howTo={
         <>
-          One of you chops, the other cooks. Chop what the tickets need, put it in the pot, cook it and serve it before the ticket runs out. Ninety seconds, on the same side.
+          One of you chops, the other cooks. Chop what the tickets need, put it in the pot, stir it and serve it before the customer gives up. Leave the pot on too long and it catches fire. Make enough in ninety seconds for a star, and the next shift opens.
         </>
       }
       playing={
         <>
-          <strong>{role}</strong> Served {s?.served || 0} · {secs(left)} left
+          <strong>{role}</strong> {coins} coins{have < 3 && s?.shift ? ` of ${shiftOf(s.shift).stars[have]}` : ''} · {secs(left)} left <Stars n={have} />{(s?.streak || 0) > 1 ? ` · ${s!.streak} in a row!` : ''}
         </>
       }
       outcome={(r) => (
         <>
-          <strong>Shift over!</strong> You {r.line}.{s && (s.missed || s.burnt) ? ` (${s.missed} gave up, ${s.burnt} burnt.)` : ''}
+          <strong>{['Closing time.', 'One star!', 'Two stars!', 'Three stars!'][have]}</strong> You {r.line}.{s && (s.missed || s.burnt) ? ` (${s.missed} gave up, ${s.burnt} burnt.)` : ''}
         </>
       )}
       coop={{ active: null, note }}
       poster={
-        <div className="flex justify-center gap-3 py-6">
-          {INGS.map((i) => (
-            <Veg key={i} ing={i} scale={8} />
-          ))}
+        <div className="flex flex-col gap-4 py-4">
+          <div className="flex justify-center gap-3 py-2">
+            {INGS.map((i) => (
+              <Veg key={i} ing={i} scale={8} />
+            ))}
+          </div>
+          <div className="px-box px-4 py-3 flex flex-col gap-2" style={PAPER}>
+            <strong>
+              Shift {shift}: {shiftOf(shift).name}
+            </strong>
+            <div className="flex gap-2 flex-wrap">
+              {SHIFTS.map((x, i) => {
+                const n = i + 1;
+                const open = n <= newest || stars.mode === 'demo';
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    className={`px-btn px-btn--small ${n === shift ? '' : 'px-btn--paper'} flex flex-col items-center gap-1`}
+                    disabled={!open}
+                    aria-pressed={n === shift}
+                    aria-label={`Shift ${n}, ${x.name}${open ? '' : ', locked'}`}
+                    onClick={() => setPicked(n)}
+                  >
+                    {n}
+                    <Stars n={stars.doc.shifts[String(n)] || 0} scale={1.4} />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       }
       width={860}
     >
       <div className="flex flex-col items-center gap-4 relative h-full overflow-y-auto pb-2">
+        {blaze}
         {tickets}
         {station}
         {toast && (

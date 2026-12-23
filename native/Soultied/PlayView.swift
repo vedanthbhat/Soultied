@@ -19,6 +19,8 @@ struct PlayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 DarkHeading(title: "Play", sub: "Games for two, and the rooms behind the dark door")
+                    // (the games' music, ready before you pick one: GameMusic.swift)
+                    .task { GameTrackShelf.fill() }
                 // (your person asking to go on the couples board comes first; otherwise the board waits at the end)
                 let asked = place.rankStage == .askedMe
                 if asked { RanksCard(place: place) { ranking = true }.popIn() }

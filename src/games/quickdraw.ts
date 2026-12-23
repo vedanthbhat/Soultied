@@ -30,7 +30,7 @@ export interface QuickState {
   /** what happened last round */
   last: { winner: Seat | null; taps: Partial<Record<Seat, QuickTap>> } | null;
   winner: Seat | null;
-  /** the house rule (houseRules.ts): 'fake', 'fuse' or 'five' */
+  /** a house rule, in a game an older iPhone app started (new games don't have them): 'fake', 'fuse' or 'five' */
   rule?: string;
   /** Fake-outs: when the lantern flickers this round, before it really lights (0: it doesn't) */
   fakeAt?: number;

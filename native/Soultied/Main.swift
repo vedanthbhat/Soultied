@@ -27,7 +27,7 @@ enum AppTab: String, CaseIterable, Identifiable {
 
 /// what the room can open as a sheet (sideways, or from a tap on the couch)
 enum RoomSheet: String, Identifiable {
-    case me, them, invite, letters, wall, decor, play, us, music, watch, pet
+    case me, them, invite, letters, wall, decor, play, us, music, watch, pet, chat
     /// the decor catalogue, open at the pet (choosing a different one, or naming it)
     case petDecor
     /// the wall, open at the doodle pad, the photos, the voice notes or the memories (a tap on a home-screen widget)
@@ -37,7 +37,7 @@ enum RoomSheet: String, Identifiable {
     var isMenu: Bool {
         switch self {
         case .me, .them, .invite, .decor, .music, .pet, .petDecor, .countdown: true
-        case .letters, .wall, .play, .us, .watch, .doodle, .photos, .voices, .memories: false
+        case .letters, .wall, .play, .us, .watch, .chat, .doodle, .photos, .voices, .memories: false
         }
     }
 }
@@ -94,7 +94,7 @@ struct MainView: View {
                 ZStack {
                     HomeView(place: place, paused: tab != .home || sheet != nil || card.content != nil || game != nil || roomSideways, listening: tab == .home && game == nil && !escape && !roomSideways, go: go, onRoom: { open($0, sheet: false) }, invite: { sheet = .invite }, openGame: { k in
                         if place.canPlay(k) { game = k } else { PlusGate.shared.show(.game(k.info.name)) }
-                    })
+                    }, chat: { sheet = .chat })
                         .opacity(tab == .home ? 1 : 0)
                         .allowsHitTesting(tab == .home)
                     if tab == .letters { LettersView(place: place, start: lettersStart) }
@@ -210,6 +210,7 @@ struct MainView: View {
         case .countdown: sheet = .countdown
         case .voices: sheet = .voices
         case .memories: sheet = .memories
+        case .chat: sheet = .chat
         }
     }
 
@@ -241,6 +242,9 @@ struct MainView: View {
         case "watch": tab = .watch
         case "wall": sheet = .wall
         case "pet": sheet = .pet
+        case "chat":
+            tab = .home
+            sheet = .chat
         // your person's seat is still empty (functions/seat.js): the invite
         case "invite":
             tab = .home
@@ -308,6 +312,7 @@ struct MainView: View {
         case .me: MeSheet(place: place, onLook: { card.close(); go(.us) })
         case .them: ThemSheet(place: place)
         case .letters: LettersView(place: place, start: .today)
+        case .chat: ChatView(place: place)
         case .wall: WallView(place: place)
         case .doodle: WallView(place: place, start: .doodle)
         case .countdown: VisitSheet(place: place)

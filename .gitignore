@@ -11,6 +11,7 @@ coverage/
 # copied in by scripts/ios-assets.mjs
 ios-web/fonts
 /public/audio/shelf/
+/public/audio/games/
 
 # Python byte-code
 __pycache__/

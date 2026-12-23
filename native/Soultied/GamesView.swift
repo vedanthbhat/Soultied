@@ -79,9 +79,34 @@ enum GameArt {
 }
 
 /// the dark, warm backdrop every game screen sits on
+/// the coffee table the games are played on: dark planks, lit from the top
 struct GameBackdrop: View {
     var body: some View {
-        RadialGradient(colors: [Color(hex: "#3a2b25"), Color(hex: "#1b1411")], center: .top, startRadius: 10, endRadius: 700).ignoresSafeArea()
+        Canvas { ctx, size in
+            let u: CGFloat = 3, plank: CGFloat = 54
+            var y: CGFloat = 0
+            var n = 0
+            while y < size.height {
+                let shade = ["#4b3022", "#462c1f", "#4f3324"][n % 3]
+                ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: plank)), with: .color(Color(hex: shade)))
+                ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: u)), with: .color(Color(hex: "#5f4030")))
+                ctx.fill(Path(CGRect(x: 0, y: y + plank - u, width: size.width, height: u)), with: .color(Color(hex: "#2c1a12")))
+                // the grain, and where one board ends and the next begins
+                for k in 0..<7 {
+                    let r = hash(Double(n * 13 + k)), q = hash(Double(n * 29 + k * 7))
+                    let x = (CGFloat(r) * size.width / u).rounded() * u, w = (CGFloat(20 + q * 60) / u).rounded() * u
+                    ctx.fill(Path(CGRect(x: x, y: y + u * CGFloat(3 + k * 2), width: w, height: u)), with: .color(Color(hex: "#3d261b").opacity(0.7)))
+                }
+                let joint = (CGFloat(hash(Double(n) * 5.3)) * size.width / u).rounded() * u
+                ctx.fill(Path(CGRect(x: joint, y: y, width: u, height: plank)), with: .color(Color(hex: "#2c1a12")))
+                y += plank
+                n += 1
+            }
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
+                Gradient(colors: [Color(hex: "#ffb36b").opacity(0.14), .clear, Color.black.opacity(0.35)]),
+                startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+        }
+        .ignoresSafeArea()
     }
 }
 
@@ -164,38 +189,39 @@ struct GameFrame<Board: View, Actions: View>: View {
 
     /// when you won, while you were watching (a little confetti)
     @State private var cheer: Date? = nil
+    @State private var chat = false
+    @Environment(\.displayScale) private var displayScale
+    /// on FaceTime its window takes the top corner, so the room makes way for it (CallWatch.swift)
+    @Environment(\.callSlot) private var call
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                HStack(spacing: 8) {
-                    Button("← All games") { dismiss() }.buttonStyle(.px(.paper, small: true))
-                    MusicToggle()
-                    Spacer()
-                    Text(kind.info.name).font(.px(24, 700)).foregroundStyle(Color.paper).lineLimit(1).minimumScaleFactor(0.7)
+        GeometryReader { g in
+            ScrollView {
+                VStack(spacing: 14) {
+                    if call == nil { couch(g) } else { callHeader }
+                    VStack(spacing: 14) {
+                        status
+                            .foregroundStyle(Color.inkSoft)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                            .pxBox()
+                            .animation(nil, value: match?.seq)
+                        board()
+                            .overlay { if let c = cheer { Confetti().id(c).allowsHitTesting(false) } }
+                        HStack(spacing: 12) { actions() }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 40)
                 }
-                HStack(spacing: 14) {
-                    PlayerChip(place: place, side: place.mySeat, match: match, marker: marker?(place.mySeat))
-                    PlayerChip(place: place, side: place.mySeat.other, match: match, marker: marker?(place.mySeat.other))
-                }
-                .padding(.horizontal, 4)
-                .padding(.vertical, 4)
-                status
-                    .foregroundStyle(Color.inkSoft)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .pxBox()
-                    .animation(nil, value: match?.seq)
-                board()
-                    .overlay { if let c = cheer { Confetti().id(c).allowsHitTesting(false) } }
-                HStack(spacing: 12) { actions() }
             }
-            .padding(16)
-            .padding(.bottom, 40)
+            .ignoresSafeArea(edges: call == nil ? .top : [])
         }
         .background(GameBackdrop())
+        .sheet(isPresented: $chat) {
+            ChatView(place: place).presentationDragIndicator(.visible).presentationBackground(Color.paper)
+        }
         .onChange(of: match?.seq) { _, _ in
             guard let m = match else { return }
             if m.status == .over {
@@ -214,6 +240,75 @@ struct GameFrame<Board: View, Actions: View>: View {
                 Chiptune.shared.game(.move)
             }
         }
+    }
+
+    /// your own room, with the two of you on the couch, at the far side of the table; your names along its edge,
+    /// each under whoever's sitting there
+    private func couch(_ g: GeometryProxy) -> some View {
+        let h = RoomCrop.table.viewHeight(width: g.size.width, displayScale: displayScale)
+        return VStack(spacing: 0) {
+            RoomScene(place: place, couchOnly: true, crop: .table)
+                .allowsHitTesting(false)
+                .frame(height: h)
+                .overlay(alignment: .top) { LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom).frame(height: h * 0.6).allowsHitTesting(false) }
+                .overlay(alignment: .top) {
+                    HStack(spacing: 8) {
+                        Button("← All games") { dismiss() }.buttonStyle(.px(.paper, small: true))
+                        MusicToggle()
+                        Spacer(minLength: 0)
+                        if place.partnerHere { chatButton }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, max(g.safeAreaInsets.top, 20) + 4)
+                }
+            // the table's edge
+            VStack(spacing: 0) {
+                Rectangle().fill(Color(hex: "#2c1a12")).frame(height: 3)
+                Rectangle().fill(Color(hex: "#8a5a3c")).frame(height: 6)
+                Rectangle().fill(Color(hex: "#5f3d2a")).frame(height: 3)
+            }
+            HStack(spacing: 14) {
+                PlayerChip(place: place, side: .a, match: match, marker: marker?(.a))
+                PlayerChip(place: place, side: .b, match: match, marker: marker?(.b))
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+        }
+    }
+
+    private var callHeader: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 8) {
+                Button("← All games") { dismiss() }.buttonStyle(.px(.paper, small: true))
+                MusicToggle()
+                Spacer()
+                Text(kind.info.name).font(.px(24, 700)).foregroundStyle(Color.paper).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            HStack(spacing: 14) {
+                PlayerChip(place: place, side: .a, match: match, marker: marker?(.a))
+                PlayerChip(place: place, side: .b, match: match, marker: marker?(.b))
+            }
+            .padding(4)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 16)
+    }
+
+    /// say something about that move
+    private var chatButton: some View {
+        Button {
+            Haptics.tap()
+            chat = true
+        } label: {
+            GlyphView(glyph: ChatArt.bubble, scale: 2)
+                .frame(width: 38, height: 30)
+                .pxBox()
+                .overlay(alignment: .topTrailing) {
+                    if !place.chatUnread.isEmpty { Rectangle().fill(Color.thread).frame(width: 9, height: 9).beat(every: 1.4, amount: 0.35).offset(x: 3, y: -4) }
+                }
+        }
+        .buttonStyle(.press)
+        .accessibilityLabel(place.chatUnread.isEmpty ? "Chat with \(place.theirName)" : "Chat. \(place.theirName) said something.")
     }
 
     private func celebrate() {
