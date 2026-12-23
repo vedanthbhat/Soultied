@@ -15,7 +15,9 @@ extension Icons {
 
 /// records one voice note at a time
 @MainActor final class VoiceRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
-    @Published var recording = false
+    @Published var recording = false { didSet { Self.busy = recording } }
+    /// one's being recorded in the app right now
+    private(set) static var busy = false
     @Published var elapsed = 0.0
     @Published var live: [Double] = []
     @Published var draft: (data: Data, secs: Double, levels: [Double])?
@@ -25,6 +27,15 @@ extension Icons {
     private var levels: [Double] = []
     private var before: AVAudioSession.Category?
     private let url = FileManager.default.temporaryDirectory.appendingPathComponent("soultied-voice.m4a")
+
+    /// AAC, small enough that a minute of it fits in one document
+    static let settings: [String: Any] = [
+        AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+        AVSampleRateKey: 22050,
+        AVNumberOfChannelsKey: 1,
+        AVEncoderBitRateKey: 32000,
+        AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue,
+    ]
 
     func start() async {
         said = nil
@@ -38,13 +49,7 @@ extension Icons {
         do {
             try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
             try session.setActive(true)
-            let r = try AVAudioRecorder(url: url, settings: [
-                AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
-                AVSampleRateKey: 22050,
-                AVNumberOfChannelsKey: 1,
-                AVEncoderBitRateKey: 32000,
-                AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue,
-            ])
+            let r = try AVAudioRecorder(url: url, settings: Self.settings)
             r.delegate = self
             r.isMeteringEnabled = true
             guard r.record(forDuration: VOICE_MAX_SECS) else { throw CocoaError(.fileWriteUnknown) }
@@ -101,7 +106,9 @@ extension Icons {
 
 /// plays one voice note at a time
 @MainActor final class VoicePlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
-    @Published var playing: String?
+    @Published var playing: String? { didSet { Self.busy = playing != nil } }
+    /// one's being played in the app right now (it carries on if you leave: VoiceAway)
+    private(set) static var busy = false
     @Published var at = 0.0
     private var player: AVAudioPlayer?
     private var timer: Timer?
@@ -166,6 +173,7 @@ struct VoicesPanel: View {
     @StateObject private var rec = VoiceRecorder()
     @StateObject private var player = VoicePlayer()
     @State private var tooBig = false
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         let shown = place.voices.filter { !$0.gone }
@@ -183,7 +191,11 @@ struct VoicesPanel: View {
                 _ = player.toggle(v.id, Data(base64Encoded: v.audio))
             }
             playFromWidget()
+            recordFromWidget()
         }
+        .onChange(of: WidgetLink.shared.record) { _, _ in recordFromWidget() }
+        // (the microphone never stays on because you left the app: what you'd said so far is kept to send)
+        .onChange(of: phase) { _, p in if p == .background, rec.recording { rec.stop() } }
         // (the notes may still be on their way when a tap on the widget opens this)
         .onChange(of: place.voices.count) { _, _ in playFromWidget() }
     }
@@ -194,6 +206,14 @@ struct VoicesPanel: View {
               let v = place.voices.first(where: { !$0.gone && $0.by != place.me }) else { return }
         WidgetLink.shared.playVoice = false
         if player.toggle(v.id, Data(base64Encoded: v.audio)), v.heard[place.me] == nil { place.heardVoice(v.id) }
+    }
+
+    /// the widget's record button opened this: straight to it
+    private func recordFromWidget() {
+        guard WidgetLink.shared.record else { return }
+        WidgetLink.shared.record = false
+        player.stop()
+        if !rec.recording { Task { await rec.start() } }
     }
 
     private var recorder: some View {

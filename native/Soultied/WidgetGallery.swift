@@ -6,7 +6,7 @@ import SoultiedCore
  * The home-screen widgets, drawn by the app at their real sizes on a pretend home screen, so each build's
  * screenshots show them (a simulator can't put a widget on its home screen from a script).
  *   -widgets doodle | board | empty | us (the fire, the countdown, their mood) | fires (the fire at each strength)
- *   | lock (the round and long ones on the lock screen) | apart (their time, and how far apart) | keepsakes (their voice, and memories) | chat (their words, and the
+ *   | lock (the round and long ones on the lock screen) | apart (their time, and how far apart) | keepsakes (their voice, and memories) | voice (playing, and recording one back) | chat (their words, and the
  *   lock screen's)
  */
 struct WidgetGallery: View {
@@ -65,10 +65,11 @@ struct WidgetGallery: View {
                     .foregroundStyle(.white)
                 case "chat":
                     HStack(spacing: 22) {
-                        tile(small) { SaidFace(u: .demo) }
+                        tile(small) { SaidFace(u: .demo, replies: Self.replies) }
                         tile(small) { SaidFace(u: UsNow()) }
                     }
-                    tile(medium) { SaidFace(u: .demo, medium: true) }
+                    tile(medium) { SaidFace(u: .demo, medium: true, replies: Self.replies) }
+                    tile(medium) { SaidFace(u: .demo, medium: true, replied: WidgetShare.Reply(text: "miss you", at: Date().timeIntervalSince1970 * 1000, ok: true)) }
                     VStack(spacing: 14) {
                         row { SaidRow(u: .demo) }
                         HStack(spacing: 14) {
@@ -96,6 +97,13 @@ struct WidgetGallery: View {
                         tile(small) { MemoryFace(memory: .demo, setUp: true) }
                         tile(small) { VoiceFace(voice: nil, name: "Rohan", setUp: true) }
                     }
+                case "voice":
+                    HStack(spacing: 22) {
+                        tile(small) { VoiceFace(voice: .demo, name: "Rohan", setUp: true, going: Self.going { $0.playing = Date()...Date().addingTimeInterval(31) }) }
+                        tile(small) { VoiceFace(voice: .demo, name: "Rohan", setUp: true, going: Self.going { $0.recording = .on(Date().addingTimeInterval(-12)) }) }
+                    }
+                    tile(medium) { VoiceFace(voice: .demo, name: "Rohan", setUp: true, medium: true, going: Self.going { $0.recording = .on(Date().addingTimeInterval(-12)) }) }
+                    tile(medium) { VoiceFace(voice: .demo, name: "Rohan", setUp: true, medium: true, going: Self.going { $0.recording = .sent }) }
                 case "empty":
                     HStack(spacing: 22) {
                         tile(small) { doodle(.small, .wood, nil, setUp: false) }
@@ -154,6 +162,14 @@ struct WidgetGallery: View {
 
     private func row<V: View>(@ViewBuilder _ face: () -> V) -> some View {
         face().frame(width: 164, height: 74)
+    }
+
+    private static let replies = ["haha", "miss you", "call me?"]
+
+    private static func going(_ change: (inout VoiceGoing) -> Void) -> VoiceGoing {
+        var g = VoiceGoing()
+        change(&g)
+        return g
     }
 
     private static func feeling(_ m: MoodId, _ text: String) -> UsNow {

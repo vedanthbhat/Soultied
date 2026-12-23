@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 import WidgetKit
 import FirebaseCore
 import FirebaseAuth
@@ -21,6 +22,8 @@ final class WidgetLink {
     var open: Destination?
     /// play your person's newest voice note once the voice notes are open (a tap on the voice widget)
     var playVoice = false
+    /// start recording one, once they're open (the widget's record button, when it can't record by itself)
+    var record = false
     private init() {}
 
     /// says whether it was one of ours
@@ -61,6 +64,7 @@ enum WidgetBridge {
         // (another place, or another person: start again)
         if s.config?.sid != config.sid || s.config?.them != config.them { s.drawing = nil }
         s.config = config
+        s.micOK = AVAudioApplication.shared.recordPermission == .granted
         // their newest doodle that's still up (or the widget's own, if it found a newer one than the app's seen)
         if let had = s.drawing, place.notes.contains(where: { $0.id == had.id && $0.gone }) { s.drawing = nil }
         if let n = place.notes.filter({ $0.kind == .doodle && $0.by == them && !$0.gone }).max(by: { $0.at < $1.at }), n.at >= (s.drawing?.at ?? 0) {
@@ -107,7 +111,7 @@ enum WidgetBridge {
         }
 
         let voice = place.voices.first { $0.by == them && !$0.gone }.map { "\($0.id) \($0.heard[place.me] != nil)" } ?? ""
-        if voice != lastVoice {
+        if voice != lastVoice || before.micOK != s.micOK {
             lastVoice = voice
             WidgetCenter.shared.reloadTimelines(ofKind: WidgetShare.voiceKind)
         }

@@ -375,9 +375,10 @@ private struct KitchenBoard: View {
             GamePosterArt(kind: .kitchen, place: place)
         } content: {
             GeometryReader { g in
-                let top = Swift.max(g.safeAreaInsets.top, 44), bottom = Swift.max(g.safeAreaInsets.bottom, 10)
+                // (edge to edge, the safe area reads as nothing here: ask the window)
+                let top = Swift.max(CallSize.screenTop, 44), bottom = Swift.max(g.safeAreaInsets.bottom, 10)
                 let scale = g.size.width / CGFloat(KitchenArt.W)
-                let layout = KitchenArt.Layout(height: Int((g.size.height / scale).rounded(.up)), top: Int((top + 48) / scale), bottom: Int(bottom / scale))
+                let layout = KitchenArt.Layout(height: Int((g.size.height / scale).rounded(.up)), top: Int((top + 62) / scale), bottom: Int(bottom / scale))
                 ZStack(alignment: .topLeading) {
                     Color(hex: "#33211e")
                     if let s, let image = picture(s, layout, hostNow) {

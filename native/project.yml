@@ -87,7 +87,10 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         # (a notification wakes the app for a moment, so its widgets show what's new: StreamView.swift's AppDelegate)
-        UIBackgroundModes: [remote-notification]
+        # (and a voice note played or recorded from the widget goes on while Soultied stays closed: VoiceAway.swift)
+        UIBackgroundModes: [remote-notification, audio]
+        # (what iOS shows while the widget's recording: VoiceActivityWidget)
+        NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
         UIAppFonts: [PixelifySans-Variable.ttf]
         UILaunchScreen:
@@ -125,6 +128,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
         PRODUCT_NAME: Soultied
+        # (what the widgets' buttons do is only built into the app: Shared/WidgetIntents.swift)
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) MAIN_APP"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # the plain heart, which people can pick in Us › The app's look (AppIcon is the season's icon)

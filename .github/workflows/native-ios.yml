@@ -309,6 +309,7 @@ jobs:
           shot us-apart -demo -tab us -scrollUs apart
           shot widgets-apart -widgets apart
           shot widgets-keepsakes -widgets keepsakes
+          shot widgets-voice -widgets voice
           # texting each other: the chat, its widgets, and how to put one on the lock screen
           shot chat -demo -open chat
           shot widgets-chat -widgets chat

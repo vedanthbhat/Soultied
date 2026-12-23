@@ -3,9 +3,15 @@ import XCTest
 
 /// the widgets' pictures: right sizes, whole (nothing see-through on the home screen), and one colour for the lock screen
 final class WidgetArtTests: XCTestCase {
-    private func solid(_ b: PixelBuffer) -> Bool { stride(from: 3, to: b.data.count, by: 4).allSatisfy { b.data[$0] == 255 } }
+    private func solid(_ b: PixelBuffer) -> Bool {
+        for i in 0..<(b.w * b.h) where b.data[i * 4 + 3] != 255 { return false }
+        return true
+    }
     private func white(_ b: PixelBuffer) -> Bool {
-        stride(from: 0, to: b.data.count, by: 4).allSatisfy { b.data[$0 + 3] == 0 || (b.data[$0] == 255 && b.data[$0 + 1] == 255 && b.data[$0 + 2] == 255) }
+        for i in 0..<(b.w * b.h) where b.data[i * 4 + 3] != 0 {
+            for k in 0..<3 where b.data[i * 4 + k] != 255 { return false }
+        }
+        return true
     }
 
     func testScenesFillTheirWidgets() {
@@ -13,7 +19,7 @@ final class WidgetArtTests: XCTestCase {
             for h in stride(from: 0.0, through: 24, by: 0.5) {
                 for asleep in [true, false] { XCTAssertTrue(solid(WidgetArt.theirSky(w: w, h: 84, hour: h, asleep: asleep)), "sky at \(h)") }
             }
-            for a in [0, 0.5, 1.0] { XCTAssertTrue(solid(WidgetArt.trip(w: w, h: 84, along: a, today: a == 1))) }
+            for a in [0.0, 0.5, 1.0] { XCTAssertTrue(solid(WidgetArt.trip(w: w, h: 84, along: a, today: a == 1))) }
             // (nobody's look yet: an empty couch)
             var st = RoomState(left: .empty, right: .empty)
             st.bare = true
@@ -36,7 +42,7 @@ final class WidgetArtTests: XCTestCase {
             XCTAssertTrue(white(WidgetArt.lockWeek(streak: s)))
         }
         for h in stride(from: 0.0, through: 24, by: 1) { XCTAssertTrue(white(WidgetArt.lockSky(hour: h))) }
-        for a in [0, 0.5, 1.0] {
+        for a in [0.0, 0.5, 1.0] {
             XCTAssertTrue(white(WidgetArt.lockCount(along: a)))
             XCTAssertTrue(white(WidgetArt.lockTrip(along: a, today: a == 1)))
         }

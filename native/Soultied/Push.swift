@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import UserNotifications
+import WidgetKit
 import FirebaseAuth
 import FirebaseMessaging
 import SoultiedCore
@@ -13,6 +14,7 @@ import SoultiedCore
  *     Soultied's server (functions/index.js pushNote), which decides whether to tell their phone (their
  *     switches, the time where they are, not too often) and what it says (functions/push.js)
  *   - a tap on one opens the right place (the chat, letters, games, the TV, the wall, the pet)
+ *   - a text or a voice note can be answered from the notification itself: press and hold it, and type
  *   - one that arrives while the app's away also wakes it for a moment, to draw the widgets again
  * Nothing shows while the app's open: the room already shows it.
  */
@@ -29,11 +31,15 @@ final class Push: NSObject {
     @ObservationIgnored private weak var place: PlaceModel?
     @ObservationIgnored private var token: String?
 
+    private static let reply = "reply"
     private static let endpoint = URL(string: "https://asia-south1-soultied-c1543.cloudfunctions.net/pushNote")!
 
     /// (the app's delegate, as it starts)
     func start() {
         UNUserNotificationCenter.current().delegate = self
+        // (functions/push.js puts texts and voice notes in this category)
+        let reply = UNTextInputNotificationAction(identifier: Self.reply, title: "Reply", options: [], textInputButtonTitle: "Send", textInputPlaceholder: "Say something back")
+        UNUserNotificationCenter.current().setNotificationCategories([UNNotificationCategory(identifier: "chat", actions: [reply], intentIdentifiers: [])])
         Messaging.messaging().delegate = self
         refresh()
     }
@@ -138,10 +144,36 @@ extension Push: UNUserNotificationCenterDelegate {
     /// Finish the notification response on the main queue, where UIKit restores the scene.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping @Sendable () -> Void) {
+        if let typed = response as? UNTextInputNotificationResponse, typed.actionIdentifier == Self.reply {
+            answer(typed.userText, completionHandler)
+            return
+        }
         let destination = response.notification.request.content.userInfo["open"] as? String ?? "home"
         DispatchQueue.main.async {
             self.open = destination
             completionHandler()
+        }
+    }
+}
+
+extension Push {
+    /// a reply typed on the notification: sent without opening Soultied (it says so if it couldn't be)
+    private func answer(_ text: String, _ done: @escaping @Sendable () -> Void) {
+        Task { @MainActor in
+            let time = UIApplication.shared.beginBackgroundTask()
+            if await QuietCloud.say(text) {
+                WidgetShare.tap { $0.replied = WidgetShare.Reply(text: text, at: Values.nowMs(), ok: true) }
+                WidgetCenter.shared.reloadTimelines(ofKind: WidgetShare.chatKind)
+            } else {
+                let n = UNMutableNotificationContent()
+                n.title = "Your reply didn’t send"
+                n.body = "“\(text)” Tap to try again."
+                n.sound = .default
+                n.userInfo = ["open": "chat"]
+                try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "reply-failed", content: n, trigger: nil))
+            }
+            done()
+            UIApplication.shared.endBackgroundTask(time)
         }
     }
 }

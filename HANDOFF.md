@@ -52,6 +52,13 @@ of them, so 2.2 is about that:
   a plane between your two houses, their sky at their hour, your person with their mood or their last words, a voice note
   on tape. The app leaves the widgets both looks and the room's couch, rug and pet (`WidgetShare.Us`); without them the
   couch is empty. Lock screen pictures are drawn in white only, because iOS tints them.
+- **Without opening Soultied.** Their words has quick replies (yours to change in Edit Widget); their voice note plays from
+  the widget, and one can be recorded back there (iOS 18, with a Live Activity while the microphone's on; otherwise the
+  button opens Soultied, already recording). A text or voice note notification can be answered by typing on it. The
+  buttons are `Shared/WidgetIntents.swift`; they send with `Shared/QuietCloud.swift` (Firestore over REST) and the sound
+  is `Soultied/VoiceAway.swift`. iOS doesn't allow a keyboard inside a widget. Developers report iOS sometimes refusing
+  to start a recording from the background: if it does once, the button opens the app until the next version
+  (`recordsInApp`). This needs trying on a real phone; the simulator can't show it.
 - **House rules are gone.** New games never have one. The engines still play by a `rule` in a game an older app (2.1)
   started; take those branches out once nobody's on 2.1.
 - **Kitchen Rush, remade.** `Kitchen.swift` and `games/kitchen.ts`: ten shifts with stars (`meta/bests` `shifts`), coins,

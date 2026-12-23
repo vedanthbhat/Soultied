@@ -64,6 +64,9 @@ export const PUSH_OPEN = {
   joined: 'home',
 };
 
+/** what you can answer from the notification itself, by typing (Push.swift has the category) */
+const ANSWERABLE = new Set(['chat', 'voice']);
+
 const TOUCH_DID = {
   hug: 'hugged you',
   kiss: 'kissed you',
@@ -207,7 +210,7 @@ export function pushMessage(kind, text, sid, quiet = false) {
     data: { open: PUSH_OPEN[kind] || 'home', kind, sid },
     apns: {
       payload: {
-        aps: { ...(quiet ? { 'interruption-level': 'passive' } : { sound: 'default' }), 'content-available': 1, 'thread-id': PUSH_GROUP[kind] || 'soultied' },
+        aps: { ...(quiet ? { 'interruption-level': 'passive' } : { sound: 'default' }), 'content-available': 1, ...(ANSWERABLE.has(kind) ? { category: 'chat' } : {}), 'thread-id': PUSH_GROUP[kind] || 'soultied' },
       },
     },
   };

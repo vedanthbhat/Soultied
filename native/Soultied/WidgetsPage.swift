@@ -48,7 +48,7 @@ struct WidgetsCard: View {
     static let homeSteps = [
         "Press and hold an empty spot on your home screen.",
         "Tap Edit, then Add Widget, and find Soultied.",
-        "Swipe through them, and tap Add Widget on the one you like.",
+        "Swipe through them, and tap Add Widget on the one you like. To change the quick replies, press and hold it, then Edit Widget.",
     ]
 
     /// a pretend lock screen, with the real widgets on it
@@ -79,9 +79,11 @@ struct WidgetsCard: View {
 
     private var homeScreen: some View {
         HStack(spacing: 12) {
-            tile { SaidFace(u: u) }
+            tile { SaidFace(u: u, replies: ["haha", "miss you"]) }
             tile { FireFace(u: u) }
         }
+        // (only a picture of them: the buttons work once it's on your home screen)
+        .allowsHitTesting(false)
         .padding(16)
         .frame(maxWidth: .infinity)
         .background(LinearGradient(colors: [Color(hex: "#3b4f86"), Color(hex: "#d9967f")], startPoint: .top, endPoint: .bottom))

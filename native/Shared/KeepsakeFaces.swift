@@ -1,10 +1,12 @@
 import SwiftUI
 import UIKit
+import AppIntents
 import SoultiedCore
 
 /*
  * The faces of two home-screen widgets, drawn by the widget and, for the screenshots, by the app (WidgetGallery):
- *   Their voice   your person's newest voice note (tap: it plays in Soultied)
+ *   Their voice   your person's newest voice note (tap: it plays, right there), and a button to
+ *                 record one back
  *   Memories      one memory from your wall each day, the ones from this day in other years first
  */
 
@@ -89,16 +91,20 @@ private func glyphK(_ g: Glyph, _ scale: CGFloat) -> some View {
     PixelPic(image: UsArt.glyph(g)).frame(width: CGFloat(g.pixelWidth) * scale, height: CGFloat(g.pixelHeight) * scale)
 }
 
-/// your person's newest voice note, on tape: their voice written across the label, how long it is and when they left it
+/// your person's newest voice note, on tape: tap it and it plays, right there; or record one back
 struct VoiceFace: View {
     let voice: VoiceNow?
     let name: String
     let setUp: Bool
     var medium = false
     var now = Date()
+    var going = VoiceGoing()
 
     private var who: String { name.isEmpty ? "Your person" : name }
     private var fresh: Bool { voice?.heard == false }
+
+    /// recording (or just finished): the widget's about yours
+    private var mine: Bool { if case .none = going.recording { false } else { true } }
 
     var body: some View {
         ZStack {
@@ -107,8 +113,10 @@ struct VoiceFace: View {
                 HStack(spacing: 14) {
                     tape.frame(height: 118)
                     VStack(alignment: .leading, spacing: 5) {
-                        if fresh { new }
+                        if fresh && !mine { new }
                         words
+                        Spacer(minLength: 0).frame(maxHeight: 6)
+                        buttons
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -116,14 +124,19 @@ struct VoiceFace: View {
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 6) {
-                        Text(setUp ? "From \(who)" : "Voice notes").font(WidgetFont.px(12, bold: true)).foregroundStyle(inkK).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(!setUp ? "Voice notes" : mine ? "For \(who)" : "From \(who)").font(WidgetFont.px(12, bold: true)).foregroundStyle(inkK).lineLimit(1).minimumScaleFactor(0.7)
                         Spacer(minLength: 0)
-                        if fresh { new }
+                        if fresh && !mine { new }
                     }
-                    Spacer(minLength: 4)
-                    tape
-                    Spacer(minLength: 4)
-                    words
+                    Spacer(minLength: 3)
+                    tape.frame(maxWidth: .infinity)
+                    Spacer(minLength: 3)
+                    HStack(spacing: 6) {
+                        words
+                        Spacer(minLength: 0)
+                        buttons
+                    }
+                    .frame(height: 30)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
@@ -131,9 +144,14 @@ struct VoiceFace: View {
         }
     }
 
-    private var tape: some View {
-        PixelPic(image: UsArt.image(WidgetArt.cassette(voice?.peaks ?? [], fresh: fresh))).aspectRatio(64 / 40, contentMode: .fit)
-            .accessibilityHidden(true)
+    @ViewBuilder private var tape: some View {
+        let picture = PixelPic(image: UsArt.image(WidgetArt.cassette(mine ? [] : voice?.peaks ?? [], fresh: fresh || mine))).aspectRatio(64 / 40, contentMode: .fit)
+        if let v = voice, !mine {
+            Button(intent: PlayVoiceIntent(v.id)) { picture }.buttonStyle(.plain)
+                .accessibilityLabel(going.playing == nil ? "Play \(who)’s voice note" : "Stop")
+        } else {
+            picture.accessibilityHidden(true)
+        }
     }
 
     private var new: some View {
@@ -152,16 +170,83 @@ struct VoiceFace: View {
         }
     }
 
+    private var big: CGFloat { medium ? 15 : 12.5 }
+    private var little: CGFloat { medium ? 11 : 10 }
+
+    private func line(_ t: String) -> some View {
+        Text(t).font(WidgetFont.px(big, bold: true)).foregroundStyle(inkK).lineLimit(medium ? 2 : 1).minimumScaleFactor(0.7)
+    }
+
+    private func small(_ t: String) -> some View {
+        Text(t).font(WidgetFont.px(little)).foregroundStyle(mutedK).lineLimit(1).minimumScaleFactor(0.7)
+    }
+
     @ViewBuilder private var words: some View {
-        let big: CGFloat = medium ? 15 : 13, little: CGFloat = medium ? 11 : 10
         VStack(alignment: .leading, spacing: 1) {
-            if let v = voice {
-                Text(medium ? "\(who) left you a voice note" : "Tap to play").font(WidgetFont.px(big, bold: true)).foregroundStyle(inkK).lineLimit(2).minimumScaleFactor(0.8)
-                Text("\(voiceLength(v.secs)) · \(WidgetShare.ago(v.at, now: now))").font(WidgetFont.px(little)).foregroundStyle(mutedK).lineLimit(1).minimumScaleFactor(0.8)
-                if medium { Text("Tap to play").font(WidgetFont.px(12, bold: true)).foregroundStyle(terraK).padding(.top, 5) }
+            switch going.recording {
+            case .on(let from):
+                if medium { line("Recording for \(who)") }
+                Text(timerInterval: from...from.addingTimeInterval(VOICE_MAX_SECS), countsDown: false)
+                    .font(WidgetFont.px(medium ? 13 : 15, bold: true)).monospacedDigit().foregroundStyle(terraK)
+            case .full:
+                line("A whole minute")
+            case .sending:
+                line("Sending…")
+            case .sent:
+                line("Sent")
+                if medium { small("It’s on \(who)’s phone") }
+            case .failed:
+                line("Didn’t send")
+                if medium { small("It’s still here. Try again?") }
+            case .none:
+                heard
+            }
+        }
+    }
+
+    /// theirs: how long it is and when they left it, or how far through it is
+    @ViewBuilder private var heard: some View {
+        if let v = voice {
+            if let p = going.playing {
+                line("Playing")
+                Text(timerInterval: p, countsDown: true).font(WidgetFont.px(little)).monospacedDigit().foregroundStyle(mutedK)
+            } else if going.cantPlay {
+                line("Can’t reach it")
+                small("Tap to try again")
             } else {
-                Text(setUp ? "No voice notes yet" : "Open Soultied").font(WidgetFont.px(big, bold: true)).foregroundStyle(inkK).lineLimit(1).minimumScaleFactor(0.8)
-                Text(setUp ? "Tap to leave the first" : "Then theirs show up here").font(WidgetFont.px(little)).foregroundStyle(mutedK).lineLimit(1).minimumScaleFactor(0.8)
+                line(medium ? "\(who) left you a voice note" : "Tap to play")
+                small(medium ? "\(voiceLength(v.secs)) · \(WidgetShare.ago(v.at, now: now))" : "\(voiceLength(v.secs))")
+            }
+        } else {
+            line(setUp ? (medium ? "No voice notes yet" : "None yet") : "Open Soultied")
+            small(setUp ? "Leave the first" : (medium ? "Then theirs show up here" : ""))
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        switch going.recording {
+        case .on, .full:
+            HStack(spacing: 5) {
+                PixelTap(medium ? "Bin" : "✕", BinVoiceIntent(), quiet: true)
+                PixelTap("Send", SendVoiceIntent())
+            }
+        case .failed:
+            HStack(spacing: 5) {
+                PixelTap(medium ? "Bin" : "✕", BinVoiceIntent(), quiet: true)
+                PixelTap("Again", SendVoiceIntent())
+            }
+        case .sending, .sent:
+            EmptyView()
+        case .none:
+            if setUp {
+                HStack(spacing: 5) {
+                    if medium, let v = voice { PixelTap(going.playing == nil ? "Play" : "Stop", PlayVoiceIntent(v.id), quiet: true) }
+                    if #available(iOS 18.0, *), going.here {
+                        PixelTap(medium ? "Record" : "", RecordVoiceIntent(), glyph: VoiceGlyphs.mic).accessibilityLabel("Record a voice note for \(who)")
+                    } else {
+                        PixelTap(medium ? "Record" : "", OpenRecorderIntent(), glyph: VoiceGlyphs.mic).accessibilityLabel("Record a voice note for \(who), in Soultied")
+                    }
+                }
             }
         }
     }

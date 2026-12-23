@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import ActivityKit
 import AppIntents
 import UIKit
 import SoultiedCore
@@ -7,7 +8,8 @@ import SoultiedCore
 /*
  * Soultied's home-screen widgets:
  *   Their doodle   your person's last doodle, in a frame, or in one colour on the lock screen (tap: draw one back)
- *   Their words    the last thing they texted you, on the home screen and the lock screen (tap: reply)
+ *   Their words    the last thing they texted you, on the home screen and the lock screen (tap: reply, or send a
+ *                  quick reply from its buttons)
  *   Our board      your newest wall photos as Polaroids on cork (tap: your photos)
  *   The fire       the two of you on your couch, the fire behind it burning as well as you've been showing up (and
  *                  on the lock screen: the flame, and the last seven days)
@@ -15,7 +17,8 @@ import SoultiedCore
  *   Their mood     how your person's feeling
  *   Us             your living room, with all three
  *   Their time     the sky where your person is, the time there, and how far apart you are
- *   Their voice    your person's newest voice note (tap: it plays in Soultied)
+ *   Their voice    your person's newest voice note (it plays, and records one back, without
+ *                  opening Soultied: WidgetIntents.swift, VoiceAway.swift)
  *   Memories       a memory from your wall each day, the ones from this day in other years first
  * The app leaves a way in (WidgetShare, a keychain group they share); the widgets look for new things
  * themselves (Firestore's REST API, signed in with Firebase's refresh token), every 20 minutes or so as iOS
@@ -34,7 +37,15 @@ struct SoultiedWidgets: WidgetBundle {
         UsWidget()
         ApartWidget()
         VoiceWidget()
+        // (a bundle holds ten: the rest go in another, inside it)
+        MoreWidgets().body
+    }
+}
+
+struct MoreWidgets: WidgetBundle {
+    var body: some Widget {
         MemoryWidget()
+        VoiceActivityWidget()
     }
 }
 
@@ -198,29 +209,35 @@ struct VoiceEntry: TimelineEntry {
     let setUp: Bool
     let name: String
     let voice: VoiceNow?
+    /// what a tap on the widget has set going
+    var going = VoiceGoing()
 }
 
 struct VoiceProvider: TimelineProvider {
     func placeholder(in context: Context) -> VoiceEntry { VoiceEntry(date: Date(), setUp: true, name: "Rohan", voice: .demo) }
 
+    private func entry(_ s: WidgetShare.Saved, _ v: VoiceNow?, _ at: Date) -> VoiceEntry {
+        var v = v
+        if let id = s.heardVoice, id == v?.id { v?.heard = true }
+        return VoiceEntry(date: at, setUp: s.config != nil, name: s.config?.themName ?? "", voice: v, going: VoiceGoing(s, at: at))
+    }
+
     func getSnapshot(in context: Context, completion: @escaping (VoiceEntry) -> Void) {
-        let s = WidgetShare.load()
         let v = Fetch.cachedVoice()
-        if context.isPreview && v == nil {
-            completion(placeholder(in: context))
-            return
-        }
-        completion(VoiceEntry(date: Date(), setUp: s.config != nil, name: s.config?.themName ?? "", voice: v))
+        completion(context.isPreview && v == nil ? placeholder(in: context) : entry(WidgetShare.load(), v, Date()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<VoiceEntry>) -> Void) {
         Task {
-            let v = await Fetch.freshVoice()
+            // (just been tapped: show that straight away, and look for a new one later)
+            let tapped = WidgetShare.load().justTapped
+            let v: VoiceNow?
+            if tapped { v = Fetch.cachedVoice() } else { v = await Fetch.freshVoice() }
             let s = WidgetShare.load()
             let now = Date()
-            // (the same note, its "3 hours ago" kept true for a few hours, while iOS lets it look again)
-            let entries = (0..<6).map { VoiceEntry(date: now.addingTimeInterval(Double($0) * 30 * 60), setUp: s.config != nil, name: s.config?.themName ?? "", voice: v) }
-            completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(20 * 60))))
+            // now, when what's playing or recording ends, and its "3 hours ago" kept true for a few hours
+            let dates = [now] + VoiceGoing.changes(s, after: now) + (1..<6).map { now.addingTimeInterval(Double($0) * 30 * 60) }
+            completion(Timeline(entries: dates.sorted().map { entry(s, v, $0) }, policy: .after(now.addingTimeInterval((tapped ? 5 : 20) * 60))))
         }
     }
 }
@@ -229,8 +246,8 @@ struct VoiceWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: VoiceEntry
     var body: some View {
-        VoiceFace(voice: entry.voice, name: entry.name, setUp: entry.setUp, medium: family == .systemMedium, now: entry.date)
-            .containerBackground(for: .widget) { Color(red: 0.984, green: 0.953, blue: 0.886) }
+        VoiceFace(voice: entry.voice, name: entry.name, setUp: entry.setUp, medium: family == .systemMedium, now: entry.date, going: entry.going)
+            .containerBackground(for: .widget) { Color(red: 0.914, green: 0.827, blue: 0.706) }
             .widgetURL(URL(string: "soultied://voices"))
     }
 }
@@ -239,7 +256,7 @@ struct VoiceWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetShare.voiceKind, provider: VoiceProvider()) { VoiceWidgetView(entry: $0) }
             .configurationDisplayName("Their voice")
-            .description("The newest voice note your person left you. Tap it to listen.")
+            .description("The newest voice note your person left you. Play it, or record one back, right here.")
             .supportedFamilies([.systemSmall, .systemMedium])
             .contentMarginsDisabled()
     }
@@ -432,16 +449,64 @@ struct MoodWidget: Widget {
     }
 }
 
+/// the little replies on Their words: yours to change (press and hold the widget, then Edit Widget)
+struct RepliesIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource { "Quick replies" }
+    static var description: IntentDescription { "What the buttons say, and send, when you tap them." }
+
+    @Parameter(title: "First reply", default: "haha")
+    var first: String
+    @Parameter(title: "Second reply", default: "miss you")
+    var second: String
+    @Parameter(title: "Third reply (on the wide one)", default: "call me?")
+    var third: String
+
+    init() {}
+
+    var all: [String] { [first, second, third].map { Chat.clean($0) }.filter { !$0.isEmpty } }
+}
+
+struct SaidEntry: TimelineEntry {
+    let date: Date
+    let u: UsNow
+    let replies: [String]
+    let replied: WidgetShare.Reply?
+}
+
+struct SaidProvider: AppIntentTimelineProvider {
+    private func entry(_ s: WidgetShare.Saved, _ c: RepliesIntent, _ at: Date) -> SaidEntry {
+        SaidEntry(date: at, u: UsNow(s, at: at), replies: c.all, replied: s.replied.flatMap { $0.shows(at) ? $0 : nil })
+    }
+
+    func placeholder(in context: Context) -> SaidEntry { SaidEntry(date: Date(), u: .demo, replies: RepliesIntent().all, replied: nil) }
+
+    func snapshot(for configuration: RepliesIntent, in context: Context) async -> SaidEntry {
+        let s = WidgetShare.load()
+        return context.isPreview && s.us == nil ? placeholder(in: context) : entry(s, configuration, Date())
+    }
+
+    func timeline(for configuration: RepliesIntent, in context: Context) async -> Timeline<SaidEntry> {
+        let tapped = WidgetShare.load().justTapped
+        let s: WidgetShare.Saved
+        if tapped { s = WidgetShare.load() } else { s = await Fetch.freshUs() }
+        let now = Date()
+        var dates = [now] + (1..<4).map { now.addingTimeInterval(Double($0) * 10 * 60) }
+        // (the buttons come back a little after a reply's gone)
+        if let r = s.replied, r.shows(now) { dates.append(r.until.addingTimeInterval(0.5)) }
+        return Timeline(entries: dates.sorted().map { entry(s, configuration, $0) }, policy: .after(now.addingTimeInterval((tapped ? 5 : 30) * 60)))
+    }
+}
+
 struct SaidWidgetView: View {
     @Environment(\.widgetFamily) private var family
-    let entry: UsEntry
+    let entry: SaidEntry
     var body: some View {
         let u = entry.u
         Group {
             switch family {
             case .accessoryRectangular: SaidRow(u: u)
             case .accessoryInline: Text(u.said.isEmpty ? "\(u.themName): nothing yet" : "\(u.themName): \(u.said)")
-            default: SaidFace(u: u, medium: family == .systemMedium)
+            default: SaidFace(u: u, medium: family == .systemMedium, replies: entry.replies, replied: entry.replied)
             }
         }
         // (hidden while the phone's locked, for anyone who has lock screen widgets hide what's private)
@@ -453,11 +518,69 @@ struct SaidWidgetView: View {
 
 struct SaidWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetShare.chatKind, provider: UsProvider()) { SaidWidgetView(entry: $0) }
+        AppIntentConfiguration(kind: WidgetShare.chatKind, intent: RepliesIntent.self, provider: SaidProvider()) { SaidWidgetView(entry: $0) }
             .configurationDisplayName("Their words")
-            .description("The last thing your person texted you. Tap it to reply.")
+            .description("The last thing your person texted you, with quick replies you can send from here.")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
             .contentMarginsDisabled()
+    }
+}
+
+/* ---------- recording a voice note without opening Soultied ---------- */
+
+/// while a voice note's being recorded from the widget: on the lock screen and in the Dynamic Island (iOS asks for this,
+/// so you always know the microphone's on)
+struct VoiceActivityWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: VoiceActivity.self) { c in
+            HStack(spacing: 12) {
+                VoiceActivityMic(scale: 3)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(c.state.full ? "That’s a whole minute" : "Recording for \(c.attributes.name)").font(WidgetFont.px(14, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
+                    VoiceActivityTime(state: c.state).font(WidgetFont.px(13))
+                }
+                Spacer(minLength: 0)
+                PixelTap("Bin", BinVoiceIntent(), quiet: true)
+                PixelTap("Send", SendVoiceIntent())
+            }
+            .foregroundStyle(Color(red: 1, green: 0.98, blue: 0.94))
+            .padding(14)
+            .activityBackgroundTint(Color(red: 0.23, green: 0.16, blue: 0.15))
+            .activitySystemActionForegroundColor(Color(red: 1, green: 0.98, blue: 0.94))
+        } dynamicIsland: { c in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) { VoiceActivityMic(scale: 3).padding(.leading, 6) }
+                DynamicIslandExpandedRegion(.center) { Text("For \(c.attributes.name)").font(WidgetFont.px(15, bold: true)).lineLimit(1) }
+                DynamicIslandExpandedRegion(.trailing) { VoiceActivityTime(state: c.state).font(WidgetFont.px(15, bold: true)).frame(width: 50) }
+                DynamicIslandExpandedRegion(.bottom) {
+                    HStack(spacing: 10) {
+                        PixelTap("Bin", BinVoiceIntent(), quiet: true)
+                        PixelTap("Send", SendVoiceIntent())
+                    }
+                }
+            } compactLeading: {
+                VoiceActivityMic(scale: 1.5)
+            } compactTrailing: {
+                VoiceActivityTime(state: c.state).font(WidgetFont.px(13, bold: true)).frame(width: 40)
+            } minimal: {
+                VoiceActivityMic(scale: 1.5)
+            }
+        }
+    }
+}
+
+private struct VoiceActivityMic: View {
+    let scale: CGFloat
+    var body: some View {
+        let g = VoiceGlyphs.mic
+        PixelPic(image: UsArt.glyph(g)).frame(width: CGFloat(g.pixelWidth) * scale, height: CGFloat(g.pixelHeight) * scale)
+    }
+}
+
+private struct VoiceActivityTime: View {
+    let state: VoiceActivity.ContentState
+    var body: some View {
+        if state.full { Text("1:00") } else { Text(timerInterval: state.since...state.since.addingTimeInterval(VOICE_MAX_SECS), countsDown: false).monospacedDigit() }
     }
 }
 
@@ -529,101 +652,16 @@ struct ApartWidget: Widget {
 /* ---------- looking for new things (Firestore's REST API) ---------- */
 
 enum Fetch {
-    struct Bad: Error {}
+    typealias Bad = QuietCloud.Bad
 
-    private static var cacheDir: URL {
-        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("soultied-widget", isDirectory: true)
-        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
-        return d
-    }
-
-    private static func root(_ c: WidgetShare.Config) -> String {
-        "https://firestore.googleapis.com/v1/projects/\(c.project)/databases/(default)/documents/spaces/\(c.sid)"
-    }
-
-    private static func name(_ c: WidgetShare.Config, _ id: String) -> String {
-        "projects/\(c.project)/databases/(default)/documents/spaces/\(c.sid)/meta/\(id)"
-    }
-
-    /// a short-lived sign-in (kept until it's nearly out of date)
-    private struct Token: Codable { var id: String; var until: Double; var uid: String }
-
-    private static func token(_ c: WidgetShare.Config) async throws -> String {
-        let file = cacheDir.appendingPathComponent("token.json")
-        if let d = try? Data(contentsOf: file), let t = try? JSONDecoder().decode(Token.self, from: d), t.uid == c.me, t.until > Date().timeIntervalSince1970 + 120 {
-            return t.id
-        }
-        guard !c.refresh.isEmpty, let url = URL(string: "https://securetoken.googleapis.com/v1/token?key=\(c.apiKey)") else { throw Bad() }
-        var r = URLRequest(url: url)
-        r.httpMethod = "POST"
-        r.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        r.setValue(c.bundle, forHTTPHeaderField: "X-Ios-Bundle-Identifier")
-        var form = URLComponents()
-        form.queryItems = [URLQueryItem(name: "grant_type", value: "refresh_token"), URLQueryItem(name: "refresh_token", value: c.refresh)]
-        r.httpBody = form.percentEncodedQuery?.data(using: .utf8)
-        let (d, resp) = try await URLSession.shared.data(for: r)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200, let j = try JSONSerialization.jsonObject(with: d) as? [String: Any],
-              let id = j["id_token"] as? String else { throw Bad() }
-        let life = Double(j["expires_in"] as? String ?? "") ?? 3600
-        if let t = try? JSONEncoder().encode(Token(id: id, until: Date().timeIntervalSince1970 + life, uid: c.me)) { try? t.write(to: file) }
-        // (Firebase may hand back a new refresh token)
-        if let fresh = j["refresh_token"] as? String, !fresh.isEmpty, fresh != c.refresh {
-            var s = WidgetShare.load()
-            s.config?.refresh = fresh
-            WidgetShare.store(s)
-        }
-        return id
-    }
-
-    private static func request(_ url: String, _ token: String) throws -> URLRequest {
-        guard let u = URL(string: url) else { throw Bad() }
-        var r = URLRequest(url: u)
-        r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        r.timeoutInterval = 15
-        return r
-    }
-
-    /// one document's fields, as plain values (nil if it isn't there)
-    private static func get(_ url: String, _ token: String) async throws -> [String: Any]? {
-        let (d, resp) = try await URLSession.shared.data(for: try request(url, token))
-        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        if code == 404 { return nil }
-        guard code == 200, let j = try JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw Bad() }
-        return fields(j["fields"])
-    }
-
-    /// documents from a query: (id, fields)
-    private static func query(_ c: WidgetShare.Config, _ token: String, _ q: [String: Any]) async throws -> [(String, [String: Any])] {
-        var r = try request(root(c) + ":runQuery", token)
-        r.httpMethod = "POST"
-        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        r.httpBody = try JSONSerialization.data(withJSONObject: ["structuredQuery": q])
-        let (d, resp) = try await URLSession.shared.data(for: r)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200, let rows = try JSONSerialization.jsonObject(with: d) as? [[String: Any]] else { throw Bad() }
-        return rows.compactMap { row in
-            guard let doc = row["document"] as? [String: Any], let n = doc["name"] as? String else { return nil }
-            return (String(n.split(separator: "/").last ?? ""), fields(doc["fields"]))
-        }
-    }
-
-    private static func fields(_ f: Any?) -> [String: Any] {
-        var out: [String: Any] = [:]
-        for (k, v) in (f as? [String: Any]) ?? [:] { if let x = plain(v) { out[k] = x } }
-        return out
-    }
-
-    private static func plain(_ v: Any) -> Any? {
-        guard let v = v as? [String: Any] else { return nil }
-        if let s = v["stringValue"] as? String { return s }
-        if let s = v["integerValue"] as? String { return Double(s) }
-        if let n = v["doubleValue"] as? NSNumber { return n.doubleValue }
-        if let b = v["booleanValue"] as? Bool { return b }
-        if let m = v["mapValue"] as? [String: Any] { return fields(m["fields"]) }
-        if let a = v["arrayValue"] as? [String: Any] { return ((a["values"] as? [Any]) ?? []).compactMap(plain) }
-        return nil
-    }
-
-    private static func mask(_ paths: [String]) -> String { paths.map { "mask.fieldPaths=\($0)" }.joined(separator: "&") }
+    // (what the widgets and the app both use: Shared/QuietCloud.swift)
+    private static var cacheDir: URL { QuietCloud.cacheDir }
+    private static func root(_ c: WidgetShare.Config) -> String { QuietCloud.root(c) }
+    private static func name(_ c: WidgetShare.Config, _ id: String) -> String { QuietCloud.name(c, id) }
+    private static func token(_ c: WidgetShare.Config) async throws -> String { try await QuietCloud.token(c) }
+    private static func get(_ url: String, _ token: String) async throws -> [String: Any]? { try await QuietCloud.get(url, token) }
+    private static func query(_ c: WidgetShare.Config, _ token: String, _ q: [String: Any]) async throws -> [(String, [String: Any])] { try await QuietCloud.query(c, token, q) }
+    private static func mask(_ paths: [String]) -> String { QuietCloud.mask(paths) }
 
     /* (a query's parts, written out with their types: Swift won't guess at mixed dictionaries) */
     private typealias JSON = [String: Any]
@@ -683,8 +721,11 @@ enum Fetch {
                 let px = (n["hd"] as? String).flatMap { Doodle.isFull($0) ? $0 : nil } ?? (n["doodle"] as? String).flatMap { Doodle.isDoodle($0) ? Doodle.full($0) : nil }
                 if let px { s.drawing = WidgetShare.Drawing(id: id, px: px, at: n["at"] as? Double ?? 0) }
             }
-            s.checked = Date().timeIntervalSince1970 * 1000
-            WidgetShare.store(s)
+            // (only the doodle: a tap on another widget may have changed the rest meanwhile)
+            var now = WidgetShare.load()
+            now.drawing = s.drawing
+            now.checked = Date().timeIntervalSince1970 * 1000
+            WidgetShare.store(now)
         } catch {
             // offline, or signed out somewhere else: keep what's there
         }
@@ -695,7 +736,7 @@ enum Fetch {
 
     /// what's saved, after looking at the couch, the countdown, their mood and the place itself
     static func freshUs() async -> WidgetShare.Saved {
-        var s = WidgetShare.load()
+        let s = WidgetShare.load()
         guard let c = s.config else { return s }
         do {
             let t = try await token(c)
@@ -724,8 +765,10 @@ enum Fetch {
             let said = ChatDoc(try await get(root(c) + "/meta/chat?" + mask(["last"]), t)).last[c.them]
             u.said = said?.text
             u.saidAt = said?.at
-            s.us = u
-            WidgetShare.store(s)
+            // (only this: a tap on another widget may have changed the rest meanwhile)
+            var now = WidgetShare.load()
+            now.us = u
+            WidgetShare.store(now)
         } catch {
             // offline: keep what's there
         }
@@ -761,7 +804,7 @@ enum Fetch {
             let rows = try await query(c, t, q)
             if let row = rows.first(where: { $0.1["by"] as? String == c.them && $0.1["gone"] as? Bool != true }) {
                 let f = row.1
-                let peaks = ((f["peaks"] as? [Any]) ?? []).compactMap { ($0 as? Double).map { min(9, max(0, Int($0))) } }
+                let peaks = (f["peaks"] as? String ?? "").compactMap(\.wholeNumberValue)
                 let v = VoiceNow(id: row.0, secs: f["secs"] as? Double ?? 0, at: f["at"] as? Double ?? 0, peaks: peaks,
                                  heard: (f["heard"] as? [String: Any])?[c.me] != nil)
                 if let d = try? JSONEncoder().encode(v) { try? d.write(to: voiceFile) }

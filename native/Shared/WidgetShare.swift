@@ -88,6 +88,57 @@ enum WidgetShare {
         var us: Us?
         /// when the widget last asked (ms), so it can say "checked a moment ago"
         var checked: Double?
+        /// what you last said from the widget's buttons
+        var replied: Reply?
+        /// the voice note playing from the widget, the one being recorded there, and the last of theirs you've heard
+        var playing: Playing?
+        var recording: Recording?
+        var heardVoice: String?
+        /// Soultied may use the microphone; and the version of it on which iOS wouldn't let a widget record (then the
+        /// button opens Soultied, recording, instead)
+        var micOK: Bool?
+        var recordsInApp: String?
+        /// when a button on a widget was last tapped (ms): the widget shows it straight away, before looking for news
+        var tapped: Double?
+
+        var justTapped: Bool { tapped.map { abs(Date().timeIntervalSince1970 * 1000 - $0) < 12_000 } ?? false }
+    }
+
+    struct Reply: Codable, Equatable {
+        var text: String
+        var at: Double
+        var ok: Bool
+        /// (then the buttons come back)
+        var until: Date { Date(timeIntervalSince1970: at / 1000 + 60) }
+        func shows(_ now: Date) -> Bool { now < until }
+    }
+
+    struct Playing: Codable, Equatable {
+        var id: String
+        var from: Double
+        /// how long it is (0: it couldn't be fetched)
+        var secs: Double
+    }
+
+    struct Recording: Codable, Equatable {
+        enum Step: String, Codable { case on, full, sending, sent, failed }
+        var step: Step
+        /// when this step began (ms)
+        var at: Double
+        /// once it's stopped: how long it is, and its loudness
+        var secs = 0.0
+        var peaks = ""
+    }
+
+    /// this version of Soultied (the app's and its widgets' are the same)
+    static var version: String { "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "") \(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") ?? "")" }
+
+    /// change what's kept, marked as a tap just now
+    static func tap(_ change: (inout Saved) -> Void) {
+        var s = load()
+        change(&s)
+        s.tapped = Date().timeIntervalSince1970 * 1000
+        store(s)
     }
 
     /// TEAMID.app.soultied.ios.shared, from each one's Info.plist (nothing in a build made without a team)

@@ -735,6 +735,7 @@ final class OrientationGate {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Push.shared.start()
+        VoiceAway.shared.start()
         // Meta's SDK, for App Installs ads (FacebookSDK.swift)
         FacebookSDK.start(application, launchOptions)
         return true

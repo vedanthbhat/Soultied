@@ -180,7 +180,7 @@ private struct TiedBoard: View {
             GamePosterArt(kind: .tied, place: place)
         } content: {
             GeometryReader { g in
-                let top = Swift.max(g.safeAreaInsets.top, 44)
+                let top = Swift.max(CallSize.screenTop, 44)
                 let bottom = Swift.max(g.safeAreaInsets.bottom, 12)
                 ZStack(alignment: .top) {
                     tower(s, f, size: g.size, padBottom: bottom + 104)

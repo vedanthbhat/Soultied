@@ -91,10 +91,10 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
             Button("✕") { dismiss() }
                 .buttonStyle(.px(.paper, small: true))
                 .accessibilityLabel("Leave the game, back to all games")
-            MiniChip(place: place, side: place.mySeat, note: coop?(place.mySeat))
+            MiniChip(place: place, side: place.mySeat, note: coop?(place.mySeat)).shadow(color: .black.opacity(fullBleed ? 0.7 : 0), radius: 0, y: 1)
             if call == nil {
                 Text(coop != nil ? "&" : "vs").font(.px(13, 700)).foregroundStyle(Color.paper.opacity(0.6))
-                MiniChip(place: place, side: place.mySeat.other, note: coop?(place.mySeat.other))
+                MiniChip(place: place, side: place.mySeat.other, note: coop?(place.mySeat.other)).shadow(color: .black.opacity(fullBleed ? 0.7 : 0), radius: 0, y: 1)
             }
             Spacer(minLength: 0)
             if session.practising { PixelTag(text: "Practice") }
@@ -120,7 +120,7 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
             bar(partner)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(LinearGradient(colors: [Color.black.opacity(0.45), Color.black.opacity(0)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: .top))
+                .background(LinearGradient(colors: [Color.black.opacity(0.6), Color.black.opacity(0.35), Color.black.opacity(0)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: .top))
             if stage == .count { countdown.frame(maxHeight: .infinity) }
             if stage == .over { result(stage, partner) }
             if let c = cheer { Confetti().id(c).allowsHitTesting(false) }

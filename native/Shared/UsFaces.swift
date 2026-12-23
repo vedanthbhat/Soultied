@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import WidgetKit
+import AppIntents
 import SoultiedCore
 
 /*
@@ -277,24 +278,25 @@ struct CountdownFace: View {
     let u: UsNow
     var medium = false
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            if let days = u.visitDays {
+        if let days = u.visitDays, let c = u.count {
+            ZStack(alignment: .topLeading) {
                 SceneFill(image: UsArt.image(WidgetArt.trip(w: medium ? 180 : 84, h: 84, along: u.along, today: days == 0)))
-            } else {
-                SceneFill(image: UsArt.couch(u, wide: medium))
-                LinearGradient(colors: [nightU.opacity(0.85), nightU.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 76)
-            }
-            VStack(alignment: .leading, spacing: medium ? 0 : -1) {
-                if let c = u.count {
+                VStack(alignment: .leading, spacing: medium ? 0 : -1) {
                     Text(c.n).onScene(c.n.count > 4 ? 28 : 36, shade: "#3d3870")
                     Text(c.label).onScene(medium ? 14 : 12.5, shade: "#3d3870")
-                } else {
-                    Text(u.setUp ? "When next?" : "Countdown").onScene(17)
-                    Text(u.setUp ? "Set the day in Soultied" : "Open Soultied").onScene(11.5, bold: false, color: emberU)
                 }
+                .padding(.horizontal, 13)
+                .padding(.top, 8)
             }
-            .padding(.horizontal, 13)
-            .padding(.top, 8)
+        } else {
+            // no day set: the two of you at home, and how long you've been together
+            ZStack(alignment: .bottomLeading) {
+                SceneFill(image: UsArt.couch(u, wide: medium))
+                LinearGradient(colors: [nightU.opacity(0), nightU.opacity(0.9)], startPoint: .top, endPoint: .bottom).frame(height: 50)
+                Text(u.count.map { "\($0.n) \($0.label)" } ?? (u.setUp ? "Set the day you meet" : "Open Soultied")).onScene(14)
+                    .padding(.horizontal, 13)
+                    .padding(.bottom, 10)
+            }
         }
     }
 }
@@ -382,10 +384,13 @@ struct ApartFace: View {
     }
 }
 
-/// the last thing they said, and them saying it
+/// the last thing they said, them saying it, and a few quick replies you can send from right here
 struct SaidFace: View {
     let u: UsNow
     var medium = false
+    var replies: [String] = []
+    /// what you've just said back
+    var replied: WidgetShare.Reply?
 
     private var words: String { u.said.isEmpty ? (u.setUp ? "…" : "Open Soultied and pair up") : u.said }
 
@@ -393,30 +398,43 @@ struct SaidFace: View {
         ZStack(alignment: medium ? .topTrailing : .top) {
             SceneFill(image: UsArt.image(WidgetArt.portrait(w: medium ? 118 : 55, h: 55, look: u.theirLook, mood: nil, x: medium ? 17 : 14)), align: .bottomLeading)
             Text(words)
-                .font(WidgetFont.px(medium ? 18 : 15, bold: true))
+                .font(WidgetFont.px(medium ? 17 : 15, bold: true))
                 .foregroundStyle(inkU)
                 .lineLimit(medium ? 3 : 2)
                 .minimumScaleFactor(0.65)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(.horizontal, 9)
                 .modifier(PaperBox())
-                .frame(height: medium ? 78 : 54)
-                .overlay(alignment: .bottomLeading) { SaidTail(side: medium).offset(x: medium ? -9 : 20, y: medium ? -14 : 8) }
+                .frame(height: medium ? 70 : 54)
+                .overlay(alignment: .bottomLeading) { SaidTail(side: medium).offset(x: medium ? -9 : 20, y: medium ? -8 : 8) }
                 .padding(.leading, medium ? 104 : 9)
                 .padding(.trailing, medium ? 14 : 9)
-                .padding(.top, medium ? 16 : 10)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(u.themName).onScene(13, shade: "#4a2c1e")
-                    Text(u.saidAgo).onScene(10.5, bold: false, shade: "#4a2c1e")
-                }
-                Spacer(minLength: 0)
-                if medium { Text("Tap to reply").onScene(12, shade: "#4a2c1e") }
+                .padding(.top, medium ? 14 : 10)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(medium ? "\(u.themName) · \(u.saidAgo)" : u.saidAgo).font(WidgetFont.px(10.5, bold: medium)).foregroundStyle(inkU.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.7)
+                    .opacity(u.saidAgo.isEmpty ? 0 : 1)
+                answer
             }
-            .padding(.leading, medium ? 106 : 76)
-            .padding(.trailing, 14)
-            .padding(.bottom, 6)
+            .padding(.leading, medium ? 106 : 72)
+            .padding(.trailing, medium ? 14 : 9)
+            .padding(.bottom, medium ? 14 : 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        }
+    }
+
+    @ViewBuilder private var answer: some View {
+        if let r = replied {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(r.ok ? "You: \(r.text)" : "Didn’t send").onScene(13, shade: "#4a2c1e")
+                Text(r.ok ? "Sent" : "Tap to open the chat").onScene(10.5, bold: false, shade: "#4a2c1e")
+            }
+            .frame(height: medium ? 28 : 60, alignment: .topLeading)
+        } else if u.setUp && !replies.isEmpty {
+            if medium {
+                HStack(spacing: 6) { ForEach(Array(replies.prefix(3).enumerated()), id: \.offset) { i, r in PixelTap(r, QuickReplyIntent(r), quiet: i > 0, wide: true) } }
+            } else {
+                VStack(spacing: 4) { ForEach(Array(replies.prefix(2).enumerated()), id: \.offset) { i, r in PixelTap(r, QuickReplyIntent(r), quiet: i > 0, wide: true) } }
+            }
         }
     }
 }
@@ -429,15 +447,23 @@ private struct SaidTail: View {
         if mode != .accented {
             Canvas { ctx, _ in
                 func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ c: Color) { ctx.fill(Path(CGRect(x: x, y: y, width: w, height: h)), with: .color(c)) }
-                for i in 0..<4 {
-                    let k = CGFloat(i)
-                    if side {
-                        box(k * 3, k * 3, 14 - k * 3, 3, inkU)
-                        if i > 0 { box(k * 3 + 1, k * 3 - 1, 14 - k * 3, 2, hexC("#fffaf0")) }
-                    } else {
-                        box(0, k * 3, 13 - k * 3, 3, inkU)
-                        if i < 3 { box(2, k * 3 - 2, 9 - k * 3, 3, hexC("#fffaf0")) }
-                    }
+                let paper = hexC("#fffaf0")
+                if side {
+                    // (its edge is 9 in from the left: the paper runs on through it)
+                    box(0, 0, 11, 3, inkU)
+                    box(0, 3, 3, 3, inkU)
+                    box(3, 3, 11, 3, paper)
+                    box(3, 6, 3, 3, inkU)
+                    box(6, 6, 8, 3, paper)
+                    box(6, 9, 5, 3, inkU)
+                } else {
+                    // (its edge is 2 down from the top)
+                    box(0, 2, 2, 9, inkU)
+                    box(2, 0, 9, 5, paper)
+                    box(11, 2, 2, 4, inkU)
+                    box(2, 5, 5, 3, paper)
+                    box(7, 5, 4, 3, inkU)
+                    box(2, 8, 5, 3, inkU)
                 }
             }
             .frame(width: 14, height: 12)
