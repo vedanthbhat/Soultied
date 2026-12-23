@@ -37,9 +37,11 @@ def texts(native):
             'This is the iPhone app, made for the iPhone, with Sign in with Apple.'
         )
         WHATS_NEW = (
-            'New: practice rounds in every live game, invite links that open the app, a first letter you can leave '
-            'before your person joins, gentle reminders, and numbers you can actually read. Please try an invite link '
-            'between two iPhones, and tell us anything that feels off.'
+            'New: text each other in the app, widgets redrawn as little scenes, a new Kitchen Rush, real music in the '
+            'games, practice rounds, and invite links that open the app. Please try these on a real phone: 1) add '
+            '"Their voice" to your home screen, play a voice note from it, and record one back from it. 2) Add '
+            '"Their words" and tap a quick reply. 3) Press and hold a message notification and type a reply. '
+            'None of these should open the app. Tell us anything that feels off.'
         )
         NOTES = (
             'Soultied has no usernames or passwords: people sign in with Sign in with Apple (or Google), so any Apple '

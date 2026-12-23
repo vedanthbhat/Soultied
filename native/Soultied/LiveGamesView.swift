@@ -91,10 +91,10 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
             Button("✕") { dismiss() }
                 .buttonStyle(.px(.paper, small: true))
                 .accessibilityLabel("Leave the game, back to all games")
-            MiniChip(place: place, side: place.mySeat, note: coop?(place.mySeat)).shadow(color: .black.opacity(fullBleed ? 0.7 : 0), radius: 0, y: 1)
+            MiniChip(place: place, side: place.mySeat, note: coop?(place.mySeat)).background(Color.black.opacity(fullBleed ? 0.45 : 0).padding(-4))
             if call == nil {
                 Text(coop != nil ? "&" : "vs").font(.px(13, 700)).foregroundStyle(Color.paper.opacity(0.6))
-                MiniChip(place: place, side: place.mySeat.other, note: coop?(place.mySeat.other)).shadow(color: .black.opacity(fullBleed ? 0.7 : 0), radius: 0, y: 1)
+                MiniChip(place: place, side: place.mySeat.other, note: coop?(place.mySeat.other)).background(Color.black.opacity(fullBleed ? 0.45 : 0).padding(-4))
             }
             Spacer(minLength: 0)
             if session.practising { PixelTag(text: "Practice") }

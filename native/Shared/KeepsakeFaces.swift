@@ -194,7 +194,7 @@ struct VoiceFace: View {
                 line("Sending…")
             case .sent:
                 line("Sent")
-                if medium { small("It’s on \(who)’s phone") }
+                if medium { small("\(who) can play it now") }
             case .failed:
                 line("Didn’t send")
                 if medium { small("It’s still here. Try again?") }
