@@ -1,0 +1,4 @@
+native/Soultied/StreamView.swift:749:10: warning: non-Sendable parameter type '[AnyHashable : Any]' cannot be sent from caller of protocol requirement 'application(_:didReceiveRemoteNotification:)' into main actor-isolated implementation; this is an error in the Swift 6 language mode
+native/Soultied/Push.swift:89:13: warning: capture of 'c' with non-Sendable type 'UNUserNotificationCenter' in a '@Sendable' closure
+native/Soultied/Push.swift:3:1: warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'UserNotifications'
+** BUILD SUCCEEDED **
