@@ -47,9 +47,8 @@ final class WidgetLink {
 enum WidgetBridge {
     /// what the board widget shows, so it's only drawn again when that changes
     private static var lastPhotos: [String] = []
-    /// and the voice note and memory widgets
+    /// and the voice note widget
     private static var lastVoice = ""
-    private static var lastMemories: [String] = []
 
     /// (called from the views, on the main thread)
     static func sync(_ place: PlaceModel) {
@@ -115,11 +114,6 @@ enum WidgetBridge {
             lastVoice = voice
             WidgetCenter.shared.reloadTimelines(ofKind: WidgetShare.voiceKind)
         }
-        let kept = place.memoryItems.values.map { "\($0.id) \($0.day) \($0.title) \($0.photo)" }.sorted()
-        if kept != lastMemories {
-            lastMemories = kept
-            WidgetCenter.shared.reloadTimelines(ofKind: WidgetShare.memoryKind)
-        }
     }
 
     /// signed out, or out of the place: the widgets go back to asking you to open the app
@@ -128,7 +122,6 @@ enum WidgetBridge {
         WidgetShare.clear()
         lastPhotos = []
         lastVoice = ""
-        lastMemories = []
         WidgetCenter.shared.reloadAllTimelines()
     }
 }
@@ -148,7 +141,6 @@ struct WidgetSync: ViewModifier {
             .onChange(of: place.notes) { _, _ in WidgetBridge.sync(place) }
             .onChange(of: place.photos) { _, _ in WidgetBridge.sync(place) }
             .onChange(of: place.voices) { _, _ in WidgetBridge.sync(place) }
-            .onChange(of: place.memoryItems) { _, _ in WidgetBridge.sync(place) }
             .onChange(of: place.them) { _, _ in WidgetBridge.sync(place) }
             .onChange(of: place.couch) { _, _ in WidgetBridge.sync(place) }
             .onChange(of: place.moods) { _, _ in WidgetBridge.sync(place) }

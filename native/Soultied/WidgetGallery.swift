@@ -5,8 +5,8 @@ import SoultiedCore
 /*
  * The home-screen widgets, drawn by the app at their real sizes on a pretend home screen, so each build's
  * screenshots show them (a simulator can't put a widget on its home screen from a script).
- *   -widgets doodle | board | empty | us (the fire, the countdown, their mood) | fires (the fire at each strength)
- *   | lock (the round and long ones on the lock screen) | apart (their time, and how far apart) | keepsakes (their voice, and memories) | voice (playing, and recording one back) | chat (their words, and the
+ *   -widgets doodle | board | empty | us (the two of you, and the countdown) | fires (the fire at each strength)
+ *   | lock (the round and long ones on the lock screen) | apart (their time, and how far apart) | keepsakes (their voice) | voice (playing, and recording one back) | chat (their words, and the
  *   lock screen's)
  */
 struct WidgetGallery: View {
@@ -30,10 +30,6 @@ struct WidgetGallery: View {
                     }
                     tile(medium) { CountdownFace(u: .demo, medium: true) }
                     tile(medium) { UsFace(u: .demo) }
-                    HStack(spacing: 22) {
-                        tile(small) { MoodFace(u: .demo) }
-                        tile(small) { MoodFace(u: Self.feeling(.sleepy, "")) }
-                    }
                 case "lock":
                     lockScreen
                 case "fires":
@@ -89,14 +85,9 @@ struct WidgetGallery: View {
                 case "keepsakes":
                     HStack(spacing: 22) {
                         tile(small) { VoiceFace(voice: .demo, name: "Rohan", setUp: true) }
-                        tile(small) { MemoryFace(memory: Self.memoryWithPhoto, setUp: true) }
-                    }
-                    tile(medium) { VoiceFace(voice: .demo, name: "Rohan", setUp: true, medium: true) }
-                    tile(medium) { MemoryFace(memory: Self.memoryWithPhoto, setUp: true, size: .medium) }
-                    HStack(spacing: 22) {
-                        tile(small) { MemoryFace(memory: .demo, setUp: true) }
                         tile(small) { VoiceFace(voice: nil, name: "Rohan", setUp: true) }
                     }
+                    tile(medium) { VoiceFace(voice: .demo, name: "Rohan", setUp: true, medium: true) }
                 case "voice":
                     HStack(spacing: 22) {
                         tile(small) { VoiceFace(voice: .demo, name: "Rohan", setUp: true, going: Self.going { $0.playing = Date()...Date().addingTimeInterval(31) }) }
@@ -130,7 +121,7 @@ struct WidgetGallery: View {
                 disc { FireRound(u: .demo) }
                 disc { CountdownRound(u: .demo) }
                 disc { ApartRound(u: .demo, date: Self.evening) }
-                disc { MoodRound(u: .demo) }
+                disc { DoodleInk(px: Doodle.demo).padding(8) }
             }
             HStack(spacing: 14) {
                 row { TripRow(u: .demo) }
@@ -141,14 +132,12 @@ struct WidgetGallery: View {
                 row { ApartRow(u: .demo, date: Self.evening.addingTimeInterval(7 * 3600)) }
             }
             HStack(spacing: 14) {
-                row { MoodRow(u: .demo) }
                 row { FireRow(u: Self.fire(0, 0)) }
             }
             HStack(spacing: 12) {
                 disc { FireRound(u: Self.fire(3, 123)) }
                 disc { CountdownRound(u: Self.counting(0)) }
                 disc { CountdownRound(u: Self.counting(nil)) }
-                disc { DoodleInk(px: Doodle.demo).padding(8) }
             }
             Text(UsNow.demo.countLine).font(WidgetFont.px(13))
         }
@@ -170,12 +159,6 @@ struct WidgetGallery: View {
         var g = VoiceGoing()
         change(&g)
         return g
-    }
-
-    private static func feeling(_ m: MoodId, _ text: String) -> UsNow {
-        var u = UsNow.demo
-        u.mood = MoodEntry(mood: m, text: text, at: Date().timeIntervalSince1970 * 1000)
-        return u
     }
 
     private static func fire(_ level: Int, _ streak: Int) -> UsNow {
@@ -225,17 +208,6 @@ struct WidgetGallery: View {
     private func board(_ size: WidgetSize, _ items: [BoardItem], setUp: Bool = true) -> some View {
         BoardCard(items: items, size: size, setUp: setUp)
             .background(CorkBoard())
-    }
-
-    /// a memory with one of the pretend photos, from this day a couple of years back
-    private static var memoryWithPhoto: MemoryNow {
-        var m = MemoryNow.demo
-        m.title = "The rainy city trip"
-        m.day = "2024-" + String(KeepsakeArt.today().suffix(5))
-        m.text = "Two umbrellas, one of them broken. Best weekend."
-        m.photo = photos.last?.image
-        m.onThisDay = true
-        return m
     }
 
     /// pretend photos for the demo room's board: a sunset over the sea, chai, the hills, a rainy window

@@ -31,8 +31,8 @@ private final class TrapMemory {
     var acc: Double = 0
     var at: Double = 0
     var sent: Double = 0
-    var left = false
-    var right = false
+    /// which way your thumb says: -1, 0 or 1 (always what it's doing now: RunPads)
+    var dir = 0
     var jump = false
     /// seconds into the race, as your runner has stepped it (kept in time with the host's clock)
     var simT: Double = 0
@@ -70,7 +70,6 @@ private final class TrapMemory {
     var autoSet = false
     let painter = PlatformArt.Painter()
 
-    var dir: Int { (right ? 1 : 0) - (left ? 1 : 0) }
 
     func pop(_ k: PlatformArt.Pop.Kind, x: Double, y: Double, at: Double) {
         pops.append(PlatformArt.Pop(k, x: x, y: y, at: at))
@@ -98,7 +97,7 @@ private struct TrapSwapBoard: View {
             GamePosterArt(kind: .trapswap, place: place)
         } content: {
             GeometryReader { g in
-                let top = Swift.max(g.safeAreaInsets.top, 44)
+                let top = Swift.max(CallSize.screenTop, 44)
                 let bottom = Swift.max(g.safeAreaInsets.bottom, 12)
                 ZStack(alignment: .top) {
                     if let s {
@@ -285,14 +284,12 @@ private struct TrapSwapBoard: View {
 
     private func controls(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 14) {
-            GamePad(glyph: GamePad.left, label: "Run left", size: 68, chrome: .candy) { memory.left = $0 }
-            GamePad(glyph: GamePad.right, label: "Run right", size: 68, chrome: .candy) { memory.right = $0 }
+            RunPads(chrome: .candy) { memory.dir = $0 }
             Spacer(minLength: 8)
             GamePad(glyph: GamePad.up, label: "Jump", size: 88, chrome: .candy) { down in if down { memory.jump = true } }
                 .padding(.bottom, 10)
         }
         .opacity(live ? 1 : 0.45)
-        .allowsHitTesting(live)
     }
 
     /// three, two, one, go: before the race
@@ -389,8 +386,6 @@ private struct TrapSwapBoard: View {
             session.act(.ready)
         }
         guard s.phase == "race" else {
-            mem.left = false
-            mem.right = false
             mem.jump = false
             return
         }

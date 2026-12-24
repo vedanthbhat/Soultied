@@ -37,6 +37,19 @@ of them, so 2.2 is about that:
   app (`ios.yml`, `testflight.yml`), which could have sent the wrong app to testers. `ios/App/App/Assets.xcassets` stays:
   the app's icons are made there.
 
+## Also in 2.2 (24 Dec): buttons, fewer widgets, the app on film
+
+- **Game buttons** (`GameTouch.swift`). The arrows in Tied, Trap Swap and Trust Fall stuck or ignored presses: they were
+  SwiftUI drag gestures, which end silently when iOS takes a touch away. Every held button (`RunPads`, `GamePad`, `DPad`,
+  `PressPad`, the escape rooms' `HoldPad`) is now a plain view (`TouchZone`) that's told about every touch, several at once.
+  In a game `LiveFrame` also defers iOS's edge swipes, which held touches back near the bottom of the screen. Use
+  `TouchZone`, not `DragGesture(minimumDistance: 0)`, for anything you hold.
+- **Seven widgets, not ten.** Gone: Memories, Their mood (Their words has your person in it; Us has the mood), and The fire
+  as a widget of its own: it's the small size of Us now (same `kind`, so ones already up stay).
+- **The app on film** (`native/SoultiedCheck`, `.github/workflows/native-check.yml`). Put `[video]` in a commit message:
+  GitHub presses the buttons on a simulated iPhone, looks round every tab, plays a bit of every game, films it, and keeps the
+  recordings and `checks.txt` on the `native-check` branch.
+
 ## Also in 2.2 (23 Dec, after the first push): talking, Kitchen Rush, the table
 
 - **Chat** (`Chat.swift`, `ChatViews.swift`; the website's `together/chat.ts`, `ChatDock.tsx`). A button between your

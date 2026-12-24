@@ -68,8 +68,8 @@ private final class TrustMemory {
     var acc: Double = 0
     var at: Double = 0
     var sent: Double = 0
-    var left = false
-    var right = false
+    /// which way your thumb says: -1, 0 or 1 (always what it's doing now: RunPads)
+    var dir = 0
     var jump = false
     /// you got hurt: waiting for the host to start the level again
     var waiting = false
@@ -109,7 +109,6 @@ private final class TrustMemory {
     var clearFrom: (me: (x: Double, y: Double), them: (x: Double, y: Double)) = (me: (x: 0, y: 0), them: (x: 0, y: 0))
     var shut = false
 
-    var dir: Int { (right ? 1 : 0) - (left ? 1 : 0) }
 
     func pop(_ k: PlatformArt.Pop.Kind, x: Double, y: Double, at: Double) {
         pops.append(PlatformArt.Pop(k, x: x, y: y, at: at))
@@ -145,7 +144,7 @@ private struct TrustBoard: View {
             GamePosterArt(kind: .trustfall, place: place)
         } content: {
             GeometryReader { g in
-                let top = Swift.max(g.safeAreaInsets.top, 44)
+                let top = Swift.max(CallSize.screenTop, 44)
                 let bottom = Swift.max(g.safeAreaInsets.bottom, 12)
                 ZStack(alignment: .top) {
                     course(s, L, size: g.size, padBottom: bottom + 104)
@@ -328,14 +327,12 @@ private struct TrustBoard: View {
 
     private func controls(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 14) {
-            GamePad(glyph: GamePad.left, label: "Run left", size: 68, chrome: .temple) { memory.left = $0 }
-            GamePad(glyph: GamePad.right, label: "Run right", size: 68, chrome: .temple) { memory.right = $0 }
+            RunPads(chrome: .temple) { memory.dir = $0 }
             Spacer(minLength: 8)
             GamePad(glyph: GamePad.up, label: "Jump", size: 88, chrome: .temple) { down in if down { memory.jump = true } }
                 .padding(.bottom, 10)
         }
         .opacity(live ? 1 : 0.45)
-        .allowsHitTesting(live)
     }
 
     /// the seer taps a tile: a warning on it, on both screens
@@ -428,8 +425,6 @@ private struct TrustBoard: View {
         guard session.stage(now: t) == .play, s.phase == "climb", !mem.waiting else {
             mem.acc = 0
             if s.phase != "climb" {
-                mem.left = false
-                mem.right = false
                 mem.jump = false
             }
             return

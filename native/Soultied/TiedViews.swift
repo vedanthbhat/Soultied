@@ -96,8 +96,8 @@ private final class TiedMemory {
     var acc: Double = 0
     var at: Double = 0
     var sent: Double = 0
-    var left = false
-    var right = false
+    /// which way your thumb says: -1, 0 or 1 (always what it's doing now: RunPads)
+    var dir = 0
     var jump = false
     /// you fell: waiting for the host to start the floor again
     var waiting = false
@@ -145,7 +145,6 @@ private final class TiedMemory {
     var clearFrom: (me: (x: Double, y: Double), them: (x: Double, y: Double)) = (me: (x: 0, y: 0), them: (x: 0, y: 0))
     var shut = false
 
-    var dir: Int { (right ? 1 : 0) - (left ? 1 : 0) }
 
     func pop(_ k: PlatformArt.Pop.Kind, x: Double, y: Double, at: Double) {
         pops.append(PlatformArt.Pop(k, x: x, y: y, at: at))
@@ -349,14 +348,12 @@ private struct TiedBoard: View {
 
     private func controls(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 14) {
-            GamePad(glyph: GamePad.left, label: "Run left", size: 68) { memory.left = $0 }
-            GamePad(glyph: GamePad.right, label: "Run right", size: 68) { memory.right = $0 }
+            RunPads { memory.dir = $0 }
             Spacer(minLength: 8)
             GamePad(glyph: GamePad.up, label: "Jump", size: 88) { down in if down { memory.jump = true } }
                 .padding(.bottom, 10)
         }
         .opacity(live ? 1 : 0.45)
-        .allowsHitTesting(live)
     }
 
     /* ---------- a frame of the game ---------- */
@@ -443,10 +440,8 @@ private struct TiedBoard: View {
         }
         guard session.stage(now: t) == .play, s.phase == "climb", !mem.waiting else {
             mem.acc = 0
-            // (the pads are off: a finger still on one doesn't keep you running later)
+            // (a jump from before doesn't count; a thumb still on an arrow does)
             if s.phase != "climb" {
-                mem.left = false
-                mem.right = false
                 mem.jump = false
             }
             return
@@ -812,27 +807,22 @@ struct GamePad: View {
     }
 
     private var pad: some View {
-        GlyphView(glyph: chrome.glyph(glyph), scale: size > 80 ? 5 : 4)
-            .frame(width: size, height: size)
-            .background(Circle().fill(chrome.pad(down)))
-            .overlay(Circle().strokeBorder(chrome.ring(down), lineWidth: 2.5))
-            .scaleEffect(down ? 0.93 : 1)
-            .animation(.easeOut(duration: 0.08), value: down)
-            .contentShape(Circle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        if !down {
-                            down = true
-                            Haptics.tap()
-                            on(true)
-                        }
-                    }
-                    .onEnded { _ in
-                        down = false
-                        on(false)
-                    }
-            )
+        PadFace(glyph: glyph, size: size, chrome: chrome, down: down)
+            .overlay {
+                TouchZone(onChange: { at in
+                    guard down == at.isEmpty else { return }
+                    down = !at.isEmpty
+                    if down { Haptics.tap() }
+                    on(down)
+                })
+                // (a thumb that lands a little outside still counts)
+                .padding(-6)
+            }
+            .accessibilityElement()
+            .accessibilityAction {
+                on(true)
+                on(false)
+            }
             .accessibilityLabel(label)
             .accessibilityAddTraits(.isButton)
     }
@@ -883,22 +873,23 @@ struct DPad: View {
         }
         .frame(width: size, height: size)
         .animation(.easeOut(duration: 0.08), value: way)
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { v in
-                    let dx = v.location.x - size / 2, dy = v.location.y - size / 2
-                    // (the very middle doesn't count: it's between the ways)
-                    guard dx * dx + dy * dy > (arm * 0.3) * (arm * 0.3) else { return }
-                    let w = abs(dx) > abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3)
-                    if w != way {
-                        way = w
-                        Haptics.tap()
-                        on(w)
-                    }
+        .overlay {
+            TouchZone(onChange: { at in
+                guard let p = at.last else {
+                    way = nil
+                    return
                 }
-                .onEnded { _ in way = nil }
-        )
+                let dx = p.x - size / 2, dy = p.y - size / 2
+                // (the very middle doesn't count: it's between the ways)
+                guard dx * dx + dy * dy > (arm * 0.3) * (arm * 0.3) else { return }
+                let w = abs(dx) > abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3)
+                if w != way {
+                    way = w
+                    Haptics.tap()
+                    on(w)
+                }
+            })
+        }
     }
 
     private func offset(_ w: Int, _ arm: CGFloat) -> CGSize {

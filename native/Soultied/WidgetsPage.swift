@@ -51,6 +51,8 @@ struct WidgetsCard: View {
         "Swipe through them, and tap Add Widget on the one you like. To change the quick replies, press and hold it, then Edit Widget.",
     ]
 
+    private var theirDoodle: String { place.notes.first { $0.kind == .doodle && $0.by == place.them && !$0.gone }?.doodle ?? Doodle.demo }
+
     /// a pretend lock screen, with the real widgets on it
     private var lockScreen: some View {
         VStack(spacing: 6) {
@@ -60,11 +62,11 @@ struct WidgetsCard: View {
                 disc { FireRound(u: u) }
                 disc { CountdownRound(u: u) }
                 disc { ApartRound(u: u, date: place.now) }
-                disc { MoodRound(u: u) }
+                disc { DoodleInk(px: theirDoodle).padding(8) }
             }
             HStack(alignment: .center, spacing: 14) {
                 SaidRow(u: u).frame(width: 148, height: 72)
-                DoodleInk(px: place.notes.first { $0.kind == .doodle && $0.by == place.them && !$0.gone }?.doodle ?? Doodle.demo).frame(width: 96, height: 72)
+                TripRow(u: u).frame(width: 148, height: 72)
             }
             .padding(.top, 6)
         }
@@ -74,7 +76,7 @@ struct WidgetsCard: View {
         .background(LinearGradient(colors: [Color(hex: "#3b4f86"), Color(hex: "#8f6aa0"), Color(hex: "#d9967f")], startPoint: .top, endPoint: .bottom))
         .overlay(Rectangle().strokeBorder(Color.ink, lineWidth: PX))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("A lock screen with Soultied’s widgets under the clock: the streak, the countdown, their time, their mood, their last message and their doodle")
+        .accessibilityLabel("A lock screen with Soultied’s widgets under the clock: the streak, the countdown, their time, their doodle and their last message")
     }
 
     private var homeScreen: some View {

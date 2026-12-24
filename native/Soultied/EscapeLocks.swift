@@ -713,21 +713,14 @@ struct HoldPad: View {
             .frame(maxWidth: .infinity)
             .background(holding ? Color.terracottaD : Color.terracotta)
             .overlay(Rectangle().strokeBorder(Color.ink, lineWidth: 3))
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        if !down {
-                            down = true
-                            Haptics.tap()
-                            onHold(true)
-                        }
-                    }
-                    .onEnded { _ in
-                        down = false
-                        onHold(false)
-                    }
-            )
+            .overlay {
+                TouchZone(onChange: { at in
+                    guard down == at.isEmpty else { return }
+                    down = !at.isEmpty
+                    if down { Haptics.tap() }
+                    onHold(down)
+                })
+            }
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(title)
             .accessibilityHint("Hold it down")

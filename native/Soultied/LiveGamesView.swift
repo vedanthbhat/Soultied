@@ -54,6 +54,9 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
         .background(GameBackdrop())
         .statusBarHidden(immersive)
         .persistentSystemOverlays(immersive ? .hidden : .automatic)
+        // (iOS holds back touches near the edges until they move, in case they're a swipe of its own: in a game the
+        // buttons get them first, and leaving the app takes a second swipe)
+        .defersSystemGestures(on: immersive ? .all : [])
         .onChange(of: session.end?.line) { _, _ in
             guard let r = session.end else { return }
             if r.winner == place.mySeat.rawValue || coop != nil {
@@ -417,21 +420,11 @@ struct PressPad<Label: View>: View {
     var enabled = true
     let onPress: () -> Void
     @ViewBuilder var label: () -> Label
-    @State private var down = false
 
     var body: some View {
         label()
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        if !down {
-                            down = true
-                            if enabled { onPress() }
-                        }
-                    }
-                    .onEnded { _ in down = false }
-            )
+            // (every finger counts, as it lands: two thumbs pull twice as fast)
+            .overlay { TouchZone(onDown: { _ in if enabled { onPress() } }) }
             .opacity(enabled ? 1 : 0.7)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { if enabled { onPress() } }

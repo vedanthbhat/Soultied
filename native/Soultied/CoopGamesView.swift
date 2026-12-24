@@ -385,7 +385,7 @@ private struct KitchenBoard: View {
                         Image(decorative: image, scale: 1).resizable().interpolation(.none)
                             .frame(width: g.size.width, height: CGFloat(layout.H) * scale)
                             // (a tap counts the moment it lands: chopping's quick)
-                            .overlay { TapPad { p in tap(Int(p.x / scale), Int(p.y / scale), layout) } }
+                            .overlay { TouchZone(onDown: { p in tap(Int(p.x / scale), Int(p.y / scale), layout) }) }
                         hud(s, hostNow)
                             .padding(.horizontal, 12)
                             .padding(.trailing, call.map { $0.width + 4 } ?? 0)
@@ -667,22 +667,4 @@ private struct ShiftPicker: View {
         .padding(.vertical, 10)
         .pxBox()
     }
-}
-
-/// says where each finger lands, the moment it does (a tap gesture waits for it to lift)
-struct TapPad: UIViewRepresentable {
-    let onDown: (CGPoint) -> Void
-
-    final class Pad: UIView {
-        var onDown: (CGPoint) -> Void = { _ in }
-        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { touches.forEach { onDown($0.location(in: self)) } }
-    }
-
-    func makeUIView(context: Context) -> Pad {
-        let v = Pad()
-        v.isMultipleTouchEnabled = true
-        v.backgroundColor = .clear
-        return v
-    }
-    func updateUIView(_ v: Pad, context: Context) { v.onDown = onDown }
 }

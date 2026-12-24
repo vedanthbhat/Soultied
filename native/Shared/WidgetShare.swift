@@ -12,19 +12,16 @@ enum WidgetShare {
     /// the widgets' kinds (WidgetCenter reloads them by these): their doodle, and our board of photos
     static let kind = "SoultiedDoodle"
     static let boardKind = "SoultiedBoard"
-    /// and the fire, the countdown, your person's mood, and all three together
-    static let fireKind = "SoultiedFire"
+    /// and the two of you (it was "The fire" until 2.2, so one that's already up stays up), and the countdown
+    static let usKind = "SoultiedFire"
     static let countdownKind = "SoultiedCountdown"
-    static let moodKind = "SoultiedMood"
-    static let usKind = "SoultiedUs"
     /// and your person's time, and how far apart you are
     static let apartKind = "SoultiedApart"
-    /// and your person's newest voice note, and a memory from your wall (KeepsakeFaces.swift)
+    /// and your person's newest voice note (KeepsakeFaces.swift)
     static let voiceKind = "SoultiedVoice"
-    static let memoryKind = "SoultiedMemories"
     /// and the last thing they said to you
     static let chatKind = "SoultiedChat"
-    static var usKinds: [String] { [fireKind, countdownKind, moodKind, usKind, apartKind, chatKind] }
+    static var usKinds: [String] { [usKind, countdownKind, apartKind, chatKind] }
 
     struct Config: Codable, Equatable {
         var sid: String

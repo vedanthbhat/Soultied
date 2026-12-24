@@ -11,15 +11,12 @@ import SoultiedCore
  *   Their words    the last thing they texted you, on the home screen and the lock screen (tap: reply, or send a
  *                  quick reply from its buttons)
  *   Our board      your newest wall photos as Polaroids on cork (tap: your photos)
- *   The fire       the two of you on your couch, the fire behind it burning as well as you've been showing up (and
- *                  on the lock screen: the flame, and the last seven days)
+ *   Us             the two of you on your couch, the fire behind it burning as well as you've been showing up (wide,
+ *                  your whole living room; on the lock screen, the flame and the last seven days)
  *   Countdown      the days till you're next together (or the days you've been together)
- *   Their mood     how your person's feeling
- *   Us             your living room, with all three
  *   Their time     the sky where your person is, the time there, and how far apart you are
  *   Their voice    your person's newest voice note (it plays, and records one back, without
  *                  opening Soultied: WidgetIntents.swift, VoiceAway.swift)
- *   Memories       a memory from your wall each day, the ones from this day in other years first
  * The app leaves a way in (WidgetShare, a keychain group they share); the widgets look for new things
  * themselves (Firestore's REST API, signed in with Firebase's refresh token), every 20 minutes or so as iOS
  * allows, and straight away when the app sees something new.
@@ -31,20 +28,10 @@ struct SoultiedWidgets: WidgetBundle {
         DoodleWidget()
         SaidWidget()
         BoardWidget()
-        FireWidget()
-        CountdownWidget()
-        MoodWidget()
         UsWidget()
+        CountdownWidget()
         ApartWidget()
         VoiceWidget()
-        // (a bundle holds ten: the rest go in another, inside it)
-        MoreWidgets().body
-    }
-}
-
-struct MoreWidgets: WidgetBundle {
-    var body: some Widget {
-        MemoryWidget()
         VoiceActivityWidget()
     }
 }
@@ -262,64 +249,7 @@ struct VoiceWidget: Widget {
     }
 }
 
-/* ---------- memories ---------- */
-
-struct MemoryEntry: TimelineEntry {
-    let date: Date
-    let setUp: Bool
-    let memory: MemoryNow?
-}
-
-struct MemoryProvider: TimelineProvider {
-    func placeholder(in context: Context) -> MemoryEntry { MemoryEntry(date: Date(), setUp: true, memory: .demo) }
-
-    func getSnapshot(in context: Context, completion: @escaping (MemoryEntry) -> Void) {
-        let m = Fetch.cachedMemory(on: Date())
-        if context.isPreview && m == nil {
-            completion(placeholder(in: context))
-            return
-        }
-        completion(MemoryEntry(date: Date(), setUp: WidgetShare.load().config != nil, memory: m))
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<MemoryEntry>) -> Void) {
-        let now = Date()
-        // (now, and each of the next two midnights: a different memory each day)
-        var dates = [now]
-        var day = Calendar.current.startOfDay(for: now)
-        for _ in 0..<2 {
-            day = Calendar.current.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(86400)
-            dates.append(day.addingTimeInterval(5))
-        }
-        Task {
-            await Fetch.freshMemories(for: dates)
-            let setUp = WidgetShare.load().config != nil
-            completion(Timeline(entries: dates.map { MemoryEntry(date: $0, setUp: setUp, memory: Fetch.cachedMemory(on: $0)) }, policy: .after(now.addingTimeInterval(60 * 60))))
-        }
-    }
-}
-
-struct MemoryWidgetView: View {
-    @Environment(\.widgetFamily) private var family
-    let entry: MemoryEntry
-    var body: some View {
-        MemoryFace(memory: entry.memory, setUp: entry.setUp, size: family.faceSize, now: entry.date)
-            .containerBackground(for: .widget) { Color(red: 0.984, green: 0.953, blue: 0.886) }
-            .widgetURL(URL(string: "soultied://memories"))
-    }
-}
-
-struct MemoryWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetShare.memoryKind, provider: MemoryProvider()) { MemoryWidgetView(entry: $0) }
-            .configurationDisplayName("Memories")
-            .description("A memory from your wall each day. On the day something happened, it comes back.")
-            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
-            .contentMarginsDisabled()
-    }
-}
-
-/* ---------- the fire, the countdown, their mood ---------- */
+/* ---------- the two of you, and the countdown ---------- */
 
 struct UsEntry: TimelineEntry {
     let date: Date
@@ -365,7 +295,7 @@ struct Backdrop: View {
     }
 }
 
-struct FireWidgetView: View {
+struct UsWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: UsEntry
     var body: some View {
@@ -375,6 +305,7 @@ struct FireWidgetView: View {
             case .accessoryCircular: FireRound(u: u).widgetAccentable()
             case .accessoryRectangular: FireRow(u: u)
             case .accessoryInline: Text(u.level > 0 ? "\(u.streak) \(u.streak == 1 ? "day" : "days") by the fire" : "Embers: show up together today")
+            case .systemMedium: UsFace(u: u)
             default: FireFace(u: u)
             }
         }
@@ -383,12 +314,12 @@ struct FireWidgetView: View {
     }
 }
 
-struct FireWidget: Widget {
+struct UsWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetShare.fireKind, provider: UsProvider()) { FireWidgetView(entry: $0) }
-            .configurationDisplayName("The fire")
-            .description("The two of you by the fire. It burns brighter every day you both show up.")
-            .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        StaticConfiguration(kind: WidgetShare.usKind, provider: UsProvider()) { UsWidgetView(entry: $0) }
+            .configurationDisplayName("Us")
+            .description("The two of you by the fire, which burns brighter every day you both show up. The wide one is your whole living room.")
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
             .contentMarginsDisabled()
     }
 }
@@ -417,34 +348,6 @@ struct CountdownWidget: Widget {
             .configurationDisplayName("Countdown")
             .description("The days till you’re next together (or how long you’ve been together).")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
-            .contentMarginsDisabled()
-    }
-}
-
-struct MoodWidgetView: View {
-    @Environment(\.widgetFamily) private var family
-    let entry: UsEntry
-    var body: some View {
-        let u = entry.u
-        Group {
-            switch family {
-            case .accessoryCircular: MoodRound(u: u)
-            case .accessoryRectangular: MoodRow(u: u)
-            case .accessoryInline: Text(u.mood.map { "\(u.themName): \($0.line)" } ?? "\(u.themName): no mood yet")
-            default: MoodFace(u: u)
-            }
-        }
-        .containerBackground(for: .widget) { Backdrop(family: family, color: Color(red: 0.98, green: 0.95, blue: 0.89)) }
-        .widgetURL(homeURL)
-    }
-}
-
-struct MoodWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetShare.moodKind, provider: UsProvider()) { MoodWidgetView(entry: $0) }
-            .configurationDisplayName("Their mood")
-            .description("Your person, and how they’re feeling today.")
-            .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
             .contentMarginsDisabled()
     }
 }
@@ -581,20 +484,6 @@ private struct VoiceActivityTime: View {
     let state: VoiceActivity.ContentState
     var body: some View {
         if state.full { Text("1:00") } else { Text(timerInterval: state.since...state.since.addingTimeInterval(VOICE_MAX_SECS), countsDown: false).monospacedDigit() }
-    }
-}
-
-struct UsWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetShare.usKind, provider: UsProvider()) { entry in
-            UsFace(u: entry.u)
-                .containerBackground(for: .widget) { Color(red: 0.98, green: 0.95, blue: 0.89) }
-                .widgetURL(homeURL)
-        }
-        .configurationDisplayName("Us")
-        .description("Your whole living room: the two of you, the countdown and how your person’s feeling.")
-        .supportedFamilies([.systemMedium])
-        .contentMarginsDisabled()
     }
 }
 
@@ -815,64 +704,6 @@ enum Fetch {
             // offline: keep what's there
         }
         return cachedVoice()
-    }
-
-    /* memories */
-
-    private struct Kept: Codable { var id: String; var title: String; var day: String; var text: String; var photo: String }
-
-    private static var memoriesFile: URL { cacheDir.appendingPathComponent("memories.json") }
-    /// (".jpeg", so the board's tidying up of its ".jpg" photos leaves these alone)
-    private static func memoryPhotoFile(_ id: String) -> URL { cacheDir.appendingPathComponent("memory-\(id).jpeg") }
-
-    private static func keptMemories() -> [Kept] {
-        guard let d = try? Data(contentsOf: memoriesFile), let k = try? JSONDecoder().decode([Kept].self, from: d) else { return [] }
-        return k
-    }
-
-    /// the memory to show on `date`, from what was last fetched
-    static func cachedMemory(on date: Date) -> MemoryNow? {
-        guard WidgetShare.load().config != nil else { return nil }
-        let kept = keptMemories()
-        guard let pick = KeepsakeArt.pick(kept.map { $0.day }, today: KeepsakeArt.today(date)) else { return nil }
-        let m = kept[pick.index]
-        let photo = m.photo.isEmpty ? nil : (try? Data(contentsOf: memoryPhotoFile(m.photo))).flatMap { UIImage(data: $0) }
-        return MemoryNow(title: m.title, day: m.day, text: m.text, photo: photo, onThisDay: pick.onThisDay)
-    }
-
-    /// looks at your memories again, and fetches the photos of the ones coming up on `dates`
-    static func freshMemories(for dates: [Date]) async {
-        let s = WidgetShare.load()
-        guard let c = s.config else {
-            try? FileManager.default.removeItem(at: memoriesFile)
-            return
-        }
-        do {
-            let t = try await token(c)
-            let items = memories(try await get(root(c) + "/meta/memories", t))
-            let kept = items.values
-                .sorted { $0.day == $1.day ? $0.id < $1.id : $0.day < $1.day }
-                .map { Kept(id: $0.id, title: $0.title, day: $0.day, text: $0.text, photo: $0.photo) }
-            if let d = try? JSONEncoder().encode(kept) { try? d.write(to: memoriesFile) }
-            var want = Set<String>()
-            for date in dates {
-                if let pick = KeepsakeArt.pick(kept.map { $0.day }, today: KeepsakeArt.today(date)), !kept[pick.index].photo.isEmpty {
-                    want.insert(kept[pick.index].photo)
-                }
-            }
-            for id in want where !FileManager.default.fileExists(atPath: memoryPhotoFile(id).path) {
-                guard let p = try await get(root(c) + "/meta/\(id)?" + mask(["thumb"]), t), let thumb = p["thumb"] as? String,
-                      let jpeg = small(thumb) else { continue }
-                try? jpeg.write(to: memoryPhotoFile(id))
-            }
-            // (photos of memories that aren't coming up)
-            let keep = Set(want.map { memoryPhotoFile($0).lastPathComponent })
-            for f in (try? FileManager.default.contentsOfDirectory(atPath: cacheDir.path)) ?? [] where f.hasPrefix("memory-") && !keep.contains(f) {
-                try? FileManager.default.removeItem(at: cacheDir.appendingPathComponent(f))
-            }
-        } catch {
-            // offline: keep what's there
-        }
     }
 
     /* our board */

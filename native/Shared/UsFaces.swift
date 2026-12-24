@@ -301,33 +301,6 @@ struct CountdownFace: View {
     }
 }
 
-/// how your person's feeling: them, with it over their head
-struct MoodFace: View {
-    let u: UsNow
-    var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            SceneFill(image: UsArt.image(WidgetArt.portrait(w: 55, h: 55, look: u.theirLook, mood: u.mood?.mood, x: 41, bubble: u.mood?.glyph)), align: .bottomTrailing)
-            Text(u.setUp ? u.themName : "Their mood").font(WidgetFont.px(13, bold: true)).foregroundStyle(inkU).lineLimit(1)
-                .padding(.leading, 13).padding(.top, 10)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            VStack(alignment: .leading, spacing: 1) {
-                if let m = u.mood {
-                    Text(moodDef(m.mood)?.label ?? "Says").font(WidgetFont.px(12.5, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
-                    if !m.text.isEmpty { Text("“\(m.text)”").font(WidgetFont.px(10.5)).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true) }
-                    Text(u.moodAgo).font(WidgetFont.px(9.5)).opacity(0.7).lineLimit(1)
-                } else {
-                    Text(u.setUp ? "No mood yet today" : "Open Soultied").font(WidgetFont.px(12, bold: true)).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .foregroundStyle(inkU)
-            .padding(.horizontal, 6).padding(.vertical, 4)
-            .frame(width: 80, alignment: .leading)
-            .modifier(PaperBox())
-            .padding(8)
-        }
-    }
-}
-
 /// your whole living room: the two of you, the day you meet, and how they are
 struct UsFace: View {
     let u: UsNow
@@ -512,18 +485,6 @@ struct CountdownRound: View {
     }
 }
 
-/// round: their mood's picture, over their name
-struct MoodRound: View {
-    let u: UsNow
-    var body: some View {
-        VStack(spacing: 4) {
-            lockArt(WidgetArt.lockGlyph(u.mood?.glyph ?? WORDS_GLYPH), 4)
-            Text(u.themName).font(WidgetFont.px(11, bold: true)).lineLimit(1).minimumScaleFactor(0.6)
-        }
-        .padding(8)
-    }
-}
-
 /// round: the sun or the moon where they are, and the time there
 struct ApartRound: View {
     let u: UsNow
@@ -580,22 +541,6 @@ struct ApartRow: View {
                 Text(c?.text ?? "Their time").font(WidgetFont.px(18, bold: true)).lineLimit(1).minimumScaleFactor(0.6)
                 Text(c == nil ? "Shows once they’ve been in" : "for \(u.themName)").font(WidgetFont.px(12, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
                 if let l = u.apartLine ?? c?.ahead { Text(l).font(WidgetFont.px(11)).lineLimit(1).minimumScaleFactor(0.7) }
-            }
-            Spacer(minLength: 0)
-        }
-    }
-}
-
-/// long: how they are, in their words
-struct MoodRow: View {
-    let u: UsNow
-    var body: some View {
-        HStack(spacing: 9) {
-            lockArt(WidgetArt.lockGlyph(u.mood?.glyph ?? WORDS_GLYPH), 5)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(u.themName).font(WidgetFont.px(12, bold: true)).lineLimit(1)
-                Text(u.mood.flatMap { moodDef($0.mood)?.label } ?? (u.mood == nil ? "No mood yet" : "Says")).font(WidgetFont.px(16, bold: true)).lineLimit(1).minimumScaleFactor(0.6)
-                if let t = u.mood?.text, !t.isEmpty { Text("“\(t)”").font(WidgetFont.px(11.5)).lineLimit(1).minimumScaleFactor(0.8) }
             }
             Spacer(minLength: 0)
         }

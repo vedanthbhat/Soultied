@@ -10,8 +10,9 @@ on:
   push:
     branches: [main, 'review/**']
 
+# (each push films its own, so a before and an after can run side by side)
 concurrency:
-  group: native-check-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[video]') }}
+  group: native-check-${{ github.sha }}
   cancel-in-progress: true
 
 permissions:

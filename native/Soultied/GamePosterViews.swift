@@ -305,7 +305,7 @@ enum GameChrome {
     /// a pad's face (pressed or not) and its ring
     func pad(_ down: Bool) -> Color {
         switch self {
-        case .classic: return Color.black.opacity(down ? 0.5 : 0.32)
+        case .classic: return down ? Color(hex: "#f6be2e").opacity(0.92) : Color.black.opacity(0.5)
         case .neon: return Color(hex: "#0a0620").opacity(down ? 0.85 : 0.6)
         case .paper: return Color(hex: down ? "#efe2cc" : "#fbf5ea").opacity(0.92)
         case .temple: return Color(hex: "#1e1a10").opacity(down ? 0.88 : 0.62)
@@ -314,7 +314,7 @@ enum GameChrome {
     }
     func ring(_ down: Bool) -> Color {
         switch self {
-        case .classic: return Color.white.opacity(down ? 0.85 : 0.5)
+        case .classic: return Color.white.opacity(down ? 1 : 0.8)
         case .neon: return Color(hex: down ? "#ff6ad5" : "#38f0ff")
         case .paper: return Color(hex: "#5a3a2e").opacity(down ? 1 : 0.75)
         case .temple: return Color(hex: down ? "#ffd27a" : "#d9b45a")

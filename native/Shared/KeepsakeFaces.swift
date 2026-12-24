@@ -4,10 +4,9 @@ import AppIntents
 import SoultiedCore
 
 /*
- * The faces of two home-screen widgets, drawn by the widget and, for the screenshots, by the app (WidgetGallery):
+ * The face of a home-screen widget, drawn by the widget and, for the screenshots, by the app (WidgetGallery):
  *   Their voice   your person's newest voice note (tap: it plays, right there), and a button to
  *                 record one back
- *   Memories      one memory from your wall each day, the ones from this day in other years first
  */
 
 private func hexK(_ s: String) -> Color {
@@ -20,11 +19,6 @@ private let mutedK = hexK("#7d6a5c")
 private let terraK = hexK("#b8674f")
 private let creamK = hexK("#fff4e2")
 private let nightK = hexK("#1a1214")
-
-enum KeepsakeGlyphs {
-    /// a little star, for memories
-    static let star = Icons.star
-}
 
 /* ---------- their voice ---------- */
 
@@ -41,50 +35,6 @@ struct VoiceNow: Codable, Equatable {
 
     static let demo = VoiceNow(id: "voice-demo", secs: 42, at: Date().timeIntervalSince1970 * 1000 - 3 * 3600e3,
                                peaks: [2, 4, 6, 3, 7, 9, 5, 4, 6, 8, 3, 2, 5, 7, 6, 4, 3, 5, 8, 6, 4, 2, 3, 2], heard: false)
-}
-
-enum KeepsakeArt {
-    /// which memory to show today: one from this day in an earlier year (the newest), or else a different one
-    /// each day, taking turns (`days` are YYYY-MM-DD, in a fixed order)
-    static func pick(_ days: [String], today: String) -> (index: Int, onThisDay: Bool)? {
-        guard !days.isEmpty, today.count == 10 else { return nil }
-        let monthDay = String(today.suffix(5))
-        let same = days.indices.filter { days[$0].suffix(5) == monthDay && days[$0] < today }
-        if let i = same.max(by: { days[$0] < days[$1] }) { return (i, true) }
-        let number = dayNumber(today) ?? 0
-        return (((number % days.count) + days.count) % days.count, false)
-    }
-
-    /// days since 1 January 1970 (the turns move on at midnight)
-    private static func dayNumber(_ day: String) -> Int? {
-        let p = day.split(separator: "-").compactMap { Int($0) }
-        guard p.count == 3 else { return nil }
-        var c = DateComponents()
-        c.year = p[0]
-        c.month = p[1]
-        c.day = p[2]
-        c.timeZone = TimeZone(identifier: "UTC")
-        guard let d = Calendar(identifier: .gregorian).date(from: c) else { return nil }
-        return Int((d.timeIntervalSince1970 / 86400).rounded(.down))
-    }
-
-    /// "11 Feb 2023", or "2 years ago today"
-    static func when(_ day: String, onThisDay: Bool, today: String) -> String {
-        let p = day.split(separator: "-").compactMap { Int($0) }
-        guard p.count == 3 else { return day }
-        if onThisDay, let y = Int(today.prefix(4)) {
-            let n = y - p[0]
-            return n == 1 ? "A year ago today" : "\(n) years ago today"
-        }
-        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        return "\(p[2]) \(months[max(0, min(11, p[1] - 1))]) \(p[0])"
-    }
-
-    /// today, YYYY-MM-DD, on this phone
-    static func today(_ date: Date = Date()) -> String {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", c.year ?? 1970, c.month ?? 1, c.day ?? 1)
-    }
 }
 
 private func glyphK(_ g: Glyph, _ scale: CGFloat) -> some View {
@@ -249,107 +199,5 @@ struct VoiceFace: View {
                 }
             }
         }
-    }
-}
-
-/* ---------- memories ---------- */
-
-/// one memory from your wall, as the widget shows it
-struct MemoryNow: Equatable {
-    var title: String
-    /// when it happened, YYYY-MM-DD
-    var day: String
-    var text: String
-    var photo: UIImage?
-    var onThisDay: Bool
-
-    static let demo = MemoryNow(title: "First date: the bookshop café", day: "2023-02-11",
-                                text: "You spilled the hot chocolate and laughed so hard the owner gave us cookies.", photo: nil, onThisDay: false)
-}
-
-/// a memory: its title, when it was, a little of what you wrote, and its photo if it has one
-struct MemoryFace: View {
-    let memory: MemoryNow?
-    let setUp: Bool
-    var size: WidgetSize = .small
-    var now = Date()
-
-    var body: some View {
-        if let m = memory, let photo = m.photo, size == .small {
-            // a small one with a photo: the photo, with the memory over it
-            ZStack(alignment: .bottomLeading) {
-                Image(uiImage: photo).resizable().scaledToFill()
-                LinearGradient(colors: [nightK.opacity(0), nightK.opacity(0.9)], startPoint: .top, endPoint: .bottom).frame(height: 90)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(m.title).font(WidgetFont.px(13, bold: true)).foregroundStyle(creamK).lineLimit(2)
-                    Text(KeepsakeArt.when(m.day, onThisDay: m.onThisDay, today: KeepsakeArt.today(now))).font(WidgetFont.px(10)).foregroundStyle(hexK("#ffd76a")).lineLimit(1)
-                }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 10)
-            }
-        } else {
-            // pinned to the cork: its photo if it has one, and a page from your notebook
-            ZStack {
-                CorkBoard()
-                HStack(alignment: .center, spacing: 12) {
-                    if let m = memory, let photo = m.photo {
-                        Image(uiImage: photo).resizable().scaledToFill()
-                            .frame(width: size == .large ? 130 : 100, height: size == .large ? 130 : 100).clipped()
-                            .padding(5).padding(.bottom, 10).background(Color.white)
-                            .shadow(color: .black.opacity(0.3), radius: 0, x: 2, y: 2)
-                            .rotationEffect(.degrees(-3))
-                    }
-                    words
-                        .padding(.leading, 17).padding(.trailing, 7).padding(.top, 13).padding(.bottom, 5)
-                        .background(NotebookPage())
-                        .rotationEffect(.degrees(memory?.photo == nil ? -1.5 : 1.5))
-                }
-                .padding(size == .small ? 11 : 14)
-            }
-        }
-    }
-
-    private var words: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 6) {
-                glyphK(KeepsakeGlyphs.star, 1.5)
-                Text(memory?.onThisDay == true ? "On this day" : "A memory").font(WidgetFont.px(11, bold: true)).foregroundStyle(mutedK).lineLimit(1)
-            }
-            if let m = memory {
-                Text(m.title).font(WidgetFont.px(size == .small ? 14 : 16, bold: true)).foregroundStyle(inkK)
-                    .lineLimit(size == .small ? 3 : 2).minimumScaleFactor(0.85)
-                Text(KeepsakeArt.when(m.day, onThisDay: m.onThisDay, today: KeepsakeArt.today(now))).font(WidgetFont.px(10)).foregroundStyle(mutedK).lineLimit(1)
-                if size != .small && !m.text.isEmpty {
-                    Text(m.text).font(WidgetFont.px(12)).foregroundStyle(inkK).lineLimit(size == .large ? 8 : 3)
-                }
-            } else {
-                Spacer(minLength: 0)
-                Text(setUp ? "No memories yet" : "Open Soultied").font(WidgetFont.px(14, bold: true)).foregroundStyle(inkK)
-                Text(setUp ? "Keep one on your wall, and one comes back here each day." : "Then the memories you keep show up here.")
-                    .font(WidgetFont.px(10)).foregroundStyle(mutedK).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-}
-
-/// a ruled page, its holes down the side, held up with a strip of tape
-private struct NotebookPage: View {
-    var body: some View {
-        // (drawn a little bigger than the page, for the tape and the shadow over its edges)
-        Canvas { ctx, all in
-            let size = CGSize(width: all.width - 12, height: all.height - 12)
-            func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ c: Color) { ctx.fill(Path(CGRect(x: x + 6, y: y + 6, width: w, height: h)), with: .color(c)) }
-            box(2, 2, size.width, size.height, nightK.opacity(0.28))
-            box(0, 0, size.width, size.height, hexK("#fffaf0"))
-            var y: CGFloat = 26
-            while y < size.height - 3 { box(0, y, size.width, 1, hexK("#d5e0e6")); y += 13 }
-            box(12, 0, 1, size.height, hexK("#e9b3a8"))
-            y = 12
-            while y < size.height - 6 { box(4, y, 4, 4, hexK("#b3844f")); y += 26 }
-            box(size.width / 2 - 21, -5, 42, 13, hexK("#f0cf7f").opacity(0.9))
-        }
-        .padding(-6)
     }
 }
