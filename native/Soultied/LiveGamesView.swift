@@ -126,6 +126,7 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
             if let c = cheer { Confetti().id(c).allowsHitTesting(false) }
         }
         .underCall { theirCard }
+        .overlay(alignment: .topTrailing) { ProbeLine(now: now).padding(.top, 118) }
         .animation(.easeOut(duration: 0.2), value: stage == .count)
         .animation(.easeOut(duration: 0.2), value: stage == .over)
     }

@@ -357,6 +357,7 @@ private struct TrustBoard: View {
         let dt = Swift.max(0, Swift.min(0.1, (t - mem.at) / 1000))
         mem.at = t
         guard let s = session.state else { return }
+        Probe.climber(x: mem.me.x, y: mem.me.y, dir: mem.dir, live: session.stage(now: t) == .play && s.phase == "climb", floor: s.level)
         let TL = TrustFall.level(s.level)
         let L = TL.level
         let ck = t / 1000

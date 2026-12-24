@@ -366,6 +366,7 @@ private struct TiedBoard: View {
         let dt = Swift.max(0, Swift.min(0.1, (t - mem.at) / 1000))
         mem.at = t
         guard let s = session.state else { return }
+        Probe.climber(x: mem.me.x, y: mem.me.y, dir: mem.dir, live: session.stage(now: t) == .play && s.phase == "climb", floor: s.floor)
         let f = Tied.floor(s.floor)
         let L = f.level
         let ck = t / 1000

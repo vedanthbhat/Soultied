@@ -186,7 +186,31 @@ targets:
     dependencies:
       - package: SoultiedCore
 
+  # The app used by hand on GitHub's simulated iPhone, while it records the screen (.github/workflows/native-check.yml).
+  # It never ships.
+  SoultiedCheck:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: SoultiedCheck
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).check
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_OBJC_BRIDGING_HEADER: SoultiedCheck/Touches.h
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - target: Soultied
+
 schemes:
+  SoultiedCheck:
+    build:
+      targets:
+        Soultied: [test]
+        SoultiedCheck: [test]
+    test:
+      config: Debug
+      targets: [SoultiedCheck]
   Soultied:
     build:
       targets:

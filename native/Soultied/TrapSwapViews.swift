@@ -337,6 +337,7 @@ private struct TrapSwapBoard: View {
         let dt = Swift.max(0, Swift.min(0.1, (t - mem.at) / 1000))
         mem.at = t
         guard let s = session.state else { return }
+        Probe.climber(x: mem.me.x, y: mem.me.y, dir: mem.dir, live: session.stage(now: t) == .play && s.phase == "race" && session.hostTime(t) >= s.raceAt && !mem.out, floor: s.round)
         let L = s.course
         let ck = t / 1000
         let hostNow = session.hostTime(t)

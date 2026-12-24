@@ -1,0 +1,128 @@
+# Uses the native Soultied app by hand, on one of GitHub's Macs, and films it: native/SoultiedCheck presses the
+# buttons (real touches, two thumbs at once), looks round every tab, and plays a little of every game, all in the
+# demo room. The recordings (shrunk), a line for each thing checked, and any crash are kept on the native-check
+# branch, replaced every run, so anyone can look without signing in.
+# Runs when a commit message has [video] in it, or by hand.
+name: Soultied on video
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'review/**']
+
+concurrency:
+  group: native-check-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[video]') }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  film:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[video]')
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      # AI Studio doesn't keep a package-lock.json, so install from package.json
+      - run: npm install --no-audit --no-fund
+
+      # the pixel font's 2, 5, 7 and C read as other letters: redrawn here, where the app is built (scripts/pixel-five.py)
+      - name: Redraw the pixel font's misread letters
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ft" && "$RUNNER_TEMP/ft/bin/pip" install -q fonttools
+          "$RUNNER_TEMP/ft/bin/python" scripts/pixel-five.py public/fonts/PixelifySans-Variable.ttf public/fonts/PixelifySans-Variable.ttf
+
+      - name: Write the questions and the escape rooms for the app, and what the website's engines say
+        run: |
+          node --experimental-strip-types scripts/native-decks.mjs
+          npx esbuild scripts/native-escape.ts --bundle --platform=node --log-level=warning --outfile="$RUNNER_TEMP/escape.cjs"
+          node "$RUNNER_TEMP/escape.cjs"
+          npx esbuild scripts/native-fixtures.ts --bundle --platform=node --log-level=warning --outfile="$RUNNER_TEMP/fx.cjs"
+          node "$RUNNER_TEMP/fx.cjs" "$RUNNER_TEMP/fixtures.json"
+          # the extension's player, for the app's own Netflix / Prime Video browser
+          node scripts/native-stream.mjs
+
+      - name: Draw the icon
+        run: |
+          npm install --no-save --no-audit --no-fund sharp@0.35.5
+          npm run ios:assets
+
+      - name: Which Xcode
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Make the Xcode project
+        run: |
+          # Firebase's settings for the app (kept as JSON in native/Firebase, which the web editor can open; the app
+          # wants them as GoogleService-Info.plist)
+          plutil -convert xml1 native/Firebase/GoogleService-Info.json -o native/Firebase/GoogleService-Info.plist
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          cd native && xcodegen generate
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/dd/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('native/project.yml') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Build the app and its checks for the simulator
+        run: |
+          set -o pipefail
+          dev=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; ds=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']]; print(ds[-1]['udid'])")
+          echo "DEV=$dev" >> "$GITHUB_ENV"
+          xcodebuild build-for-testing \
+            -project native/Soultied.xcodeproj \
+            -scheme SoultiedCheck \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=$dev" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -skipMacroValidation -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E "error:|\*\* TEST BUILD" || true
+          grep -q "\*\* TEST BUILD SUCCEEDED \*\*" "$RUNNER_TEMP/build.log"
+
+      - name: Use it, and film it
+        run: |
+          brew list ffmpeg >/dev/null 2>&1 || brew install --quiet ffmpeg || true
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl status_bar "$DEV" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
+          run=$(ls "$RUNNER_TEMP"/dd/Build/Products/*.xctestrun | head -1)
+          out="$RUNNER_TEMP/check"; mkdir -p "$out" "$RUNNER_TEMP/raw"
+          for t in Pads/testTied Pads/testTrapSwap Pads/testTrustFall Around/testTabs Around/testChat Around/testRoom Around/testLetter Games/testBoards Games/testQuick Games/testKitchen Games/testCoasters Games/testSnackAndHalfway Games/testMoveIn; do
+            name=$(echo "$t" | tr '/' '-')
+            xcrun simctl io "$DEV" recordVideo --codec=h264 --force "$RUNNER_TEMP/raw/$name.mp4" >/dev/null 2>&1 &
+            rec=$!
+            perl -e 'alarm 420; exec @ARGV' xcodebuild test-without-building -xctestrun "$run" -destination "platform=iOS Simulator,id=$DEV" -only-testing:"SoultiedCheck/$t" > "$RUNNER_TEMP/raw/$name.log" 2>&1 || true
+            kill -INT "$rec" || true
+            # (never wait for ever for a recording to close)
+            for _ in $(seq 1 20); do kill -0 "$rec" 2>/dev/null || break; sleep 1; done
+            kill -9 "$rec" 2>/dev/null || true
+            grep -E "CHECK|error:|Test Case .*(passed|failed)|TEST EXECUTE" "$RUNNER_TEMP/raw/$name.log" | sort -u > "$RUNNER_TEMP/raw/$name.txt" || true
+            grep -hE "CHECK|error:|Test Case .*(passed|failed)|TEST EXECUTE" "$RUNNER_TEMP/raw/$name.log" | awk '!seen[$0]++' | tee -a "$out/checks.txt" || true
+            ffmpeg -nostdin -loglevel error -y -i "$RUNNER_TEMP/raw/$name.mp4" -vf "scale=480:-2,fps=20" -c:v libx264 -preset veryfast -crf 28 -pix_fmt yuv420p "$out/$name.mp4" || true
+          done
+          mkdir -p "$out/crashes"
+          for f in "$HOME"/Library/Logs/DiagnosticReports/Soultied*; do [ -f "$f" ] && head -c 60000 "$f" > "$out/crashes/$(basename "$f").txt"; done || true
+          ls -la "$out"
+
+      - name: Keep it (on the native-check branch)
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          out="$RUNNER_TEMP/check"; mkdir -p "$out"
+          grep -E "error:|\*\* TEST BUILD" "$RUNNER_TEMP/build.log" | sort -u | head -100 > "$out/build.txt" || true
+          echo "The iPhone app, used and filmed, as of ${GITHUB_SHA:0:7}. checks.txt says what was checked." > "$out/README.md"
+          cd "$out"
+          git init -q && git checkout -q -b native-check && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "The iPhone app on video, as of ${GITHUB_SHA:0:7}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" native-check
