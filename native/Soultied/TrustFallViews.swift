@@ -327,12 +327,11 @@ private struct TrustBoard: View {
 
     private func controls(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 14) {
-            RunPads(chrome: .temple) { memory.dir = $0 }
+            RunPads(chrome: .temple, dim: !live) { memory.dir = $0 }
             Spacer(minLength: 8)
-            GamePad(glyph: GamePad.up, label: "Jump", size: 88, chrome: .temple) { down in if down { memory.jump = true } }
+            GamePad(glyph: GamePad.up, label: "Jump", size: 88, chrome: .temple, dim: !live) { down in if down { memory.jump = true } }
                 .padding(.bottom, 10)
         }
-        .opacity(live ? 1 : 0.45)
     }
 
     /// the seer taps a tile: a warning on it, on both screens

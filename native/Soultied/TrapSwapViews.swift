@@ -284,12 +284,11 @@ private struct TrapSwapBoard: View {
 
     private func controls(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 14) {
-            RunPads(chrome: .candy) { memory.dir = $0 }
+            RunPads(chrome: .candy, dim: !live) { memory.dir = $0 }
             Spacer(minLength: 8)
-            GamePad(glyph: GamePad.up, label: "Jump", size: 88, chrome: .candy) { down in if down { memory.jump = true } }
+            GamePad(glyph: GamePad.up, label: "Jump", size: 88, chrome: .candy, dim: !live) { down in if down { memory.jump = true } }
                 .padding(.bottom, 10)
         }
-        .opacity(live ? 1 : 0.45)
     }
 
     /// three, two, one, go: before the race

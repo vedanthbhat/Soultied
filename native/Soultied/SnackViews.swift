@@ -181,9 +181,8 @@ private struct SnackBoard: View {
 
     /// the arrows: a cross, the way a game controller has it
     private func pads(live: Bool) -> some View {
-        DPad(size: 168, labels: ["Go right", "Go down", "Go left", "Go up"]) { w in turn(w) }
+        DPad(size: 168, dim: !live, labels: ["Go right", "Go down", "Go left", "Go up"]) { w in turn(w) }
             .frame(maxWidth: .infinity)
-            .opacity(live ? 1 : 0.45)
             .allowsHitTesting(live)
     }
 

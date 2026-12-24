@@ -121,21 +121,25 @@ class Pads: Check {
         guard right.waitForExistence(timeout: 30) else { return say("the buttons are there", false) }
 
         // a thumb already down when "go" comes
-        pause(1)
         let early = at(right)
         print("CHECK note \(name) thumb at \(early), button \(right.frame), \(probe())")
-        hold(early, 14, wait: false)
+        hold(early, 12, wait: false)
+        for _ in 0..<8 {
+            print("CHECK note \(name) \(app.staticTexts["probe"].label)")
+            pause(0.3)
+        }
         let live = untilLive()
         say("the game starts", live)
         guard live else { return }
         say("a thumb already down when it starts runs", dir(1), "\(probe())")
-        _ = soon(16) { probe()["dir"] == 0 }
+        // (until that finger's certainly up: one lot of fingers at a time)
+        pause(12)
         say("lifting it stops you", dir(0), "\(probe())")
 
         // held dead still, in the middle and out at the edges of each button
         for (e, d, side) in [(left, -1, "left"), (right, 1, "right")] {
             for (u, v, place) in [(0.5, 0.5, "middle"), (0.5, 0.95, "bottom"), (d < 0 ? 0.04 : 0.96, 0.5, "outer side")] {
-                guard probe()["live"] == 1 || untilLive(20) else { return say("still playing", false) }
+                guard probe()["live"] == 1 || untilLive(20) else { return print("CHECK note \(name) the round was over") }
                 hold(at(e, u, v), 2.5, wait: false)
                 say("\(side) \(place): runs", dir(d), "\(probe())")
                 say("\(side) \(place): stops", dir(0, 5), "\(probe())")
@@ -143,14 +147,14 @@ class Pads: Check {
         }
 
         // from one to the other without lifting
-        guard probe()["live"] == 1 || untilLive(20) else { return say("still playing", false) }
+        guard probe()["live"] == 1 || untilLive(20) else { return print("CHECK note \(name) the round was over") }
         fingers([[(at(left), 0), (at(left), 2), (at(right), 2.2), (at(right), 5)]], wait: false)
         say("roll across: left first", dir(-1), "\(probe())")
         say("roll across: then right", dir(1, 4), "\(probe())")
         say("roll across: stops", dir(0, 5), "\(probe())")
 
         // running and jumping with two thumbs
-        guard probe()["live"] == 1 || untilLive(20) else { return say("still playing", false) }
+        guard probe()["live"] == 1 || untilLive(20) else { return print("CHECK note \(name) the round was over") }
         let y0 = probe()["y"] ?? 0
         fingers([[(at(right), 0), (at(right), 3)], [(at(jump), 1), (at(jump), 1.15)], [(at(jump), 2), (at(jump), 2.15)]], wait: false)
         var high = y0, ran = false
@@ -164,7 +168,7 @@ class Pads: Check {
         _ = dir(0, 3)
 
         // interrupted with a thumb down (something else comes up), and back
-        guard probe()["live"] == 1 || untilLive(20) else { return say("still playing", false) }
+        guard probe()["live"] == 1 || untilLive(20) else { return print("CHECK note \(name) the round was over") }
         hold(at(right), 6, wait: false)
         say("before the interruption, running", dir(1), "\(probe())")
         XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()

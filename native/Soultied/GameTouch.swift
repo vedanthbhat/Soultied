@@ -21,16 +21,24 @@ struct TouchZone: UIViewRepresentable {
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
             fingers += touches
+            Probe.touch("down")
             touches.forEach { onDown($0.location(in: self)) }
             tell()
         }
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { tell() }
-        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) }
-        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) }
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            Probe.touch("up")
+            lift(touches)
+        }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            Probe.touch("taken")
+            lift(touches)
+        }
         // (off the screen with a thumb still down: nobody's pressing it any more)
         override func willMove(toWindow w: UIWindow?) {
             super.willMove(toWindow: w)
             if w == nil, !fingers.isEmpty {
+                Probe.touch("gone")
                 fingers = []
                 onChange([])
             }
@@ -79,6 +87,9 @@ struct RunPads: View {
     var size: CGFloat = 68
     var gap: CGFloat = 14
     var chrome: GameChrome = .classic
+    /// greyed, while there's nothing to run for yet (a thumb already down counts the moment there is). It fades only the
+    /// faces: fading the part that feels touches swaps it for another, and drops the thumb that's on it.
+    var dim = false
     /// -1 left, 0 neither, 1 right
     let onDir: (Int) -> Void
     @State private var dir = 0
@@ -91,6 +102,7 @@ struct RunPads: View {
             face(GamePad.left, "Run left", -1)
             face(GamePad.right, "Run right", 1)
         }
+        .opacity(dim ? 0.45 : 1)
         .overlay {
             TouchZone(onChange: { at in
                 // (two thumbs down: the newest says which way)

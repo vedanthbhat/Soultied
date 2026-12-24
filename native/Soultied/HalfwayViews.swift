@@ -125,9 +125,9 @@ private struct HalfwayBoard: View {
                 .padding(.horizontal, 12).frame(height: 28)
                 .background(Capsule().fill(Color.black.opacity(0.42)))
             if let h = hint(s, partner) {
-                Text(h).font(.px(13, 600)).foregroundStyle(.white)
+                Text(h).font(.px(13, 600)).foregroundStyle(.white).multilineTextAlignment(.center)
                     .padding(.horizontal, 12).padding(.vertical, 5)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.42)))
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.68)))
                     .id(h)
             }
         }
@@ -168,11 +168,10 @@ private struct HalfwayBoard: View {
 
     /// the arrows: a cross, forward on top (a press is one hop)
     private func pads(live: Bool) -> some View {
-        DPad(size: 168, labels: ["Hop right", "Hop back", "Hop left", "Hop forward"]) { w in
+        DPad(size: 168, dim: !live, labels: ["Hop right", "Hop back", "Hop left", "Hop forward"]) { w in
             hop([Way.right, .down, .left, .up][w])
         }
         .frame(maxWidth: .infinity)
-        .opacity(live ? 1 : 0.45)
         .allowsHitTesting(live)
     }
 

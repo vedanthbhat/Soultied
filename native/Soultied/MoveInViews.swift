@@ -170,15 +170,14 @@ private struct MoveInBoard: View {
     /// sliding under your left thumb; under your right, Turn (the big one), then Drop and Faster beside it
     private func pads(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 10) {
-            GamePad(glyph: GamePad.left, label: "Slide left", size: 64, caption: "Left") { press(-1, $0) }
-            GamePad(glyph: GamePad.right, label: "Slide right", size: 64, caption: "Right") { press(1, $0) }
+            GamePad(glyph: GamePad.left, label: "Slide left", size: 64, caption: "Left", dim: !live) { press(-1, $0) }
+            GamePad(glyph: GamePad.right, label: "Slide right", size: 64, caption: "Right", dim: !live) { press(1, $0) }
             Spacer(minLength: 4)
-            GamePad(glyph: Self.down, label: "Down faster", size: 52, caption: "Faster") { soft($0) }
-            GamePad(glyph: Self.dropGlyph, label: "Drop", size: 52, caption: "Drop") { if $0 { drop() } }
-            GamePad(glyph: Self.turnGlyph, label: "Turn", size: 76, caption: "Turn") { if $0 { turn() } }
+            GamePad(glyph: Self.down, label: "Down faster", size: 52, caption: "Faster", dim: !live) { soft($0) }
+            GamePad(glyph: Self.dropGlyph, label: "Drop", size: 52, caption: "Drop", dim: !live) { if $0 { drop() } }
+            GamePad(glyph: Self.turnGlyph, label: "Turn", size: 76, caption: "Turn", dim: !live) { if $0 { turn() } }
         }
         .padding(.horizontal, 12)
-        .opacity(live ? 1 : 0.45)
         .allowsHitTesting(live)
     }
 

@@ -44,6 +44,7 @@ of them, so 2.2 is about that:
   `PressPad`, the escape rooms' `HoldPad`) is now a plain view (`TouchZone`) that's told about every touch, several at once.
   In a game `LiveFrame` also defers iOS's edge swipes, which held touches back near the bottom of the screen. Use
   `TouchZone`, not `DragGesture(minimumDistance: 0)`, for anything you hold.
+  Never fade or hide a `TouchZone` itself (`dim:` fades the faces): SwiftUI swaps the view, and a thumb already on it is lost.
 - **Seven widgets, not ten.** Gone: Memories, Their mood (Their words has your person in it; Us has the mood), and The fire
   as a widget of its own: it's the small size of Us now (same `kind`, so ones already up stay).
 - **Small things the films showed.** The line under the name in Meet Me Halfway, Midnight Snack and Moving In was hidden behind

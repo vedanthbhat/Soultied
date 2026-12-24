@@ -348,12 +348,11 @@ private struct TiedBoard: View {
 
     private func controls(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 14) {
-            RunPads { memory.dir = $0 }
+            RunPads(dim: !live) { memory.dir = $0 }
             Spacer(minLength: 8)
-            GamePad(glyph: GamePad.up, label: "Jump", size: 88) { down in if down { memory.jump = true } }
+            GamePad(glyph: GamePad.up, label: "Jump", size: 88, dim: !live) { down in if down { memory.jump = true } }
                 .padding(.bottom, 10)
         }
-        .opacity(live ? 1 : 0.45)
     }
 
     /* ---------- a frame of the game ---------- */
@@ -775,15 +774,18 @@ struct GamePad: View {
     var chrome: GameChrome = .classic
     /// a word under it ("Turn", "Drop"), for the ones that aren't obvious from their arrow
     var caption: String?
+    /// greyed (only its face: see RunPads)
+    var dim = false
     let on: (Bool) -> Void
     @State private var down = false
 
-    init(glyph: Glyph, label: String, size: CGFloat = 68, chrome: GameChrome = .classic, caption: String? = nil, on: @escaping (Bool) -> Void) {
+    init(glyph: Glyph, label: String, size: CGFloat = 68, chrome: GameChrome = .classic, caption: String? = nil, dim: Bool = false, on: @escaping (Bool) -> Void) {
         self.glyph = glyph
         self.label = label
         self.size = size
         self.chrome = chrome
         self.caption = caption
+        self.dim = dim
         self.on = on
     }
 
@@ -801,6 +803,7 @@ struct GamePad: View {
             pad
             if let caption {
                 Text(caption).font(.px(11, 700)).foregroundStyle(chrome.text).shadow(color: .black.opacity(chrome == .classic ? 0.5 : 0), radius: 0, x: 1, y: 1)
+                    .opacity(dim ? 0.45 : 1)
                     .accessibilityHidden(true)
             }
         }
@@ -808,6 +811,7 @@ struct GamePad: View {
 
     private var pad: some View {
         PadFace(glyph: glyph, size: size, chrome: chrome, down: down)
+            .opacity(dim ? 0.45 : 1)
             .overlay {
                 TouchZone(onChange: { at in
                     guard down == at.isEmpty else { return }
@@ -835,6 +839,8 @@ struct DPad: View {
     /// the whole cross, side to side
     var size: CGFloat = 176
     var chrome: GameChrome = .classic
+    /// greyed (only its face: see RunPads)
+    var dim = false
     /// labels for VoiceOver, by way
     var labels = ["Right", "Down", "Left", "Up"]
     let on: (_ way: Int) -> Void
@@ -873,6 +879,7 @@ struct DPad: View {
         }
         .frame(width: size, height: size)
         .animation(.easeOut(duration: 0.08), value: way)
+        .opacity(dim ? 0.45 : 1)
         .overlay {
             TouchZone(onChange: { at in
                 guard let p = at.last else {
