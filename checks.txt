@@ -1,0 +1,132 @@
+CHECK note -[Pads testTied] thumb at (134.0, 820.0), button (100.0, 786.0, 68.0, 68.0), ["dir": 0, "live": 1, "y": 276, "floor": 0, "x": 9]
+CHECK note -[Pads testTied] x=9 y=276 dir=0 live=1 floor=0 
+CHECK note -[Pads testTied] x=26 y=276 dir=1 live=1 floor=0 down
+CHECK note -[Pads testTied] x=38 y=276 dir=1 live=1 floor=0 down
+CHECK note -[Pads testTied] x=63 y=276 dir=1 live=1 floor=0 down
+CHECK note -[Pads testTied] x=66 y=276 dir=1 live=1 floor=0 down
+CHECK ok   -[Pads testTied] the game starts 
+CHECK ok   -[Pads testTied] a thumb already down when it starts runs ["dir": 1, "y": 276, "x": 66, "live": 1, "floor": 0]
+CHECK ok   -[Pads testTied] lifting it stops you ["dir": 0, "y": 276, "x": 66, "live": 1, "floor": 0]
+CHECK ok   -[Pads testTied] left middle: runs ["y": 276, "x": 61, "live": 1, "floor": 0, "dir": -1]
+CHECK ok   -[Pads testTied] left middle: stops ["floor": 0, "live": 1, "dir": 0, "x": 2, "y": 276]
+CHECK ok   -[Pads testTied] left bottom: runs ["y": 276, "dir": -1, "floor": 0, "x": 0, "live": 1]
+CHECK ok   -[Pads testTied] left bottom: stops ["dir": 0, "floor": 0, "y": 276, "x": 0, "live": 1]
+CHECK ok   -[Pads testTied] left outer side: runs ["y": 276, "dir": -1, "live": 1, "x": 0, "floor": 0]
+CHECK ok   -[Pads testTied] left outer side: stops ["live": 1, "x": 0, "floor": 0, "y": 276, "dir": 0]
+CHECK ok   -[Pads testTied] right middle: runs ["y": 276, "dir": 1, "x": 4, "floor": 0, "live": 1]
+CHECK ok   -[Pads testTied] right middle: stops ["y": 276, "x": 59, "dir": 0, "floor": 0, "live": 1]
+CHECK ok   -[Pads testTied] right bottom: runs ["y": 276, "floor": 0, "live": 1, "x": 66, "dir": 1]
+CHECK ok   -[Pads testTied] right bottom: stops ["x": 66, "live": 1, "y": 276, "dir": 0, "floor": 0]
+CHECK ok   -[Pads testTied] right outer side: runs ["x": 66, "dir": 1, "live": 1, "floor": 0, "y": 276]
+CHECK ok   -[Pads testTied] right outer side: stops ["live": 1, "dir": 0, "y": 276, "floor": 0, "x": 66]
+CHECK ok   -[Pads testTied] roll across: left first ["y": 276, "x": 55, "dir": -1, "floor": 0, "live": 1]
+CHECK ok   -[Pads testTied] roll across: then right ["dir": 1, "live": 1, "floor": 0, "y": 276, "x": 27]
+CHECK ok   -[Pads testTied] roll across: stops ["y": 276, "x": 66, "dir": 0, "live": 1, "floor": 0]
+CHECK FAIL -[Pads testTied] running and jumping together y 276, highest 276
+2026-12-24 07:20:12.543056+0000 SoultiedCheck-Runner[14487:47123] CHECK-NOTE touch: Error Domain=XCTDaemonErrorDomain Code=21 "Unable to perform 
+CHECK FAIL -[Pads testTied] before the interruption, running ["live": 1, "dir": 0, "y": 276, "x": 66, "floor": 0]
+CHECK ok   -[Pads testTied] coming back, nobody's running ["dir": 0, "live": 1, "y": 276, "floor": 0, "x": 66]
+CHECK FAIL -[Pads testTied] coming back, the first press of the same button works ["y": 276, "dir": 1, "live": 1, "floor": 0, "x": 66]
+CHECK ok   -[Pads testTied] coming back, and stops ["live": 1, "y": 276, "floor": 0, "x": 66, "dir": 0]
+/Users/runner/work/Soultied/Soultied/native/SoultiedCheck/CheckTests.swift:18: error: -[SoultiedCheck.Pads testTied] : XCTAssertTrue failed - running and jumping together; before the interruption, running; coming back, the first press of the same button works
+Test Case '-[SoultiedCheck.Pads testTied]' failed (232.846 seconds).
+** TEST EXECUTE FAILED **
+CHECK note -[Pads testTrapSwap] thumb at (134.0, 820.0), button (100.0, 786.0, 68.0, 68.0), ["x": 25, "dir": 0, "live": 0, "y": 220, "floor": 0]
+CHECK note -[Pads testTrapSwap] x=25 y=220 dir=0 live=0 floor=0 
+CHECK note -[Pads testTrapSwap] x=25 y=220 dir=1 live=0 floor=0 down
+CHECK note -[Pads testTrapSwap] x=22 y=209 dir=1 live=1 floor=0 down
+CHECK note -[Pads testTrapSwap] x=22 y=220 dir=1 live=1 floor=0 down
+CHECK note -[Pads testTrapSwap] x=19 y=211 dir=1 live=1 floor=0 down
+CHECK note -[Pads testTrapSwap] x=19 y=186 dir=1 live=1 floor=0 down
+CHECK note -[Pads testTrapSwap] x=19 y=196 dir=1 live=1 floor=0 down
+CHECK ok   -[Pads testTrapSwap] the game starts 
+CHECK ok   -[Pads testTrapSwap] a thumb already down when it starts runs ["dir": 1, "x": 16, "floor": 0, "live": 1, "y": 184]
+CHECK ok   -[Pads testTrapSwap] lifting it stops you ["x": 65, "dir": 0, "floor": 1, "live": 1, "y": 276]
+CHECK ok   -[Pads testTrapSwap] left middle: runs ["live": 1, "x": 60, "y": 300, "dir": -1, "floor": 1]
+CHECK ok   -[Pads testTrapSwap] left middle: stops ["dir": 0, "y": 324, "x": 1, "live": 0, "floor": 1]
+CHECK note -[Pads testTrapSwap] the round was over
+Test Case '-[SoultiedCheck.Pads testTrapSwap]' passed (90.119 seconds).
+** TEST EXECUTE SUCCEEDED **
+CHECK note -[Pads testTrustFall] thumb at (134.0, 820.0), button (100.0, 786.0, 68.0, 68.0), ["dir": 0, "y": 228, "floor": 0, "live": 0, "x": 33]
+CHECK note -[Pads testTrustFall] x=33 y=228 dir=0 live=0 floor=0 
+CHECK note -[Pads testTrustFall] x=43 y=228 dir=1 live=1 floor=0 down
+CHECK note -[Pads testTrustFall] x=62 y=228 dir=1 live=1 floor=0 down
+CHECK note -[Pads testTrustFall] x=88 y=228 dir=1 live=1 floor=0 down
+CHECK note -[Pads testTrustFall] x=90 y=228 dir=1 live=1 floor=0 down
+CHECK ok   -[Pads testTrustFall] the game starts 
+CHECK ok   -[Pads testTrustFall] a thumb already down when it starts runs ["x": 90, "floor": 0, "dir": 1, "y": 228, "live": 1]
+CHECK ok   -[Pads testTrustFall] lifting it stops you ["live": 1, "x": 90, "floor": 0, "dir": 0, "y": 228]
+CHECK ok   -[Pads testTrustFall] left middle: runs ["floor": 0, "y": 228, "dir": -1, "x": 72, "live": 1]
+CHECK ok   -[Pads testTrustFall] left middle: stops ["dir": 0, "x": 13, "live": 1, "y": 228, "floor": 0]
+CHECK ok   -[Pads testTrustFall] left bottom: runs ["y": 228, "x": 2, "live": 1, "floor": 0, "dir": -1]
+CHECK ok   -[Pads testTrustFall] left bottom: stops ["floor": 0, "live": 1, "y": 228, "x": 0, "dir": 0]
+CHECK ok   -[Pads testTrustFall] left outer side: runs ["floor": 0, "live": 1, "y": 228, "dir": -1, "x": 0]
+CHECK ok   -[Pads testTrustFall] left outer side: stops ["y": 228, "live": 1, "dir": 0, "x": 0, "floor": 0]
+CHECK ok   -[Pads testTrustFall] right middle: runs ["live": 1, "x": 4, "floor": 0, "dir": 1, "y": 228]
+CHECK ok   -[Pads testTrustFall] right middle: stops ["live": 1, "dir": 0, "y": 228, "floor": 0, "x": 50]
+CHECK ok   -[Pads testTrustFall] right bottom: runs ["floor": 0, "live": 1, "y": 228, "dir": 1, "x": 67]
+CHECK ok   -[Pads testTrustFall] right bottom: stops ["x": 90, "y": 228, "dir": 0, "floor": 0, "live": 1]
+CHECK ok   -[Pads testTrustFall] right outer side: runs ["y": 228, "x": 90, "live": 1, "dir": 1, "floor": 0]
+CHECK ok   -[Pads testTrustFall] right outer side: stops ["x": 90, "live": 1, "dir": 0, "floor": 0, "y": 228]
+CHECK ok   -[Pads testTrustFall] roll across: left first ["live": 1, "floor": 0, "dir": -1, "x": 79, "y": 228]
+CHECK ok   -[Pads testTrustFall] roll across: then right ["live": 1, "floor": 0, "dir": 1, "x": 51, "y": 228]
+CHECK ok   -[Pads testTrustFall] roll across: stops ["live": 1, "y": 228, "dir": 0, "floor": 0, "x": 90]
+CHECK ok   -[Pads testTrustFall] running and jumping together y 228, highest 199
+CHECK ok   -[Pads testTrustFall] before the interruption, running ["x": 90, "y": 228, "live": 1, "floor": 0, "dir": 1]
+CHECK ok   -[Pads testTrustFall] coming back, nobody's running ["x": 90, "y": 228, "live": 1, "floor": 0, "dir": 0]
+CHECK ok   -[Pads testTrustFall] coming back, the first press of the same button works ["live": 1, "x": 90, "dir": 1, "floor": 0, "y": 228]
+CHECK ok   -[Pads testTrustFall] coming back, and stops ["floor": 0, "live": 1, "dir": 0, "x": 90, "y": 228]
+Test Case '-[SoultiedCheck.Pads testTrustFall]' passed (147.784 seconds).
+** TEST EXECUTE SUCCEEDED **
+CHECK ok   -[Around testTabs] tab Letters 
+CHECK ok   -[Around testTabs] tab Watch together 
+CHECK ok   -[Around testTabs] tab Play 
+CHECK ok   -[Around testTabs] tab Us 
+CHECK ok   -[Around testTabs] back home 
+Test Case '-[SoultiedCheck.Around testTabs]' passed (90.650 seconds).
+** TEST EXECUTE SUCCEEDED **
+CHECK ok   -[Around testChat] send 
+Test Case '-[SoultiedCheck.Around testChat]' passed (34.380 seconds).
+** TEST EXECUTE SUCCEEDED **
+CHECK ok   -[Around testRoom] decor opens 
+CHECK ok   -[Around testRoom] wall opens 
+CHECK ok   -[Around testRoom] doodle opens 
+CHECK ok   -[Around testRoom] voices opens 
+CHECK ok   -[Around testRoom] countdown opens 
+CHECK ok   -[Around testRoom] pet opens 
+CHECK ok   -[Around testRoom] music opens 
+CHECK ok   -[Around testRoom] me opens 
+CHECK ok   -[Around testRoom] them opens 
+Test Case '-[SoultiedCheck.Around testRoom]' passed (133.754 seconds).
+** TEST EXECUTE SUCCEEDED **
+Test Case '-[SoultiedCheck.Around testLetter]' passed (39.547 seconds).
+** TEST EXECUTE SUCCEEDED **
+CHECK ok   -[Games testBoards] fireflies is still open 
+CHECK ok   -[Games testBoards] noughts is still open 
+CHECK ok   -[Games testBoards] boats is still open 
+CHECK ok   -[Games testBoards] ludo is still open 
+CHECK ok   -[Games testBoards] chess is still open 
+CHECK ok   -[Games testBoards] carrom is still open 
+Test Case '-[SoultiedCheck.Games testBoards]' passed (99.407 seconds).
+** TEST EXECUTE SUCCEEDED **
+CHECK ok   -[Games testQuick] tug is still open 
+CHECK ok   -[Games testQuick] rps is still open 
+CHECK ok   -[Games testQuick] quickdraw is still open 
+CHECK ok   -[Games testQuick] copyme is still open 
+CHECK ok   -[Games testQuick] guesswho is still open 
+CHECK ok   -[Games testQuick] doodle is still open 
+Test Case '-[SoultiedCheck.Games testQuick]' passed (144.311 seconds).
+** TEST EXECUTE SUCCEEDED **
+CHECK ok   -[Games testKitchen] kitchen is still open 
+Test Case '-[SoultiedCheck.Games testKitchen]' passed (48.312 seconds).
+** TEST EXECUTE SUCCEEDED **
+CHECK ok   -[Games testCoasters] coasters is still open 
+Test Case '-[SoultiedCheck.Games testCoasters]' passed (30.851 seconds).
+** TEST EXECUTE SUCCEEDED **
+CHECK ok   -[Games testSnackAndHalfway] snack is still open 
+CHECK ok   -[Games testSnackAndHalfway] halfway is still open 
+Test Case '-[SoultiedCheck.Games testSnackAndHalfway]' passed (81.425 seconds).
+** TEST EXECUTE SUCCEEDED **
+CHECK ok   -[Games testMoveIn] movein is still open 
+Test Case '-[SoultiedCheck.Games testMoveIn]' passed (40.987 seconds).
+** TEST EXECUTE SUCCEEDED **
