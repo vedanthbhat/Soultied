@@ -57,7 +57,7 @@ struct WidgetsCard: View {
     private var lockScreen: some View {
         VStack(spacing: 6) {
             Text(place.now.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.system(size: 13, weight: .semibold))
-            Text(place.now.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute())).font(.system(size: 50, weight: .semibold, design: .rounded))
+            Text(clock(place.now)).font(.system(size: 50, weight: .semibold, design: .rounded))
             HStack(alignment: .center, spacing: 10) {
                 disc { FireRound(u: u) }
                 disc { CountdownRound(u: u) }
@@ -92,6 +92,13 @@ struct WidgetsCard: View {
         .overlay(Rectangle().strokeBorder(Color.ink, lineWidth: PX))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("A home screen with two of Soultied’s widgets: their last message and the fire")
+    }
+
+    /// "9:41", the way the lock screen writes it
+    private func clock(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current)?.contains("a") == true ? "h:mm" : "H:mm"
+        return f.string(from: d)
     }
 
     private func disc<V: View>(@ViewBuilder _ face: () -> V) -> some View {

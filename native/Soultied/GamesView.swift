@@ -153,12 +153,13 @@ struct PlayerChip: View {
         let won = match?.status == .over && match?.winner == side.rawValue
         let wins = match?.wins[side] ?? 0
         let mine = side == place.mySeat
-        let note = turn ? (mine ? " · your move" : " · their move") : won ? " · won this one" : ""
+        // (whose move it is matters more than the count, and both don't fit beside a piece)
+        let note = turn ? (mine ? "Your move" : "Their move") : won ? "Won this one" : "\(wins) \(wins == 1 ? "win" : "wins")"
         HStack(spacing: 8) {
             if let l = place.seatLook(side) { HeadView(look: l, size: 32) } else { Color.paper2.frame(width: 32, height: 32) }
             VStack(alignment: .leading, spacing: 0) {
                 Text(mine ? "You" : place.seatName(side)).font(.px(14, 700)).foregroundStyle(Color.inkSoft).lineLimit(1).minimumScaleFactor(0.8)
-                Text("\(wins) \(wins == 1 ? "win" : "wins")\(note)").font(.pxTiny).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
+                Text(note).font(.pxTiny).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
             }
             Spacer(minLength: 0)
             if let marker { GlyphView(glyph: marker, scale: 3) }

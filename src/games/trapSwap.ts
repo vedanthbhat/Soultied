@@ -344,7 +344,8 @@ export function trapRules(): LiveDef<TrapState, TrapAct> {
     result: (s) => {
       if (s.phase !== 'over') return null;
       const winner = s.wins.a > s.wins.b ? 'a' : s.wins.b > s.wins.a ? 'b' : 'draw';
-      const r: LiveResult = { winner, line: resultLine(s), score: { a: s.wins.a, b: s.wins.b } };
+      const { a, b } = s.wins;
+      const r: LiveResult = { winner, line: a === b ? `tied ${a} to ${b}` : `won ${Math.max(a, b)} to ${Math.min(a, b)}`, score: { a: s.wins.a, b: s.wins.b } };
       return r;
     },
     // the demo room's partner: sets its traps, says it's ready, then climbs its path (and gets caught if it's slow)

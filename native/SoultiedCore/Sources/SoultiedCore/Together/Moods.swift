@@ -28,7 +28,7 @@ public let MOODS: [MoodDef] = [
     MoodDef(id: .low, label: "A bit low", phrase: "a bit low", glyph: Glyph(["..ggg..", ".ggggg.", "ggggggg", ".......", ".b..b..", "..b..b.", ".b..b.."], ["g": "#8d96a8", "b": "#4f86c6"])),
     MoodDef(id: .excited, label: "Excited", phrase: "excited", glyph: Glyph(["...y...", "...y...", "yyyyyyy", ".yyyyy.", "..yyy..", ".yy.yy.", ".y...y."], ["y": "#d99a2b"])),
     MoodDef(id: .hungry, label: "Hungry", phrase: "hungry", glyph: Glyph(["ccccccc", ".yyryy.", ".yyyyy.", "..ryy..", "..yyy..", "...y..."], ["c": "#a8693a", "y": "#e9b949", "r": "#c4453f"])),
-    MoodDef(id: .unwell, label: "Under the weather", phrase: "under the weather", glyph: Glyph(["..ooo..", "..oro..", "..oro..", "..oro..", ".orrro.", ".orrro.", "..ooo.."], ["o": "#6a5a52", "r": "#c4453f"])),
+    MoodDef(id: .unwell, label: "Unwell", phrase: "under the weather", glyph: Glyph(["..ooo..", "..oro..", "..oro..", "..oro..", ".orrro.", ".orrro.", "..ooo.."], ["o": "#6a5a52", "r": "#c4453f"])),
     MoodDef(id: .playful, label: "Playful", phrase: "feeling playful", glyph: Glyph(["ooooooo", "opfffpo", "offfffo", "offpffo", "offfffo", "opfffpo", "ooooooo"], ["o": "#7a5a8a", "f": "#f4e8d0", "p": "#3a2a26"])),
 ]
 

@@ -714,8 +714,8 @@ struct PlusSheet: View {
         } label: {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
-                    Text(year ? "A year" : "A month").font(.pxSmall).foregroundStyle(Color.inkSoft)
-                    if let f = store.trial(year: year) { PixelTag(text: "\(PlusStore.words(f).span) free") }
+                    Text(year ? "A year" : "A month").font(.pxSmall).foregroundStyle(Color.inkSoft).lineLimit(1).fixedSize()
+                    if let f = store.trial(year: year) { PixelTag(text: "\(PlusStore.words(f).span) free").lineLimit(1).minimumScaleFactor(0.7) }
                 }
                 Text(year ? "\(yearPrice) a year" : "\(monthPrice) a month").font(.px(16, 700)).foregroundStyle(Color.inkSoft)
                     .lineLimit(1).minimumScaleFactor(0.7)

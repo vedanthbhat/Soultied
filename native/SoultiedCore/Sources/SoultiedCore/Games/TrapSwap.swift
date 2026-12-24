@@ -518,7 +518,7 @@ public struct TrapSwap: LiveRules {
     public func result(_ s: State) -> LiveResult? {
         guard s.phase == "over" else { return nil }
         let a = s.winsOf(.a), b = s.winsOf(.b)
-        return LiveResult(winner: a > b ? "a" : b > a ? "b" : "draw", line: s.line, score: [.a: a, .b: b])
+        return LiveResult(winner: a > b ? "a" : b > a ? "b" : "draw", line: a == b ? "tied \(a) to \(b)" : "won \(Swift.max(a, b)) to \(Swift.min(a, b))", score: [.a: a, .b: b])
     }
 
     /// the demo room's partner: sets its traps, says it's ready, then climbs its path (and gets caught if it's slow)

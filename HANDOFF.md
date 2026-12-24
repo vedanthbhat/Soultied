@@ -46,6 +46,9 @@ of them, so 2.2 is about that:
   `TouchZone`, not `DragGesture(minimumDistance: 0)`, for anything you hold.
 - **Seven widgets, not ten.** Gone: Memories, Their mood (Their words has your person in it; Us has the mood), and The fire
   as a widget of its own: it's the small size of Us now (same `kind`, so ones already up stay).
+- **Small things the films showed.** The line under the name in Meet Me Halfway, Midnight Snack and Moving In was hidden behind
+  the board; Trap Swap's result said "They 0 to 2"; the mood note on Home never left (nine seconds now); pages scrolled through
+  the clock (`ClockShade`); cut-off labels.
 - **The app on film** (`native/SoultiedCheck`, `.github/workflows/native-check.yml`). Put `[video]` in a commit message:
   GitHub presses the buttons on a simulated iPhone, looks round every tab, plays a bit of every game, films it, and keeps the
   recordings and `checks.txt` on the `native-check` branch.

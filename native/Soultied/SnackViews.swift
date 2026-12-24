@@ -20,6 +20,7 @@ struct SnackGameView: View {
 private final class SnackMemory {
     /// where the last swipe turned you (SnackBoard.swipe)
     var swipeFrom: CGPoint?
+    var swipeStart: CGPoint?
     var tries = -1
     var me = Snack.Body(x: 0, y: 0)
     var want = -1
@@ -62,7 +63,7 @@ private struct SnackBoard: View {
             poster
         } content: {
             GeometryReader { g in
-                let top = max(g.safeAreaInsets.top, 44) + 64
+                let top = max(CallSize.screenTop, 44) + 52
                 let bottom = max(g.safeAreaInsets.bottom, 12) + 186
                 let boardTop: CGFloat = call.map { max(top + 40, $0.maxY - g.frame(in: .global).minY + 40) } ?? top + 40
                 let scale = min(g.size.width / CGFloat(SnackArt.width), (g.size.height - boardTop - bottom) / CGFloat(SnackArt.height))
@@ -70,12 +71,14 @@ private struct SnackBoard: View {
                     Color(hex: "#100e1a").ignoresSafeArea()
                         .contentShape(Rectangle())
                         .gesture(swipe)
-                    hud(s, H, partner)
-                        .padding(.top, top)
-                        .padding(.trailing, call.map { $0.width + 8 } ?? 0)
                     house(s, H, scale: scale)
                             .gesture(swipe)
                         .padding(.top, boardTop)
+                    // (over the board: the line under the name comes and goes, and was hidden behind it)
+                    hud(s, H, partner)
+                        .padding(.top, top)
+                        .padding(.trailing, call.map { $0.width + 8 } ?? 0)
+                        .allowsHitTesting(false)
                     if let s, s.phase == "clear", now - memory.clearAt > 600 { cleared(s).frame(maxHeight: .infinity) }
                     pads(live: session.stage(now: now) == .play && s?.phase == "play")
                         .padding(.bottom, max(g.safeAreaInsets.bottom, 12) + 8)
@@ -190,6 +193,11 @@ private struct SnackBoard: View {
         DragGesture(minimumDistance: 10)
             .onChanged { v in
                 let mem = memory
+                // (a new finger: iOS may have taken the last one away without its swipe ending)
+                if mem.swipeStart != v.startLocation {
+                    mem.swipeStart = v.startLocation
+                    mem.swipeFrom = nil
+                }
                 let from = mem.swipeFrom ?? v.startLocation
                 let dx = v.location.x - from.x, dy = v.location.y - from.y
                 guard dx * dx + dy * dy > 18 * 18 else { return }

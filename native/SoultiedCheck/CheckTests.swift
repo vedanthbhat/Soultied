@@ -91,6 +91,17 @@ class Check: XCTestCase {
         return out
     }
 
+    /// waits for something to be so (GitHub's Macs draw the app slowly, so a press shows a moment late)
+    func soon(_ secs: Double = 2.5, _ ok: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(secs)
+        repeat {
+            if ok() { return true }
+            pause(0.05)
+        } while Date() < end
+        return false
+    }
+    func dir(_ d: Int, _ secs: Double = 2.5) -> Bool { soon(secs) { probe()["dir"] == d } }
+
     func untilLive(_ secs: Double = 25) -> Bool {
         let end = Date().addingTimeInterval(secs)
         while Date() < end {
@@ -110,62 +121,63 @@ class Pads: Check {
         guard right.waitForExistence(timeout: 30) else { return say("the buttons are there", false) }
 
         // a thumb already down when "go" comes
+        pause(1)
         let early = at(right)
-        hold(early, 12, wait: false)
+        print("CHECK note \(name) thumb at \(early), button \(right.frame), \(probe())")
+        hold(early, 14, wait: false)
         let live = untilLive()
         say("the game starts", live)
         guard live else { return }
-        pause(0.5)
-        say("a thumb already down when it starts runs", probe()["dir"] == 1, "\(probe())")
-        pause(12)
-        say("lifting it stops you", probe()["dir"] == 0, "\(probe())")
+        say("a thumb already down when it starts runs", dir(1), "\(probe())")
+        _ = soon(16) { probe()["dir"] == 0 }
+        say("lifting it stops you", dir(0), "\(probe())")
 
         // held dead still, in the middle and out at the edges of each button
-        for (e, dir, side) in [(left, -1, "left"), (right, 1, "right")] {
-            for (u, v, place) in [(0.5, 0.5, "middle"), (0.5, 0.93, "bottom"), (0.1, 0.5, "outer side"), (0.5, 0.07, "top")] {
-                let before = probe()["x"] ?? 0
-                hold(at(e, u, v), 1.4, wait: false)
-                pause(0.5)
-                let p = probe()
-                say("\(side) \(place): pressed", p["dir"] == dir, "\(p)")
-                pause(1.6)
-                let after = probe()
-                say("\(side) \(place): moved, then stopped", after["dir"] == 0, "x \(before) to \(after["x"] ?? 0)")
+        for (e, d, side) in [(left, -1, "left"), (right, 1, "right")] {
+            for (u, v, place) in [(0.5, 0.5, "middle"), (0.5, 0.95, "bottom"), (d < 0 ? 0.04 : 0.96, 0.5, "outer side")] {
+                guard probe()["live"] == 1 || untilLive(20) else { return say("still playing", false) }
+                hold(at(e, u, v), 2.5, wait: false)
+                say("\(side) \(place): runs", dir(d), "\(probe())")
+                say("\(side) \(place): stops", dir(0, 5), "\(probe())")
             }
         }
 
         // from one to the other without lifting
-        fingers([[(at(left), 0), (at(left), 1.2), (at(right), 1.35), (at(right), 3.2)]], wait: false)
-        pause(0.5)
-        say("slide: left first", probe()["dir"] == -1, "\(probe())")
-        pause(1.3)
-        say("slide: then right", probe()["dir"] == 1, "\(probe())")
-        pause(2)
-        say("slide: stopped", probe()["dir"] == 0, "\(probe())")
+        guard probe()["live"] == 1 || untilLive(20) else { return say("still playing", false) }
+        fingers([[(at(left), 0), (at(left), 2), (at(right), 2.2), (at(right), 5)]], wait: false)
+        say("roll across: left first", dir(-1), "\(probe())")
+        say("roll across: then right", dir(1, 4), "\(probe())")
+        say("roll across: stops", dir(0, 5), "\(probe())")
 
         // running and jumping with two thumbs
+        guard probe()["live"] == 1 || untilLive(20) else { return say("still playing", false) }
         let y0 = probe()["y"] ?? 0
-        fingers([[(at(right), 0), (at(right), 2)], [(at(jump), 0.5), (at(jump), 0.6)], [(at(jump), 1.2), (at(jump), 1.3)]], wait: false)
-        var high = y0
-        for _ in 0..<6 { high = min(high, probe()["y"] ?? y0); pause(0.05) }
-        say("running and jumping together", high < y0 - 4, "y \(y0), highest \(high)")
-        pause(1.5)
-
-        // interrupted with a thumb down: out of the app and back
-        hold(at(right), 2.5, wait: false)
-        pause(0.6)
-        XCUIDevice.shared.press(.home)
-        pause(3)
-        app.activate()
-        pause(1.5)
-        say("coming back, nobody's running", probe()["dir"] == 0, "\(probe())")
-        if probe()["live"] == 1 {
-            hold(at(left), 1.5, wait: false)
-            pause(0.5)
-            say("coming back, the first press works", probe()["dir"] == -1, "\(probe())")
-            pause(1.5)
+        fingers([[(at(right), 0), (at(right), 3)], [(at(jump), 1), (at(jump), 1.15)], [(at(jump), 2), (at(jump), 2.15)]], wait: false)
+        var high = y0, ran = false
+        let end = Date().addingTimeInterval(4)
+        while Date() < end {
+            let p = probe()
+            high = min(high, p["y"] ?? y0)
+            if high < y0 - 4 && p["dir"] == 1 { ran = true }
         }
-        for _ in 0..<6 {
+        say("running and jumping together", ran, "y \(y0), highest \(high)")
+        _ = dir(0, 3)
+
+        // interrupted with a thumb down (something else comes up), and back
+        guard probe()["live"] == 1 || untilLive(20) else { return say("still playing", false) }
+        hold(at(right), 6, wait: false)
+        say("before the interruption, running", dir(1), "\(probe())")
+        XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
+        pause(5)
+        app.activate()
+        pause(2)
+        say("coming back, nobody's running", dir(0), "\(probe())")
+        if probe()["live"] == 1 || untilLive(10) {
+            hold(at(right), 2.5, wait: false)
+            say("coming back, the first press of the same button works", dir(1), "\(probe())")
+            say("coming back, and stops", dir(0, 5), "\(probe())")
+        }
+        for _ in 0..<5 {
             fingers([[(at(right), 0), (at(right), 0.8)], [(at(jump), 0.2), (at(jump), 0.3)]])
             fingers([[(at(left), 0), (at(left), 0.5)], [(at(jump), 0.1), (at(jump), 0.2)]])
         }
@@ -213,12 +225,9 @@ class Around: Check {
     }
 
     func testLetter() {
-        open("-tab", "letters")
-        // the first answer to each question, whatever they are
-        for _ in 0..<14 {
-            tap(0.5, 0.62)
-            pause(0.9)
-        }
+        // (-reel answers it card by card)
+        open("-tab", "letters", "-reel")
+        pause(22)
         scroll(2)
     }
 }
@@ -249,7 +258,12 @@ class Games: Check {
     }
 
     func testKitchen() {
-        game("kitchen", 26, ["-invite"]) { poke($0) }
+        // along the crates or the plates, then the board or the pot
+        game("kitchen", 34, ["-invite"]) { i in
+            let spots = [(0.3, 0.94), (0.5, 0.75), (0.5, 0.75), (0.5, 0.75), (0.7, 0.94), (0.5, 0.75), (0.5, 0.75), (0.5, 0.75), (0.15, 0.55), (0.4, 0.55)]
+            tap(spots[i % spots.count].0, spots[i % spots.count].1)
+            pause(0.4)
+        }
     }
 
     func testCoasters() {

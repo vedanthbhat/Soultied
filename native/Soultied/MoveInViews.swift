@@ -25,6 +25,7 @@ private final class MoveInMemory {
     var soft = false
     /// squares slid so far by the finger on the well
     var dragCols = 0
+    var dragStart: CGPoint?
     var hold = 0
     var holdAt: Double = 0
     var repeatAt: Double = 0
@@ -58,19 +59,21 @@ private struct MoveInBoard: View {
             poster
         } content: {
             GeometryReader { g in
-                let top = max(g.safeAreaInsets.top, 44) + 64
+                let top = max(CallSize.screenTop, 44) + 52
                 let bottom = max(g.safeAreaInsets.bottom, 12) + 136
                 let boardTop: CGFloat = call.map { max(top + 40, $0.maxY - g.frame(in: .global).minY + 40) } ?? top + 40
                 let scale = min(g.size.width / CGFloat(MoveInArt.width), (g.size.height - boardTop - bottom) / CGFloat(MoveInArt.height))
                 ZStack(alignment: .top) {
                     Color(hex: "#1d1714").ignoresSafeArea()
-                    hud(s, partner)
-                        .padding(.top, top)
-                        .padding(.trailing, call.map { $0.width + 8 } ?? 0)
                     well(s, scale: scale)
                         .contentShape(Rectangle())
                         .gesture(wellGesture(cell: CGFloat(MoveInArt.C) * scale))
                         .padding(.top, boardTop)
+                    // (over the board: the line under the name comes and goes, and was hidden behind it)
+                    hud(s, partner)
+                        .padding(.top, top)
+                        .padding(.trailing, call.map { $0.width + 8 } ?? 0)
+                        .allowsHitTesting(false)
                     pads(live: session.stage(now: now) == .play && s?.phase == "play")
                         .padding(.bottom, max(g.safeAreaInsets.bottom, 12) + 8)
                         .frame(maxHeight: .infinity, alignment: .bottom)
@@ -186,6 +189,11 @@ private struct MoveInBoard: View {
             .onChanged { v in
                 let mem = memory
                 guard session.state?.phase == "play" else { return }
+                // (a new finger: iOS may have taken the last one away without its drag ending)
+                if mem.dragStart != v.startLocation {
+                    mem.dragStart = v.startLocation
+                    mem.dragCols = 0
+                }
                 let cols = Int((v.translation.width / max(1, cell)).rounded(.towardZero))
                 while mem.dragCols < cols { slide(1); mem.dragCols += 1 }
                 while mem.dragCols > cols { slide(-1); mem.dragCols -= 1 }

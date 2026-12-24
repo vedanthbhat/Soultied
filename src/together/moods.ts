@@ -91,7 +91,7 @@ export const MOODS: MoodDef[] = [
   },
   {
     id: 'unwell',
-    label: 'Under the weather',
+    label: 'Unwell',
     phrase: 'under the weather',
     rows: ['..ooo..', '..oro..', '..oro..', '..oro..', '.orrro.', '.orrro.', '..ooo..'],
     pal: { o: '#6a5a52', r: '#c4453f' },

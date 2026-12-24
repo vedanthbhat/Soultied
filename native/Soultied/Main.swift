@@ -103,6 +103,8 @@ struct MainView: View {
                     if tab == .us { UsView(app: app, place: place) }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // (a page scrolling up goes under this, not through the clock)
+                .overlay(alignment: .top) { if !sideways { ClockShade() } }
                 // on a call: FaceTime's window gets a frame of its own on every tab (CallWatch.swift)
                 .callAware(place)
                 // Soultied Plus, when something under the tabs asks for it (Plus.swift)
@@ -421,6 +423,22 @@ struct TabGlow: View {
     }
 }
 
+/// the sky's own colour behind the clock and the battery, so what scrolls up doesn't tangle with them
+private struct ClockShade: View {
+    @State private var looks = Looks.shared
+
+    var body: some View {
+        let c = looks.look == .christmas ? Color(hex: "#0c1719") : looks.look == .starlight ? Color(hex: "#1c1f3a") : Color(hex: "#24181a")
+        VStack(spacing: 0) {
+            c.opacity(0.94).frame(height: CallSize.screenTop - 4)
+            LinearGradient(colors: [c.opacity(0.94), c.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 10)
+        }
+        .ignoresSafeArea(edges: .top)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /* ---------- notes along the bottom ---------- */
 
 struct Toasts: View {
@@ -459,6 +477,11 @@ struct Toasts: View {
                         .buttonStyle(.px(.sage, small: true))
                         Button("OK") { place.markMoodSeen() }.font(.pxSmall).foregroundStyle(Color.muted)
                     }
+                }
+                // (it's over their head and beside their name too, so this goes by itself)
+                .task(id: m.at) {
+                    try? await Task.sleep(nanoseconds: 9_000_000_000)
+                    if !Task.isCancelled { place.markMoodSeen() }
                 }
             } else if let s = place.stitchNote {
                 Toast(glyph: Icons.stitch, text: s) {
