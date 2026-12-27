@@ -27,6 +27,14 @@ smooth() { echo "== $1"; adb shell dumpsys gfxinfo $app | grep -E "Total frames|
 { go s-home 6 -demo -noIntro; adb shell dumpsys gfxinfo $app reset >/dev/null; sleep 5; smooth home
   adb shell dumpsys gfxinfo $app reset >/dev/null; for i in 1 2 3 4; do adb shell input swipe 540 1700 540 700 250; adb shell input swipe 540 700 540 1700 250; done; smooth scrolling
   for g in tied kitchen trapswap snack; do go "s-$g" 8 -demo -noIntro -game $g -invite; adb shell dumpsys gfxinfo $app reset >/dev/null; sleep 5; smooth $g; done; } > "$out/frames.txt" 2>&1
+# what a phone does to an app: Back, leaving and coming back, turning it, big text, and somebody mashing the screen
+shot() { adb exec-out screencap -p > "$out/$1.png"; echo "$1 $(adb shell pidof $app) $(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | grep -oE '[a-z.]+/[A-Za-z.]+' | head -1)" | tee -a "$out/alive.txt"; }
+go b-chat 5 -demo -noIntro -open chat; adb shell input keyevent BACK; sleep 2; shot b-back1; adb shell input keyevent BACK; sleep 2; shot b-back2
+adb shell am start -n $app/.MainActivity >/dev/null; sleep 3; shot b-again
+adb shell input keyevent HOME; sleep 4; adb shell am start -n $app/.MainActivity >/dev/null; sleep 3; shot b-return
+go b-watch 10 -demo -noIntro -tab watch -watch https://youtu.be/aqz-KE-bpKQ; adb shell settings put system user_rotation 1; sleep 4; shot b-turned; adb shell settings put system user_rotation 0; sleep 3; shot b-turnedback
+adb shell settings put system font_scale 1.3; go b-bigtext 5 -demo -noIntro -open chat; adb shell settings put system font_scale 1.0
+for seed in 3 11 29 47; do go "m-$seed-from" 5 -demo -noIntro; adb shell monkey -p $app -s $seed --pct-syskeys 0 --pct-appswitch 0 --pct-majornav 0 --pct-nav 0 --throttle 60 1000 > "$out/monkey-$seed.txt" 2>&1; sleep 1; shot "m-$seed-to"; tail -3 "$out/monkey-$seed.txt" >> "$out/alive.txt"; done
 # the ones for the store's page: a tidy clock and battery, and nothing popping up
 adb shell settings put global sysui_demo_allowed 1; bar() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
 bar enter; bar clock -e hhmm 0941; bar battery -e level 100 -e plugged false; bar network -e wifi show -e level 4 -e fully true; bar network -e mobile hide; bar notifications -e visible false

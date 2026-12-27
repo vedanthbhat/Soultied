@@ -48,6 +48,15 @@ MainActor.assumeIsolated {
         case "back": print("back", s.back()); run(0.6)
         case "words": s.words().forEach { print(String(format: "%.0f,%.0f %.0fx%.0f", $0.1.minX, $0.1.minY, $0.1.width, $0.1.height), $0.0) }
         case "calls": d.calls.forEach { print($0) }; d.calls = []
+        case "mash":     // mash:seed,times  taps, drags and Back anywhere, to see that nothing falls over
+            let c = v.split(separator: ",").map { UInt64($0)! }; var r = c[0] &* 6364136223846793005 &+ 1442695040888963407
+            func roll(_ n: Double) -> Double { r ^= r << 13; r ^= r >> 7; r ^= r << 17; return Double(r % 100_000) / 100_000 * n }
+            for i in 0..<Int(c[1]) {
+                let x = roll(z[0]), y = roll(z[1]), k = roll(1); print("mash", i, Int(x), Int(y), String(format: "%.2f", k)); fflush(stdout)
+                if k < 0.06 { _ = s.back(); run(0.15) }
+                else if k < 0.75 { _ = s.down(1, x, y); run(0.03); s.up(1, x, y); run(roll(0.25)) }
+                else { let a = roll(z[0]), b = roll(z[1]); _ = s.down(1, x, y); for j in 1...6 { let q = Double(j) / 6; s.move(1, x + (a - x) * q, y + (b - y) * q); run(0.012) }; if k > 0.93 { _ = s.down(2, b, a); run(0.02); s.up(2, b, a) }; s.up(1, a, b); run(roll(0.3)) }
+            }
         case "slow": _ = Pace.said(1); var f = 0; for _ in 0..<(Int(v) ?? 40) { usleep(100_000); RunLoop.main.run(mode: .default, before: Date()); if s.frame() { keep(); f += 1 } }; print("at ten a second: \(Pace.said(f)) (µs)")
         case "time": _ = Pace.said(1); let k = Int(v) ?? 60, t0 = Date(); var f = 0; for _ in 0..<k { RunLoop.main.run(mode: .default, before: Date()); s.nudge(); if s.frame() { keep(); f += 1 } }; print("frames \(f), \(String(format: "%.1f", Date().timeIntervalSince(t0) * 1000 / Double(k))) ms each, \(s.pen.words.count) words, \(Pace.said(f))")
         case "shot": s.nudge(); _ = s.frame(); keep(); s.pen.words.withUnsafeBytes { try? Data($0).write(to: out.appendingPathComponent(v + ".list")) }; try? (s.controls ?? "").write(to: out.appendingPathComponent(v + ".controls"), atomically: true, encoding: .utf8)
