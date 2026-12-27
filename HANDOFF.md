@@ -44,7 +44,7 @@ Android as they are, on a small SwiftUI of our own.
 
 - `prepare.sh` copies `native/Soultied/*.swift` over (never edit the copies). What only an iPhone can do has an Android
   version in `swift/Android` (Firestore and sign-in, notifications, the games' music; no widgets, SharePlay or Apple
-  Music yet, and Plus isn't sold).
+  Music yet, and Plus isn't sold there, so nothing's locked).
 - `swift/Sources/SwiftUI` is the SwiftUI the screens see: state, layout, gestures, sheets. It ends in a list of drawing
   commands (`Pen.swift`). `swift/Sources/UIKit` is every other Apple name they use (sound, web pages, photos, places).
 - `app/` is Kotlin: plays the list on a canvas (`Look.kt`), text boxes, web pages, sound, Firebase. `Sources/Phone` and
@@ -56,6 +56,14 @@ Android as they are, on a small SwiftUI of our own.
 - **To sign in** it needs Android added to the Firebase project (package `app.soultied.android`, the signing key's
   SHA-1), then `android/firebase-android.json` with `appId`, `apiKey` and `webClientId`.
 - New SwiftUI in an iPhone screen may need adding to our SwiftUI: the Android build says what's missing.
+- **Speed.** A frame is worked out in Swift (`Pace` in `Core.swift` times it) and drawn in Kotlin (`Look.kt`). A view whose
+  stored values are the very same bytes, in the same environment, isn't looked at again (`Fields.same`), and nothing out of
+  sight ticks (`Ticker.due`). So anything a node reads outside a view's `body` has to go through `Node.watching`, or it
+  won't hear about changes. `SOULTIED_ALWAYS=1` turns the skipping off, to compare. Opened with `-demo`, the app logs
+  `pace:` lines every 90 frames.
+- **Squares, not shapes.** `Pen.fill` sends a path made only of upright rectangles as plain squares (op 20): phones draw those
+  far quicker. Glows are drawn small, blurred once and kept (`Look.kt`, `soft`).
+- **NDK 30** (the workflow and `build-swift.sh` pin it): the Swift SDK's C++ needs it.
 
 ## Also in 2.2 (24 Dec): buttons, fewer widgets, the app on film
 

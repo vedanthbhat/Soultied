@@ -297,12 +297,15 @@ extension ButtonStyle where Self == PixelButtonStyle {
 struct OptionStyle: ButtonStyle {
     var selected = false
     var big = false
+    /// what's written on it (and on the one beside it): a word too long for the button is written smaller, not broken in two
+    var words: [String] = []
+    private var long: Int { words.flatMap { $0.split(separator: " ") }.map(\.count).max() ?? 0 }
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.px(big ? 20 : 17, 600))
+            .font(.px(min(big ? 20 : 17, 182 / CGFloat(max(long, 1))), 600))
             .foregroundStyle(Color.inkSoft)
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, long > 11 ? 5 : 12)
             .padding(.vertical, big ? 18 : 12)
             .frame(maxWidth: .infinity, minHeight: big ? 76 : 56)
             .background(

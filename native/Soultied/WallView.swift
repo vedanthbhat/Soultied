@@ -43,7 +43,7 @@ struct WallView: View {
                         } label: {
                             VStack(spacing: 3) {
                                 GlyphView(glyph: t.glyph, scale: 2)
-                                Text(t.rawValue).lineLimit(1).minimumScaleFactor(0.8)
+                                Text(t.rawValue).lineLimit(1).minimumScaleFactor(0.65)
                             }
                         }
                         .buttonStyle(ChipStyle(on: tab == t))

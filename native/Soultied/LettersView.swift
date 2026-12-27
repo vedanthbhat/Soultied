@@ -428,10 +428,10 @@ struct LetterFlowView: View {
         } else if c.options.count == 2 {
             HStack(spacing: 10) {
                 let waiting = (g ? a?.guess : a?.pick) == nil
-                Button(c.options[0]) { choose(c, 0) }.buttonStyle(OptionStyle(selected: (g ? a?.guess : a?.pick) == 0, big: true))
+                Button(c.options[0]) { choose(c, 0) }.buttonStyle(OptionStyle(selected: (g ? a?.guess : a?.pick) == 0, big: true, words: c.options))
                     .sway(lift: 3, tilt: 1.4, phase: 0, active: waiting)
                 Text("or").font(.px(16, 700)).foregroundStyle(Color.muted).beat(waiting, every: 2.8, amount: 0.12)
-                Button(c.options[1]) { choose(c, 1) }.buttonStyle(OptionStyle(selected: (g ? a?.guess : a?.pick) == 1, big: true))
+                Button(c.options[1]) { choose(c, 1) }.buttonStyle(OptionStyle(selected: (g ? a?.guess : a?.pick) == 1, big: true, words: c.options))
                     .sway(lift: 3, tilt: 1.4, phase: 0.5, active: waiting)
             }
         } else {
@@ -443,7 +443,7 @@ struct LetterFlowView: View {
                             if g && a?.pick == i { PixelTag(text: "you") }
                         }
                     }
-                    .buttonStyle(OptionStyle(selected: (g ? a?.guess : a?.pick) == i))
+                    .buttonStyle(OptionStyle(selected: (g ? a?.guess : a?.pick) == i, words: c.options))
                     .sway(lift: 2, tilt: 0.8, period: 3.2, phase: Double(i) * 0.27, active: (g ? a?.guess : a?.pick) == nil)
                 }
             }
