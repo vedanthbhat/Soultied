@@ -148,7 +148,7 @@ public extension View {
     func allowsHitTesting(_ on: Bool) -> some View { wrap(on) { PassNode<Self>($0, $1) } }
     func defersSystemGestures(on e: Edge.Set) -> some View { onAppear { Host.shared.ask("defer", "1") }.onDisappear { Host.shared.ask("defer", "0") } }
     func persistentSystemOverlays(_ v: Visibility) -> some View { self }
-    func statusBarHidden(_ h: Bool = true) -> some View { onAppear { if h { Host.shared.ask("statusbar", "0") } }.onDisappear { if h { Host.shared.ask("statusbar", "1") } } }
+    func statusBarHidden(_ h: Bool = true) -> some View { onAppear { if h { Host.shared.ask("statusbar", "0") } }.onChange(of: h) { _, now in Host.shared.ask("statusbar", now ? "0" : "1") }.onDisappear { if h { Host.shared.ask("statusbar", "1") } } }
     func sensoryFeedback<T: Equatable>(_ f: SensoryFeedback, trigger: T) -> some View { onChange(of: trigger) { Host.shared.ask("buzz", "light") } }
 
     /* ---- scrolling ---- */

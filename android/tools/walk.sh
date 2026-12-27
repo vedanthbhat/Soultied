@@ -34,8 +34,9 @@ adb shell am start -n $app/.MainActivity >/dev/null; sleep 3; shot b-again
 adb shell input keyevent HOME; sleep 4; adb shell am start -n $app/.MainActivity >/dev/null; sleep 3; shot b-return
 go b-watch 10 -demo -noIntro -tab watch -watch https://youtu.be/aqz-KE-bpKQ; adb shell settings put system user_rotation 1; sleep 4; shot b-turned; adb shell settings put system user_rotation 0; sleep 3; shot b-turnedback
 adb shell settings put system font_scale 1.3; go b-bigtext 5 -demo -noIntro -open chat; adb shell settings put system font_scale 1.0
-for seed in 3 11 29 47; do go "m-$seed-from" 5 -demo -noIntro; adb shell monkey -p $app -s $seed --pct-syskeys 0 --pct-appswitch 0 --pct-majornav 0 --pct-nav 0 --throttle 60 1000 > "$out/monkey-$seed.txt" 2>&1; sleep 1; shot "m-$seed-to"; tail -3 "$out/monkey-$seed.txt" >> "$out/alive.txt"; done
+for seed in 3 11 29 47; do go "m-$seed-from" 5 -demo -noIntro; adb shell cmd statusbar collapse; adb shell monkey -p $app -s $seed --pct-syskeys 0 --pct-appswitch 0 --pct-majornav 0 --pct-nav 0 --throttle 60 1000 > "$out/monkey-$seed.txt" 2>&1; sleep 1; adb shell cmd statusbar collapse; sleep 1; shot "m-$seed-to"; tail -3 "$out/monkey-$seed.txt" >> "$out/alive.txt"; done
 # the ones for the store's page: a tidy clock and battery, and nothing popping up
+adb shell input keyevent HOME; adb shell cmd statusbar collapse; sleep 1
 adb shell settings put global sysui_demo_allowed 1; bar() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
 bar enter; bar clock -e hhmm 0941; bar battery -e level 100 -e plugged false; bar network -e wifi show -e level 4 -e fully true; bar network -e mobile hide; bar notifications -e visible false
 go p-home 26 -demo -noIntro; go p-watch 14 -demo -noIntro -tab watch; go p-letters 14 -demo -noIntro -tab letters; go p-play 14 -demo -noIntro -tab play; go p-us 14 -demo -noIntro -tab us
