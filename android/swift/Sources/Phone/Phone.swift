@@ -31,7 +31,7 @@ import SoultiedApp
 
 @_cdecl("s_start") public func s_start(_ a: UnsafePointer<CChar>, _ f: UnsafePointer<CChar>) {
     let args = String(cString: a).split(separator: "\n").map(String.init)
-    Files.folder = URL(fileURLWithPath: String(cString: f))
+    Files.folder = URL(fileURLWithPath: String(cString: f)); main { looking = args.contains("-demo") }
     Host.facts = { a, b in guard let p = g_fact(a, b) else { return nil }; defer { free(p) }; return String(cString: p) }
     Codecs.decode = { Droid.decode("decode", $0) }
     Codecs.encode = { g, q, png in var n: Int32 = 0; guard let p = g.data.withUnsafeBytes({ g_bytes(png ? "png" : "jpeg", $0.baseAddress, Int32(g.data.count), Int32(g.width), Int32(g.height), q, &n) }) else { return nil }; defer { free(p) }; return Data(bytes: p, count: Int(n)) }
@@ -41,8 +41,11 @@ import SoultiedApp
     main { UIPasteboard.read = { SwiftUI.Host.fact("clipboard", "") }; Host.sharePicture = { g in if let d = Codecs.encode?(g, 1, true) { Remote.call("share-picture", ["png": d.base64EncodedString()]) } }; Stage.shared.wake = { g_wake() }; Start.go(Droid(), args: args) }
 }
 @MainActor private var kept: [UInt32] = [], buffer = UnsafeMutablePointer<UInt32>.allocate(capacity: 65536), room = 65536
+@MainActor private var counted = 0, handing = 0.0, looking = false
 @_cdecl("s_frame") public func s_frame(_ n: UnsafeMutablePointer<Int32>) -> UnsafeRawPointer? {
-    main { let s = Stage.shared; guard s.frame() else { return nil }; Droid.send(s.pen); let c = s.pen.words.count
+    main { let s = Stage.shared; guard s.frame() else { return nil }; let t = Pace.now; Droid.send(s.pen); handing += Pace.now - t; counted += 1
+        if counted == 90, looking { g_ask("pace", "\(Pace.said(90)), handing over \(Int(handing * 1e6 / 90)) µs"); counted = 0; handing = 0 }
+        let c = s.pen.words.count
         if c > room { buffer.deallocate(); room = c * 2; buffer = .allocate(capacity: room) }
         s.pen.words.withUnsafeBufferPointer { buffer.update(from: $0.baseAddress!, count: c) }; n.pointee = Int32(c); return UnsafeRawPointer(buffer) } as UnsafeRawPointer?
 }

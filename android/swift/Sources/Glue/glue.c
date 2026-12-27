@@ -33,7 +33,12 @@ double g_width(const char *s, int w) { JNIEnv *e = env_(); jbyteArray x = ups(e,
 char *g_fact(const char *a, const char *b) { JNIEnv *e = env_(); jbyteArray x = ups(e, a), y = ups(e, b), r = (*e)->CallStaticObjectMethod(e, cls, m_fact, x, y); ok(e); char *o = dn(e, r, NULL); (*e)->DeleteLocalRef(e, x); (*e)->DeleteLocalRef(e, y); if (r) (*e)->DeleteLocalRef(e, r); return o; }
 uint8_t *g_bytes(const char *w, const void *in, int n, int a, int b, double c, int *out) { JNIEnv *e = env_(); jbyteArray x = ups(e, w); jobject d = (*e)->NewDirectByteBuffer(e, (void *)in, n); jbyteArray r = (*e)->CallStaticObjectMethod(e, cls, m_bytes, x, d, a, b, c); ok(e); uint8_t *o = (uint8_t *)dn(e, r, out); (*e)->DeleteLocalRef(e, x); (*e)->DeleteLocalRef(e, d); if (r) (*e)->DeleteLocalRef(e, r); return o; }
 void g_text(int id, const char *s) { JNIEnv *e = env_(); jbyteArray x = ups(e, s); (*e)->CallStaticVoidMethod(e, cls, m_text, id, x); ok(e); (*e)->DeleteLocalRef(e, x); }
-void g_picture(int id, int w, int h, const void *p) { JNIEnv *e = env_(); jobject d = (*e)->NewDirectByteBuffer(e, (void *)p, (jlong)w * h * 4); (*e)->CallStaticVoidMethod(e, cls, m_picture, id, w, h, d); ok(e); (*e)->DeleteLocalRef(e, d); }
+/* Android wants colours already multiplied by how solid they are; done here, once, on the way over */
+void g_picture(int id, int w, int h, const void *p) {
+    static uint8_t *q; static size_t room; size_t n = (size_t)w * h * 4; if (n > room) { free(q); q = malloc(n); room = n; }
+    const uint8_t *s = p; for (size_t i = 0; i < n; i += 4) { unsigned a = s[i + 3]; if (a == 255) memcpy(q + i, s + i, 4); else { q[i] = (s[i] * a + 127) / 255; q[i + 1] = (s[i + 1] * a + 127) / 255; q[i + 2] = (s[i + 2] * a + 127) / 255; q[i + 3] = a; } }
+    JNIEnv *e = env_(); jobject d = (*e)->NewDirectByteBuffer(e, q, (jlong)n); (*e)->CallStaticVoidMethod(e, cls, m_picture, id, w, h, d); ok(e); (*e)->DeleteLocalRef(e, d);
+}
 void g_forget(int id) { JNIEnv *e = env_(); (*e)->CallStaticVoidMethod(e, cls, m_forget, id); ok(e); }
 void g_wake(void) { JNIEnv *e = env_(); (*e)->CallStaticVoidMethod(e, cls, m_wake); ok(e); }
 

@@ -684,12 +684,12 @@ public extension View { func modifier<M: ViewModifier>(_ m: M) -> ModifiedConten
         moving = false
         if resizing { resizing = false; full = true }
         if bottom != lastBottom { lastBottom = bottom; full = true }
-        for t in tickers.values { t.tick(now) }
+        let c0 = Pace.now; for t in tickers.values { t.tick(now) }
         pointer.glide(now)
-        var n = 0
-        repeat { settle(); layout(); n += 1 } while (!after.isEmpty || !dirty.isEmpty) && n < 4
+        var n = 0; Pace.tick += Pace.now - c0
+        repeat { let a = Pace.now; settle(); let b = Pace.now; layout(); Pace.settle += b - a; Pace.layout += Pace.now - b; n += 1 } while (!after.isEmpty || !dirty.isEmpty) && n < 4
         moving = moving || !tickers.isEmpty
-        controls = []
+        controls = []; let c1 = Pace.now; defer { Pace.draw += Pace.now - c1 }
         // (nothing behind a cover that's all the way up needs drawing)
         let b = bottom
         if b < 0 { for l in top.leaves { l.paint(d) } }
@@ -710,6 +710,12 @@ public extension View { func modifier<M: ViewModifier>(_ m: M) -> ModifiedConten
     }
 }
 
+/// where a frame's time goes (this thread's own, in seconds)
+@MainActor public enum Pace {
+    static var tick = 0.0, settle = 0.0, layout = 0.0, draw = 0.0
+    public static var now: Double { var t = timespec(); clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9 }
+    public static func said(_ frames: Int) -> String { let k = 1e6 / Double(max(1, frames)); defer { tick = 0; settle = 0; layout = 0; draw = 0 }; return "ticking \(Int(tick * k)), thinking \(Int(settle * k)), placing \(Int(layout * k)), listing \(Int(draw * k))" }
+}
 /// something that wants to be told the time
 @MainActor protocol Ticker: AnyObject { func tick(_ now: Double) }
 

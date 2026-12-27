@@ -29,12 +29,12 @@ object Native {
 
     // ---- what Swift asks for
 
-    @JvmStatic fun ask(what: ByteArray, with: ByteArray) { MainActivity.now?.phone?.ask(String(what), String(with)) }
+    @JvmStatic fun ask(what: ByteArray, with: ByteArray) { if (what.size == 4 && String(what) == "pace") { android.util.Log.i("soultied", "pace: " + String(with)); return }; MainActivity.now?.phone?.ask(String(what), String(with)) }
     @JvmStatic fun width(s: ByteArray, weight: Int): Double = Look.width(String(s), weight)
     @JvmStatic fun fact(what: ByteArray, with: ByteArray): ByteArray? = MainActivity.now?.phone?.fact(String(what), String(with))?.toByteArray()
     @JvmStatic fun bytes(what: ByteArray, data: ByteBuffer?, a: Int, b: Int, c: Double): ByteArray? = Look.bytes(String(what), data, a, b, c)
     @JvmStatic fun text(id: Int, s: ByteArray) { Look.texts.put(id, String(s)) }
     @JvmStatic fun picture(id: Int, w: Int, h: Int, rgba: ByteBuffer) { Look.keep(id, w, h, rgba) }
-    @JvmStatic fun forget(id: Int) { Look.pictures.remove(id) }
+    @JvmStatic fun forget(id: Int) { Look.forget(id) }
     @JvmStatic fun wake() { MainActivity.now?.stage?.wake() }
 }

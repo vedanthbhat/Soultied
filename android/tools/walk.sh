@@ -27,5 +27,11 @@ smooth() { echo "== $1"; adb shell dumpsys gfxinfo $app | grep -E "Total frames|
 { go s-home 6 -demo -noIntro; adb shell dumpsys gfxinfo $app reset >/dev/null; sleep 5; smooth home
   adb shell dumpsys gfxinfo $app reset >/dev/null; for i in 1 2 3 4; do adb shell input swipe 540 1700 540 700 250; adb shell input swipe 540 700 540 1700 250; done; smooth scrolling
   for g in tied kitchen trapswap snack; do go "s-$g" 8 -demo -noIntro -game $g -invite; adb shell dumpsys gfxinfo $app reset >/dev/null; sleep 5; smooth $g; done; } > "$out/frames.txt" 2>&1
+# the ones for the store's page: a tidy clock and battery, and nothing popping up
+adb shell settings put global sysui_demo_allowed 1; bar() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
+bar enter; bar clock -e hhmm 0941; bar battery -e level 100 -e plugged false; bar network -e wifi show -e level 4 -e fully true; bar network -e mobile hide; bar notifications -e visible false
+go p-home 16 -demo -noIntro; go p-watch 14 -demo -noIntro -tab watch; go p-letters 14 -demo -noIntro -tab letters; go p-play 14 -demo -noIntro -tab play; go p-us 14 -demo -noIntro -tab us
+go p-tied 6 -demo -noIntro -game tied -invite -tiedShot; go p-wall 10 -demo -noIntro -open wall; go p-escape 8 -demo -noIntro -escape attic -escapeStep 1 -escapeOpen trunk; go p-decor 8 -demo -noIntro -open decor
+bar exit
 adb logcat -d | grep -E "soultied|AndroidRuntime|DEBUG|libc  |Swift|FATAL" | tail -4000 > "$out/log.txt"
 ls -la "$out"

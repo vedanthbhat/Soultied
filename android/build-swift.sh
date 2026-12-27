@@ -8,7 +8,7 @@ BUILD=${SOULTIED_BUILD:-$PWD/build/swift}; API=28
 for abi in ${@:-arm64-v8a x86_64}; do
     case $abi in arm64-v8a) t=aarch64;; x86_64) t=x86_64;; esac
     swift build --package-path swift --build-path "$BUILD/$t" -c release --swift-sdk $t-unknown-linux-android$API --static-swift-stdlib --product soultied -Xlinker -z -Xlinker max-page-size=16384 -Xlinker -s \
-        -Xlinker -lssl -Xlinker -lcrypto -Xlinker -lz -Xlinker --no-undefined
+        -Xswiftc -enforce-exclusivity=unchecked -Xlinker -lssl -Xlinker -lcrypto -Xlinker -lz -Xlinker --no-undefined
     # (the last line: what secure connections need, and a refusal here rather than a crash on a phone if anything's still missing)
     o=app/src/main/jniLibs/$abi; mkdir -p $o; f=$(find "$BUILD/$t" -name libsoultied.so -not -path "*/Intermediates*" | head -1); cp "$f" $o/
     # (C++'s own library, which Android leaves to each app to bring)

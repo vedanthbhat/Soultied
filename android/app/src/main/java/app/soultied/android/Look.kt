@@ -22,12 +22,18 @@ object Look {
     private const val OFF = "'liga' 0, 'clig' 0, 'kern' 0"
     fun width(s: String, w: Int): Double { ruler.typeface = face(w); return ruler.measureText(s) / 100.0 }
 
+    // (a game is a new picture every frame: the bitmaps go round again, once nothing can still be showing them)
+    private class Spare(val b: Bitmap, val from: Int)
+    private val spares = ArrayDeque<Spare>()
+    var frame = 0
     fun keep(id: Int, w: Int, h: Int, rgba: ByteBuffer) {
-        // (Swift's colours aren't multiplied by how see-through they are; Android's have to be)
-        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val n = w * h; val p = IntArray(n); val i = rgba.order(ByteOrder.LITTLE_ENDIAN).asIntBuffer(); i.get(p)
-        for (k in 0 until n) { val v = p[k]; p[k] = (v and 0xFF00FF00.toInt()) or ((v and 0xFF) shl 16) or ((v ushr 16) and 0xFF) }
-        b.setPixels(p, 0, w, 0, 0, w, h); b.prepareToDraw(); pictures.put(id, b)
+        val k = spares.indexOfFirst { it.b.width == w && it.b.height == h && frame - it.from > 5 }
+        val b = if (k >= 0) spares.removeAt(k).b else Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        b.copyPixelsFromBuffer(rgba); pictures.put(id, b)
+    }
+    fun forget(id: Int) {
+        val b = pictures.get(id) ?: return; pictures.remove(id)
+        if (b.width * b.height < 600_000) spares.addLast(Spare(b, frame)); while (spares.size > 40) spares.removeFirst()
     }
 
     /** pictures in and out of files, and a drawing made into a picture */
