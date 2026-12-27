@@ -29,6 +29,8 @@ perl -0pi -e 's/(\n *)(Button\(place\.hasPlus \? "Your Soultied Plus plan"[^\n]*
 # (Our song plays from Apple Music, which an Android phone's app can't: it isn't offered here)
 sed -i -E '/^                ourSong$/d' $D/Screens/RecordPlayer.swift
 sed -i -E '/PlusFeature\(id: "song"/d; /^ *perk\(Icons.record, "Your song/d; /^ *compareRow\("Our song \(Apple Music\)"/d; s/ Our song from Apple Music,//; s/every game and escape room, Our song and the bolder/every game and escape room, and the bolder/; s/escape room, Our song, the bolder/escape room, the bolder/' $D/Screens/Plus.swift
+# (most Android phones already have a Google account on them, so that one's first)
+perl -0pi -e 's/( *SignInWithAppleButton\(\.continue\).*?\.background\(NotchedFrame\(notch: PX\)\.fill\(Color\.ink\)\)\n)\n( *Button \{\n *Task \{ await app\.signIn\(\.google\) \}.*?\.disabled\(app\.busy\)\n)/$2\n$1/s' $D/Screens/Onboarding.swift
 # (on an iPhone, SwiftUI brings UIKit with it)
 sed -i -E 's/^import SwiftUI$/import SwiftUI; import UIKit/' $D/Screens/*.swift
 rm -f $D/Android/*.swift; cp Android/*.swift $D/Android/ 2>/dev/null

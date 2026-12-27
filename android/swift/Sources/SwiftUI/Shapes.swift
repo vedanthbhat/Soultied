@@ -34,6 +34,16 @@ public struct Path: Equatable, Shape, Sendable {
     public nonisolated init(roundedRect r: CGRect, cornerRadius c: CGFloat, style: RoundedCornerStyle = .circular) { addRoundedRect(in: r, cornerSize: CGSize(width: c, height: c)) }
     public nonisolated init(_ f: (inout Path) -> Void) { f(&self) }
     public nonisolated var isEmpty: Bool { steps.isEmpty }
+    /// what it's made of, if that's nothing but upright rectangles
+    nonisolated var squares: [CGRect]? {
+        guard steps.count % 5 == 0 else { return nil }
+        var q: [CGRect] = []; q.reserveCapacity(steps.count / 5); var i = 0
+        while i < steps.count {
+            guard case .move(let a) = steps[i], case .line(let b) = steps[i + 1], case .line(let c) = steps[i + 2], case .line(let d) = steps[i + 3], case .close = steps[i + 4], a.y == b.y, b.x == c.x, c.y == d.y, d.x == a.x else { return nil }
+            q.append(CGRect(x: min(a.x, c.x), y: min(a.y, c.y), width: abs(c.x - a.x), height: abs(c.y - a.y))); i += 5
+        }
+        return q
+    }
     public nonisolated var currentPoint: CGPoint? { for s in steps.reversed() { switch s { case .move(let p), .line(let p), .quad(_, let p), .cubic(_, _, let p): return p; case .close: continue } }; return nil }
     public nonisolated mutating func move(to p: CGPoint) { steps.append(.move(p)) }
     public nonisolated mutating func addLine(to p: CGPoint) { steps.append(.line(p)) }

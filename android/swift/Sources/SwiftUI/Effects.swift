@@ -229,7 +229,11 @@ struct OverPref<C: View, K: PreferenceKey, O: View>: View, Primitive { typealias
         if k.contains(.trailing), o.x + frame.width >= z.width - s.trailing - 0.5 { e.trailing = z.width - o.x - frame.width }
         return e
     }
-    override func arrange(_ p: ProposedViewSize) { find(); let e = over, r = CGRect(x: -e.leading, y: -e.top, width: frame.width + e.w, height: frame.height + e.h), q = ProposedViewSize(r.size); putInside(fit(many(q), .center, in: r), q) }
+    override func arrange(_ p: ProposedViewSize) { find(); let e = over, r = CGRect(x: -e.leading, y: -e.top, width: frame.width + e.w, height: frame.height + e.h), q = ProposedViewSize(r.size), z = many(q); var b = fit(z, .center, in: r)
+        // (something shorter than the room it's given goes to the edge it runs under)
+        if e.top > 0, e.bottom <= 0 { b.origin.y = r.minY } else if e.bottom > 0, e.top <= 0 { b.origin.y = r.maxY - z.height }
+        putInside(b, q)
+    }
     override func inside(_ e: EnvironmentValues) -> EnvironmentValues { var x = e; if k.contains(.top) { x.insets.top = 0 }; if k.contains(.bottom) { x.insets.bottom = 0 }; return x }
 }
 struct SafeInset<C: View, I: View>: View, Primitive { typealias Body = Never; let content: C, inset: I, bottom: Bool, gap: CGFloat; func _node(_ c: Seat) -> Node { SafeInsetNode<C, I>(self, c) } }

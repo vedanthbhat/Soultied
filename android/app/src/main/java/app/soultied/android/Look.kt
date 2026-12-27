@@ -6,7 +6,6 @@ import android.util.SparseArray
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.FloatBuffer
 import java.nio.IntBuffer
 
 /** Draws what Swift says: a list of commands (swift/Sources/SwiftUI/Pen.swift writes it, tools/look.py plays the same one on a computer). */
@@ -58,99 +57,175 @@ object Look {
         return if (turn == 0f) m else Bitmap.createBitmap(m, 0, 0, m.width, m.height, Matrix().apply { postRotate(turn) }, true)
     }
 
+    /** shapes, colour washes and glows already made: the same one next frame is only looked up */
+    private class Kept<T>(private val most: Int) : LinkedHashMap<Long, T>(64, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, T>) = size > most }
+
     class Player {
-        private lateinit var w: IntBuffer
-        private lateinit var f: FloatBuffer
+        private var w = IntArray(0)
         private var p = 0
         private var n = 0
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val block = Paint()
         private val pic = Paint()
         private val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { fontFeatureSettings = OFF }
         private val layer = Paint()
         private val at = RectF()
-        private val path = Path()
         private val clear = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
         var holes = false; private set
+        var words = 0; private set
 
-        private fun u() = w.get(p++)
-        private fun f() = f.get(p++)
-        private fun rect(): RectF { val a = f(); val b = f(); val c = f(); val d = f(); at.set(a, b, c, d); return at }
-        private fun path(): Path {
-            path.rewind()
-            repeat(u()) { when (u()) { 0 -> path.moveTo(f(), f()); 1 -> path.lineTo(f(), f()); 2 -> path.quadTo(f(), f(), f(), f()); 3 -> path.cubicTo(f(), f(), f(), f(), f(), f()); else -> path.close() } }
-            return path
+        // Where things go is added up here, and the canvas is only told when it has to be: most of what's drawn is squares, pictures and words.
+        private var ox = 0f
+        private var oy = 0f
+        private var saved = -1          // how far to put the canvas back at the end of this part (-1: nothing was changed)
+        private var tilted = false
+        private var dim = 1f
+
+        private fun u() = w[p++]
+        private fun f() = java.lang.Float.intBitsToFloat(w[p++])
+        private fun fl(i: Int) = java.lang.Float.intBitsToFloat(w[i])
+        private fun rect(): RectF { val a = f(); val b = f(); val c = f(); val d = f(); at.set(a + ox, b + oy, c + ox, d + oy); return at }
+        /** the canvas is about to change: remember how it was, and move it to where this is */
+        private fun settle(c: Canvas) { if (saved < 0) saved = c.save(); if (ox != 0f || oy != 0f) { c.translate(ox, oy); ox = 0f; oy = 0f } }
+        /** everything until the matching end, then back to how things were */
+        private fun part(c: Canvas) {
+            val s = saved; val a = ox; val b = oy; val t = tilted; saved = -1
+            run(c); if (saved >= 0) c.restoreToCount(saved)
+            saved = s; ox = a; oy = b; tilted = t
         }
-        private val shades = object : LinkedHashMap<List<Int>, Shader>(64, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<List<Int>, Shader>) = size > 200 }
+        private fun hash(from: Int, to: Int): Long { var h = -3750763034362895579L; for (i in from until to) h = (h xor w[i].toLong()) * 1099511628211L; return h xor (h ushr 29) }
+
+        private val paths = Kept<Path>(600)
+        private fun path(more: Long = 0): Path {
+            val from = p; val c = u(); for (i in 0 until c) p += when (w[p]) { 0, 1 -> 3; 2 -> 5; 3 -> 7; else -> 1 }
+            val end = p; val key = hash(from, end) + more
+            paths[key]?.let { return it }
+            val q = Path(); if (more == 1L) q.fillType = Path.FillType.EVEN_ODD; p = from + 1
+            for (i in 0 until c) when (u()) { 0 -> q.moveTo(f(), f()); 1 -> q.lineTo(f(), f()); 2 -> q.quadTo(f(), f(), f(), f()); 3 -> q.cubicTo(f(), f(), f(), f(), f(), f()); else -> q.close() }
+            p = end; paths[key] = q; return q
+        }
+        private fun faint(c: Int) = if (dim >= 1f) c else (((c ushr 24) * dim).toInt() shl 24) or (c and 0xFFFFFF)
+        private val shades = Kept<Shader>(200)
         private fun paint(): Paint {
-            fill.style = Paint.Style.FILL; fill.pathEffect = null; fill.shader = null; fill.color = Color.BLACK
-            val k = u()
-            if (k == 0) { fill.color = u(); return fill }
-            val from = p; val g = if (k == 1) 4 else 3; val c = w.get(p + g); val key = ArrayList<Int>(g + 2 + c * 2); key.add(k); for (i in 0 until g + 1 + c * 2) key.add(w.get(from + i))
-            p = from + g + 1 + c * 2
-            fill.shader = shades.getOrPut(key) {
-                val m = maxOf(c, 2); val cs = IntArray(m) { i -> if (c == 0) 0 else w.get(from + g + 1 + minOf(i, c - 1) * 2) }; val ls = FloatArray(m) { i -> if (c < 2) i.toFloat() else f.get(from + g + 2 + i * 2) }
-                if (k == 1) LinearGradient(f.get(from), f.get(from + 1), f.get(from + 2), f.get(from + 3), cs, ls, Shader.TileMode.CLAMP) else RadialGradient(f.get(from), f.get(from + 1), maxOf(.1f, f.get(from + 2)), cs, ls, Shader.TileMode.CLAMP)
+            fill.style = Paint.Style.FILL; fill.pathEffect = null; fill.shader = null
+            val k = u(); if (k == 0) { fill.color = faint(u()); return fill }
+            fill.color = faint(Color.BLACK); val from = p; val g = if (k == 1) 4 else 3; val c = w[p + g]; p = from + g + 1 + c * 2
+            fill.shader = shades.getOrPut(hash(from - 1, p)) {
+                val m = maxOf(c, 2); val cs = IntArray(m) { i -> if (c == 0) 0 else w[from + g + 1 + minOf(i, c - 1) * 2] }; val ls = FloatArray(m) { i -> if (c < 2) i.toFloat() else fl(from + g + 2 + i * 2) }
+                if (k == 1) LinearGradient(fl(from), fl(from + 1), fl(from + 2), fl(from + 3), cs, ls, Shader.TileMode.CLAMP) else RadialGradient(fl(from), fl(from + 1), maxOf(.1f, fl(from + 2)), cs, ls, Shader.TileMode.CLAMP)
             }
             return fill
         }
+        private val dyes = HashMap<Int, ColorFilter>()
+        private fun dye(k: Int): ColorFilter { if (dyes.size > 100) dyes.clear(); return dyes.getOrPut(k) { PorterDuffColorFilter(k, PorterDuff.Mode.SRC_IN) } }
 
         fun play(c: Canvas, b: ByteBuffer) {
-            b.order(ByteOrder.nativeOrder()); b.position(0); w = b.asIntBuffer(); f = b.asFloatBuffer(); n = w.limit(); p = 0; holes = false
+            b.order(ByteOrder.nativeOrder()); b.position(0); val i = b.asIntBuffer(); n = i.limit(); if (w.size < n) w = IntArray(n + n / 2); i.get(w, 0, n)
+            p = 0; holes = false; words = n; ox = 0f; oy = 0f; saved = -1; tilted = false; dim = 1f; nth = 0
             val s = c.save(); run(c); c.restoreToCount(s)
         }
         /** until the matching end */
         private fun run(c: Canvas) {
             while (p < n) when (val o = u()) {
-                1 -> { val s = c.save(); c.translate(f(), f()); run(c); c.restoreToCount(s) }
+                1 -> { val s = saved; val a = ox; val b = oy; val t = tilted; saved = -1; ox += f(); oy += f(); run(c); if (saved >= 0) c.restoreToCount(saved); saved = s; ox = a; oy = b; tilted = t }
                 2 -> return
-                3 -> { val s = c.save(); run(c); c.restoreToCount(s) }
-                4 -> { val x = f(); val y = f(); c.scale(x, y, f(), f()) }
-                5 -> { val d = f(); c.rotate(d, f(), f()) }
-                6 -> c.clipRect(rect())
-                7 -> c.clipPath(path())
-                8 -> { val a = f(); val r = rect(); val s = c.saveLayerAlpha(r, (a.coerceIn(0f, 1f) * 255).toInt()); run(c); c.restoreToCount(s) }
-                9 -> { val r = rect(); val l = r.left; val t = r.top; val q = r.right; val e = r.bottom; c.drawRect(l, t, q, e, paint()) }
-                10 -> { val e = u(); val q = path(); q.fillType = if (e == 1) Path.FillType.EVEN_ODD else Path.FillType.WINDING; c.drawPath(q, paint()) }
+                3 -> part(c)
+                4 -> { settle(c); val x = f(); val y = f(); c.scale(x, y, f(), f()) }
+                5 -> { settle(c); val d = f(); c.rotate(d, f(), f()); if (d % 90f != 0f) tilted = true }
+                6 -> { settle(c); c.clipRect(rect()) }
+                7 -> { settle(c); c.clipPath(path()) }
+                8 -> {
+                    val end = p + w[p]; p++; val a = f().coerceIn(0f, 1f); val r = rect()
+                    // (one thing on its own can just be drawn fainter; more than one has to be faded as a whole)
+                    if (alone(p, end)) { val d = dim; dim *= a; part(c); dim = d } else { val s = c.saveLayerAlpha(r, (a * dim * 255).toInt()); val d = dim; dim = 1f; part(c); dim = d; c.restoreToCount(s) }
+                }
+                9 -> if (w[p + 4] == 0) { val r = rect(); p++; fill.style = Paint.Style.FILL; fill.pathEffect = null; fill.shader = null; fill.color = faint(u()); c.drawRect(r, fill) }
+                     else { val a = f(); val b = f(); val d = f(); val e = f(); val k = paint(); c.translate(ox, oy); c.drawRect(a, b, d, e, k); c.translate(-ox, -oy) }
+                10 -> { val e = u(); val q = path(e.toLong()); val k = paint(); c.translate(ox, oy); c.drawPath(q, k); c.translate(-ox, -oy) }
                 11 -> {
                     val wide = f(); val cap = u(); val join = u(); val k = u(); var d = FloatArray(k) { f() }; val ph = f(); val q = path(); val a = paint(); a.style = Paint.Style.STROKE; a.strokeWidth = wide
                     a.strokeCap = when (cap) { 1 -> Paint.Cap.ROUND; 2 -> Paint.Cap.SQUARE; else -> Paint.Cap.BUTT }; a.strokeJoin = when (join) { 1 -> Paint.Join.ROUND; 2 -> Paint.Join.BEVEL; else -> Paint.Join.MITER }
-                    if (k > 0) { if (k % 2 == 1) d += d; a.pathEffect = DashPathEffect(d, ph) }; c.drawPath(q, a)
+                    if (k > 0) { if (k % 2 == 1) d += d; a.pathEffect = DashPathEffect(d, ph) }; c.translate(ox, oy); c.drawPath(q, a); c.translate(-ox, -oy)
                 }
                 12 -> {
-                    val b = pictures.get(u()); val r = rect(); val smooth = u(); val tint = u(); val a = f()
-                    pic.isFilterBitmap = smooth == 1; pic.isAntiAlias = smooth == 1; pic.alpha = (a.coerceIn(0f, 1f) * 255).toInt(); pic.colorFilter = if (tint == 0) null else PorterDuffColorFilter(tint, PorterDuff.Mode.SRC_IN); if (b != null) c.drawBitmap(b, null, r, pic)
+                    val b = pictures.get(u()); val r = rect(); val smooth = u() == 1; val tint = u(); val a = f()
+                    pic.isFilterBitmap = smooth; pic.isAntiAlias = smooth; pic.alpha = (a.coerceIn(0f, 1f) * dim * 255).toInt(); pic.colorFilter = if (tint == 0) null else dye(tint); if (b != null) c.drawBitmap(b, null, r, pic)
                 }
-                13 -> { val s = texts.get(u()) ?: ""; val x = f(); val y = f(); val z = f(); ink.typeface = face(u()); ink.color = u(); ink.textSize = z; ink.letterSpacing = f() / z; ink.textSkewX = if (u() == 1) -.2f else 0f; c.drawText(s, x, y, ink) }
-                14 -> { val r = f(); val b = RectF(rect()); if (Build.VERSION.SDK_INT >= 31 && c.isHardwareAccelerated && r > .3f) soft(c, b, r, null) else run(c) }
+                13 -> { val s = texts.get(u()) ?: ""; val x = f() + ox; val y = f() + oy; val z = f(); ink.typeface = face(u()); ink.color = faint(u()); ink.textSize = z; ink.letterSpacing = f() / z; ink.textSkewX = if (u() == 1) -.2f else 0f; c.drawText(s, x, y, ink) }
+                14 -> { val end = p + w[p]; p++; val r = f(); val b = rect(); if (r > .3f) soft(c, b, r, 0, end) else part(c) }
                 15 -> {
-                    val r = f(); val x = f(); val y = f(); val k = u(); val b = RectF(rect()); val from = p; b.offset(x, y)
+                    val end = p + w[p]; p++; val r = f(); val x = f(); val y = f(); val k = u(); val b = rect(); val from = p; b.offset(x, y)
                     if (Color.alpha(k) > 0) {      // the same again underneath, all in the shadow's colour
-                        val s = c.save(); c.translate(x, y); b.offset(-x, -y); val tint = PorterDuffColorFilter(k, PorterDuff.Mode.SRC_IN)
-                        if (r > 1.5f && Build.VERSION.SDK_INT >= 31 && c.isHardwareAccelerated) soft(c, b, r * .55f, tint)
-                        else if (r > 6f) skip()
-                        else { layer.reset(); layer.colorFilter = tint; val l = c.saveLayer(b, layer); run(c); c.restoreToCount(l) }
-                        c.restoreToCount(s); p = from
+                        if (r > 1.5f) soft(c, b, r * .55f, k, end, x, y)
+                        else { val a = ox; val d = oy; ox += x; oy += y; layer.reset(); layer.colorFilter = dye(k); val l = c.saveLayer(b, layer); part(c); c.restoreToCount(l); ox = a; oy = d }
+                        p = from
                     }
-                    run(c)
+                    part(c)
                 }
-                16 -> { val m = FloatArray(20) { f() }; for (i in 0..3) m[i * 5 + 4] *= 255f; val b = rect(); layer.reset(); layer.colorFilter = ColorMatrixColorFilter(m); val s = c.saveLayer(b, layer); run(c); c.restoreToCount(s) }
-                17 -> { val s = c.saveLayer(rect(), null); run(c); c.restoreToCount(s) }
-                18 -> { val b = rect(); layer.reset(); layer.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN); val s = c.saveLayer(b, layer); run(c); c.restoreToCount(s) }
+                16 -> { val m = FloatArray(20) { f() }; for (i in 0..3) m[i * 5 + 4] *= 255f; val b = rect(); layer.reset(); layer.colorFilter = ColorMatrixColorFilter(m); val s = c.saveLayer(b, layer); part(c); c.restoreToCount(s) }
+                17 -> { val s = c.saveLayer(rect(), null); part(c); c.restoreToCount(s) }
+                18 -> { val b = rect(); layer.reset(); layer.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN); val s = c.saveLayer(b, layer); part(c); c.restoreToCount(s) }
                 19 -> { holes = true; c.drawRect(rect(), clear) }
+                20 -> {
+                    val k = u(); var i = p; p += k * 4; val q = faint(u())
+                    // (squares side by side, with no soft edges to show a line between them; turned a little, they need the soft edges)
+                    if (tilted) { fill.style = Paint.Style.FILL; fill.pathEffect = null; fill.shader = null; fill.color = q; val e = i + k * 4; val t = paths.getOrPut(hash(i, e)) { Path().apply { var j = i; while (j < e) { addRect(fl(j), fl(j + 1), fl(j + 2), fl(j + 3), Path.Direction.CW); j += 4 } } }; c.translate(ox, oy); c.drawPath(t, fill); c.translate(-ox, -oy) }
+                    else { block.color = q; val e = i + k * 4; while (i < e) { c.drawRect(fl(i) + ox, fl(i + 1) + oy, fl(i + 2) + ox, fl(i + 3) + oy, block); i += 4 } }
+                }
                 else -> { android.util.Log.e("soultied", "op $o at $p"); p = n }
             }
         }
-        /** past everything until the matching end */
-        private val nowhere by lazy { Canvas(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)) }
-        private fun skip() = run(nowhere)
+        /** nothing in here but one square, picture or word (and where it goes) */
+        private fun alone(from: Int, end: Int): Boolean {
+            var i = from; var k = 0
+            while (i < end) when (w[i]) { 1 -> i += 3; 2, 3 -> i++; 6 -> i += 5; 9 -> { if (w[i + 5] != 0) return false; i += 7; k++ }; 12 -> { i += 9; k++ }; 13 -> { i += 9; k++ }; 20 -> { i += 3 + w[i + 1] * 4; k++ }; else -> return false }
+            return k <= 1
+        }
 
-        @androidx.annotation.RequiresApi(31)
-        private fun soft(c: Canvas, b: RectF, r: Float, tint: ColorFilter?) {
-            val v = FloatArray(9); c.matrix.getValues(v); val k = kotlin.math.hypot(v[0], v[3]).coerceAtLeast(.1f); val m = Matrix(); m.setValues(v)
-            val x0 = kotlin.math.floor(b.left).toInt(); val y0 = kotlin.math.floor(b.top).toInt(); val x1 = kotlin.math.ceil(b.right).toInt(); val y1 = kotlin.math.ceil(b.bottom).toInt(); if (x1 <= x0 || y1 <= y0) { skip(); return }
-            val node = RenderNode("soft"); node.setPosition(0, 0, ((x1 - x0) * k).toInt(), ((y1 - y0) * k).toInt()); var e = RenderEffect.createBlurEffect(r * k, r * k, Shader.TileMode.DECAL); if (tint != null) e = RenderEffect.createColorFilterEffect(tint, e); node.setRenderEffect(e)
-            val g = node.beginRecording(); g.scale(k, k); g.translate(-x0.toFloat(), -y0.toFloat()); run(g); node.endRecording()
-            val s = c.save(); c.translate(x0.toFloat(), y0.toFloat()); c.scale(1 / k, 1 / k); c.drawRenderNode(node); c.restoreToCount(s)
+        // Glows and soft shadows: drawn small, softened, and stretched back up. The same one again is only looked up.
+        private class Glow(val b: Bitmap, val hash: Long, val shape: Long, val t: Long)
+        private val glows = Kept<Glow>(160)
+        private val lately = ArrayList<Glow?>()
+        private var nth = 0
+        private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
+        private fun soft(c: Canvas, b0: RectF, r: Float, tint: Int, end: Int, x: Float = 0f, y: Float = 0f) {
+            val b = RectF(b0); val from = p; val wide = b.width(); val tall = b.height(); val i = nth++
+            if (wide <= 0f || tall <= 0f) { p = end; return }
+            // (3 dots of softness is all it takes to look smooth when it's stretched)
+            val s = minOf(3f / r, 3f, 700f / maxOf(wide, tall)); val shape = (((wide * 8).toLong() shl 24) xor (tall * 8).toLong() xor ((r * 16).toLong() shl 48)) * 31 + tint
+            val key = hash(from, end) * 31 + shape; val now = android.os.SystemClock.uptimeMillis(); while (lately.size <= i) lately.add(null)
+            // (a shadow of something that's moving about inside needn't be made again every frame)
+            val was = lately[i]
+            val g = glows[key] ?: if (tint != 0 && was != null && was.shape == shape && now - was.t < 350) was else {
+                val iw = kotlin.math.ceil(wide * s).toInt().coerceAtLeast(1); val ih = kotlin.math.ceil(tall * s).toInt().coerceAtLeast(1)
+                val m = Bitmap.createBitmap(iw, ih, Bitmap.Config.ARGB_8888); val k = Canvas(m); k.scale(iw / wide, ih / tall)
+                val a = ox; val d = oy; val sv = saved; val t = tilted; val q = dim; val nt = nth; ox = a + x - b.left; oy = d + y - b.top; saved = -1; dim = 1f; run(k); ox = a; oy = d; saved = sv; tilted = t; dim = q; nth = nt
+                blur(m, r * s, tint); Glow(m, key, shape, now).also { glows[key] = it }
+            }
+            lately[i] = g; p = end; smooth.alpha = (dim * 255).toInt(); c.drawBitmap(g.b, null, b, smooth)
+        }
+        private var px = IntArray(0)
+        private var qx = IntArray(0)
+        /** three passes of a box, which comes out as good as round */
+        private fun blur(m: Bitmap, r: Float, tint: Int) {
+            val wd = m.width; val h = m.height; val z = wd * h; if (px.size < z) { px = IntArray(z); qx = IntArray(z) }
+            m.copyPixelsToBuffer(IntBuffer.wrap(px, 0, z)); val e = maxOf(1, Math.round((kotlin.math.sqrt(4f * r * r + 1f) - 1f) / 2f))
+            repeat(3) { pass(px, qx, wd, h, e); pass(qx, px, h, wd, e) }
+            if (tint != 0) { val ta = tint ushr 24; val tr = (tint shr 16) and 255; val tg = (tint shr 8) and 255; val tb = tint and 255; for (i in 0 until z) { val a = (px[i] ushr 24) * ta / 255; px[i] = (a shl 24) or ((tb * a / 255) shl 16) or ((tg * a / 255) shl 8) or (tr * a / 255) } }
+            m.copyPixelsFromBuffer(IntBuffer.wrap(px, 0, z))
+        }
+        /** along each row, writing it out as a column */
+        private fun pass(a: IntArray, o: IntArray, wd: Int, h: Int, e: Int) {
+            val d = 2 * e + 1
+            for (y in 0 until h) {
+                var s0 = 0; var s1 = 0; var s2 = 0; var s3 = 0; val row = y * wd
+                for (x in 0 until minOf(e, wd)) { val v = a[row + x]; s0 += v and 255; s1 += (v shr 8) and 255; s2 += (v shr 16) and 255; s3 += v ushr 24 }
+                for (x in 0 until wd) {
+                    if (x + e < wd) { val v = a[row + x + e]; s0 += v and 255; s1 += (v shr 8) and 255; s2 += (v shr 16) and 255; s3 += v ushr 24 }
+                    o[x * h + y] = (s0 / d) or ((s1 / d) shl 8) or ((s2 / d) shl 16) or ((s3 / d) shl 24)
+                    if (x - e >= 0) { val v = a[row + x - e]; s0 -= v and 255; s1 -= (v shr 8) and 255; s2 -= (v shr 16) and 255; s3 -= v ushr 24 }
+                }
+            }
         }
     }
 }

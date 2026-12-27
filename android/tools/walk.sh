@@ -20,7 +20,7 @@ for s in chat wall music decor pet; do go "4-$s" 4 -demo -noIntro -open $s; done
 go 5-video 12 -demo -noIntro -tab watch -watch https://youtu.be/aqz-KE-bpKQ
 go 6-song 10 -demo -noIntro -song https://youtu.be/aqz-KE-bpKQ -open music
 # a text box: tap it, type, and see it's there
-go 7-chat 4 -demo -noIntro -open chat; adb shell input tap 400 2080; sleep 1; adb shell input text hello%sfrom%sAndroid; sleep 1; adb exec-out screencap -p > "$out/7-typed.png"
+go 7-chat 4 -demo -noIntro -open chat; adb shell input tap 400 2230; sleep 1; adb shell input text hello%sfrom%sAndroid; sleep 1; adb exec-out screencap -p > "$out/7-typed.png"
 adb shell am force-stop $app; adb shell am start -W -n $app/.MainActivity; sleep 7; adb exec-out screencap -p > "$out/8-welcome.png"
 # how smoothly it draws: the home screen, scrolling, and three games
 smooth() { echo "== $1"; adb shell dumpsys gfxinfo $app | grep -E "Total frames|Janky frames:|percentile|deadline missed:|TOTAL PSS"; adb shell dumpsys meminfo $app | grep -E "TOTAL PSS|TOTAL:" | head -1; adb shell top -b -n 1 | grep soultied | head -1; }

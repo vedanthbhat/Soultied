@@ -23,11 +23,21 @@ class StageView(c: Context) : View(c), Choreographer.FrameCallback {
     private fun ask() { if (!waiting) { waiting = true; Choreographer.getInstance().postFrameCallback(this) } }
     fun wake() { quiet = 0; removeCallbacks(slow); if (on) ask() }
 
+    private var drew = 0L
+    // how long it takes, said in the log when the app's started for a look round it
+    var pace = false
+    private var frames = 0
+    private var making = 0L
+    private var drawing = 0L
+    private var worst = 0L
+
     override fun doFrame(t: Long) {
         waiting = false
         Native.pump()
         if (!on) return
-        val f = Native.frame()
+        // (sixty a second is plenty, on a screen that could do more)
+        if (t - drew < 11_000_000) { ask(); return }
+        val from = System.nanoTime(); val f = Native.frame(); if (f != null) { drew = t; making += System.nanoTime() - from }
         if (f != null) { list = f; invalidate(); Native.controls()?.let { boxes?.invoke(String(it)) }; quiet = 0 } else quiet++
         // (still: Swift's timers and messages are looked at a bit less often, to rest the battery)
         if (quiet < 20) ask() else postDelayed(slow, if (quiet < 200) 24 else 48)
@@ -35,7 +45,8 @@ class StageView(c: Context) : View(c), Choreographer.FrameCallback {
 
     override fun onDraw(c: Canvas) {
         val l = list ?: return
-        c.scale(k, k); player.play(c, l)
+        val from = System.nanoTime(); c.scale(k, k); player.play(c, l)
+        if (pace) { val d = System.nanoTime() - from; drawing += d; worst = maxOf(worst, d); if (++frames == 90) { android.util.Log.i("soultied", "pace: ${making / 90_000} µs making, ${drawing / 90_000} µs drawing (worst ${worst / 1000}), ${player.words} words"); frames = 0; making = 0; drawing = 0; worst = 0 } }
         // (a hole only shows what's behind if this is drawn on a layer of its own)
         val want = if (player.holes) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE; if (layerType != want) post { setLayerType(want, null) }
     }

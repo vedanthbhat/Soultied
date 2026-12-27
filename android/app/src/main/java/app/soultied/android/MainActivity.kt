@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
         for ((k, v) in mapOf("HOME" to filesDir.path, "CFFIXED_USER_HOME" to filesDir.path, "XDG_CONFIG_HOME" to filesDir.path, "XDG_CACHE_HOME" to cacheDir.path, "TMPDIR" to cacheDir.path, "TZ" to TimeZone.getDefault().id, "URLSessionCertificateAuthorityInfoFile" to certs.path)) Os.setenv(k, v, true)
         // (on this thread: whichever loads it is Swift's main thread from then on)
         System.loadLibrary("soultied")
-        val args = intent.getStringExtra("args") ?: ""
+        val args = intent.getStringExtra("args") ?: ""; stage.pace = "-demo" in args
         Native.start(args.replace(" ", "\n").toByteArray(), files.path.toByteArray())
     }
 

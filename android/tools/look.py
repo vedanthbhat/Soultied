@@ -61,7 +61,7 @@ def play(name):
         elif o==5: d,a,b=f(),f(),f(); c.rotate(d,a,b)
         elif o==6: r=rect(); c.clipRect(r,True)
         elif o==7: c.clipPath(path(),True)
-        elif o==8: a=f(); r=rect(); c.saveLayerAlpha(r,int(max(0,min(1,a))*255))
+        elif o==8: u(); a=f(); r=rect(); c.saveLayerAlpha(r,int(max(0,min(1,a))*255))
         elif o==9: r=rect(); a=paint(); c.drawRect(r,a)
         elif o==10: e=u(); q=path(); q.setFillType(skia.PathFillType.kEvenOdd if e else skia.PathFillType.kWinding); c.drawPath(q,paint())
         elif o==11:
@@ -80,12 +80,15 @@ def play(name):
                     for q in FALL:
                         if q.unicharToGlyph(ord(ch)): g=skia.Font(q,z*.9); break
                 c.drawString(ch,x,y,g,a); x+=g.measureText(ch)+kern
-        elif o==14: r=f(); b=rect(); a=skia.Paint(); a.setImageFilter(skia.ImageFilters.Blur(max(r,.01),max(r,.01))); c.saveLayer(b,a)
-        elif o==15: r,x,y,cc=f(),f(),f(),u(); b=rect(); a=skia.Paint(); a.setImageFilter(skia.ImageFilters.DropShadow(x,y,r*.6,r*.6,cc)); c.saveLayer(b,a)
+        elif o==14: u(); r=f(); b=rect(); a=skia.Paint(); a.setImageFilter(skia.ImageFilters.Blur(max(r,.01),max(r,.01))); c.saveLayer(b,a)
+        elif o==15: u(); r,x,y,cc=f(),f(),f(),u(); b=rect(); a=skia.Paint(); a.setImageFilter(skia.ImageFilters.DropShadow(x,y,r*.6,r*.6,cc)); c.saveLayer(b,a)
         elif o==16: m=[f() for _ in range(20)]; b=rect(); a=skia.Paint(); a.setColorFilter(skia.ColorFilters.Matrix(m)); c.saveLayer(b,a)
         elif o==17: b=rect(); c.saveLayer(b,None)
         elif o==18: b=rect(); a=skia.Paint(); a.setBlendMode(skia.BlendMode.kDstIn); c.saveLayer(b,a)
         elif o==19: r=rect(); c.drawRect(r,skia.Paint(Color=0xFF10182E))
+        elif o==20:
+            q=[rect() for _ in range(u())]; a=skia.Paint(AntiAlias=False); a.setColor(u())
+            for r in q: c.drawRect(r,a)
         else: raise SystemExit(f'{name}: op {o} at {p}')
     for q in ctl:      # where the phone's own boxes go
         a=skia.Paint(AntiAlias=True,Color=0xFF3388FF if q['kind']=='web' else 0x8033AA55,Style=skia.Paint.kStroke_Style); c.drawRect(skia.Rect.MakeXYWH(q['x'],q['y'],q['w'],q['h']),a)
