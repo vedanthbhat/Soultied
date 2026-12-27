@@ -22,6 +22,10 @@ go 6-song 10 -demo -noIntro -song https://youtu.be/aqz-KE-bpKQ -open music
 # a text box: tap it, type, and see it's there
 go 7-chat 4 -demo -noIntro -open chat; adb shell input tap 400 2080; sleep 1; adb shell input text hello%sfrom%sAndroid; sleep 1; adb exec-out screencap -p > "$out/7-typed.png"
 adb shell am force-stop $app; adb shell am start -W -n $app/.MainActivity; sleep 7; adb exec-out screencap -p > "$out/8-welcome.png"
-adb shell dumpsys gfxinfo $app | sed -n '1,60p' > "$out/frames.txt"
+# how smoothly it draws: the home screen, scrolling, and three games
+smooth() { echo "== $1"; adb shell dumpsys gfxinfo $app | grep -E "Total frames|Janky frames:|percentile|deadline missed:|TOTAL PSS"; adb shell dumpsys meminfo $app | grep -E "TOTAL PSS|TOTAL:" | head -1; adb shell top -b -n 1 | grep soultied | head -1; }
+{ go s-home 6 -demo -noIntro; adb shell dumpsys gfxinfo $app reset >/dev/null; sleep 5; smooth home
+  adb shell dumpsys gfxinfo $app reset >/dev/null; for i in 1 2 3 4; do adb shell input swipe 540 1700 540 700 250; adb shell input swipe 540 700 540 1700 250; done; smooth scrolling
+  for g in tied kitchen trapswap snack; do go "s-$g" 8 -demo -noIntro -game $g -invite; adb shell dumpsys gfxinfo $app reset >/dev/null; sleep 5; smooth $g; done; } > "$out/frames.txt" 2>&1
 adb logcat -d | grep -E "soultied|AndroidRuntime|DEBUG|libc  |Swift|FATAL" | tail -4000 > "$out/log.txt"
 ls -la "$out"
