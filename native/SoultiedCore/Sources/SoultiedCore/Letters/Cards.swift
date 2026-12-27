@@ -101,7 +101,7 @@ public enum Cards {
     }
 
     static let file: File = {
-        guard let url = Bundle.module.url(forResource: "decks", withExtension: "json"),
+        guard let url = CoreFiles.url("decks", "json"),
               let data = try? Data(contentsOf: url),
               let f = try? JSONDecoder().decode(File.self, from: data)
         else {

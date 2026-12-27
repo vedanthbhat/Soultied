@@ -37,6 +37,26 @@ of them, so 2.2 is about that:
   app (`ios.yml`, `testflight.yml`), which could have sent the wrong app to testers. `ios/App/App/Assets.xcassets` stays:
   the app's icons are made there.
 
+## Android (27 Dec): the iPhone app's own screens, on Android
+
+`android/`. Not a website in a box, and not a second app to keep in step: the iPhone's Swift files are compiled for
+Android as they are, on a small SwiftUI of our own.
+
+- `prepare.sh` copies `native/Soultied/*.swift` over (never edit the copies). What only an iPhone can do has an Android
+  version in `swift/Android` (Firestore and sign-in, notifications, the games' music; no widgets, SharePlay or Apple
+  Music yet, and Plus isn't sold).
+- `swift/Sources/SwiftUI` is the SwiftUI the screens see: state, layout, gestures, sheets. It ends in a list of drawing
+  commands (`Pen.swift`). `swift/Sources/UIKit` is every other Apple name they use (sound, web pages, photos, places).
+- `app/` is Kotlin: plays the list on a canvas (`Look.kt`), text boxes, web pages, sound, Firebase. `Sources/Phone` and
+  `Sources/Glue` are the bridge.
+- **See a screen without a phone:** `swift run Look <folder> 393x852 wait:2 shot:home -- -demo -noIntro -tab play`, then
+  `tools/look.py <folder>`.
+- `[android]` in a commit message builds it on GitHub (`android.yml`): the app for a phone is kept with the run, and
+  pictures from a pretend phone go to the `android-check` branch.
+- **To sign in** it needs Android added to the Firebase project (package `app.soultied.android`, the signing key's
+  SHA-1), then `android/firebase-android.json` with `appId`, `apiKey` and `webClientId`.
+- New SwiftUI in an iPhone screen may need adding to our SwiftUI: the Android build says what's missing.
+
 ## Also in 2.2 (24 Dec): buttons, fewer widgets, the app on film
 
 - **Game buttons** (`GameTouch.swift`). The arrows in Tied, Trap Swap and Trust Fall stuck or ignored presses: they were

@@ -1,0 +1,111 @@
+# Builds Soultied for Android (android/), starts it on a pretend phone, walks round it in the demo room and keeps the
+# pictures on the android-check branch. The app itself (soultied-android, an .apk to put on a phone) is kept with the run.
+# Runs when android/ changes, when a commit message has [android] in it, or by hand.
+name: Soultied for Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'review/**']
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  SWIFT: 6.4.4
+  SWIFT_SDK_SUM: 02cbb6152920de71709c135d21e4b6797ee136825f834ed68396246f4a20f770
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[android]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - run: npm install --no-audit --no-fund
+
+      - name: Redraw the pixel font's misread letters (scripts/pixel-five.py), and measure it
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ft" && "$RUNNER_TEMP/ft/bin/pip" install -q fonttools
+          "$RUNNER_TEMP/ft/bin/python" scripts/pixel-five.py public/fonts/PixelifySans-Variable.ttf public/fonts/PixelifySans-Variable.ttf
+          "$RUNNER_TEMP/ft/bin/python" android/tools/metrics.py
+
+      - name: The questions, the escape rooms and the pages' scripts
+        run: |
+          node --experimental-strip-types scripts/native-decks.mjs
+          npx esbuild scripts/native-escape.ts --bundle --platform=node --log-level=warning --outfile="$RUNNER_TEMP/escape.cjs"
+          node "$RUNNER_TEMP/escape.cjs"
+          node scripts/native-stream.mjs
+
+      - name: Swift, and its Android side
+        run: |
+          cd "$RUNNER_TEMP"; b=https://download.swift.org/swift-$SWIFT-release; v=swift-$SWIFT-RELEASE
+          curl -fsSL $b/ubuntu2404/$v/$v-ubuntu24.04.tar.gz | tar xz
+          echo "$RUNNER_TEMP/$v-ubuntu24.04/usr/bin" >> "$GITHUB_PATH"; export PATH="$RUNNER_TEMP/$v-ubuntu24.04/usr/bin:$PATH"
+          swift sdk install $b/android-sdk/$v/${v}_android.artifactbundle.tar.gz --checksum $SWIFT_SDK_SUM
+          ndk=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1); echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"; export ANDROID_NDK_HOME=$ndk
+          bash "$(find "$HOME" -path '*swift-android/scripts/setup-android-sdk.sh' 2>/dev/null | head -1)"
+          swift --version
+
+      - uses: actions/cache@v4
+        with:
+          path: android/build/swift
+          key: android-swift-${{ github.sha }}
+          restore-keys: android-swift-
+
+      - name: Compile the app's Swift
+        run: bash android/build-swift.sh arm64-v8a x86_64
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: 8.14.3
+
+      - name: Put it together
+        run: gradle -p android assembleRelease --console=plain
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: soultied-android
+          path: android/app/build/outputs/apk/release/*arm64*.apk
+
+      - name: Let the pretend phone use the machine's own speed
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Look round it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          ram-size: 4096M
+          disable-animations: false
+          script: bash android/tools/walk.sh
+
+      - name: Keep the pictures (on the android-check branch)
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          out="$RUNNER_TEMP/walk"; mkdir -p "$out"; cd "$out"
+          echo "Soultied on Android, as of ${GITHUB_SHA:0:7}. log.txt is what the phone said." > README.md
+          git init -q && git checkout -q -b android-check && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "The Android app, as of ${GITHUB_SHA:0:7}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" android-check

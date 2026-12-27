@@ -237,7 +237,7 @@ public struct EscapeRoom: Sendable, Equatable, Identifiable {
 
     /// the rooms, from escape.json (empty if it's missing, which only happens in a build made without it)
     public static let all: [EscapeRoom] = {
-        guard let url = Bundle.module.url(forResource: "escape", withExtension: "json"),
+        guard let url = CoreFiles.url("escape", "json"),
               let data = try? Data(contentsOf: url) else { return [] }
         return load(data)
     }()
