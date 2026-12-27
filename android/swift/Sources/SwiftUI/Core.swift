@@ -1,4 +1,5 @@
 @_exported import Foundation
+@_spi(Reflection) import Swift
 #if canImport(FoundationNetworking)
 @_exported import FoundationNetworking
 #endif
@@ -47,6 +48,8 @@ public extension View where Body == Never { var body: Never { fatalError("no bod
     var frame = CGRect.zero
     var placed = false
     var gone = false
+    /// the last frame it was on the screen in
+    var seen = 0
     let depth: Int
     var traits = Traits()
     // movement when the layout changes in an animation
@@ -104,6 +107,13 @@ public extension View where Body == Never { var body: Never { fatalError("no bod
         root.markDirty(self, tx ?? Mem.tx)
     }
 
+    /// works something out, and hears about it when anything it read changes
+    func watching<T>(_ f: () -> T) -> T {
+        withObservationTracking({ f() }, onChange: { [weak self] in
+            if Thread.isMainThread { MainActor.assumeIsolated { self?.invalidate() } } else { DispatchQueue.main.async { MainActor.assumeIsolated { self?.invalidate() } } }
+        })
+    }
+
     /// a trait set on this node or on what it wraps
     func trait<T>(_ k: KeyPath<Traits, T?>) -> T? {
         var n: Node? = self
@@ -157,6 +167,7 @@ public extension View where Body == Never { var body: Never { fatalError("no bod
         var dx = frame.minX, dy = frame.minY
         if slideX.on || slideY.on { dx += slideX.value(now); dy += slideY.value(now); if slideX.live(now) || slideY.live(now) { root.moving = true } }
         d.push(dx, dy)
+        if let w = d.window { let o = d.origin; if o.x < w.maxX + 40, o.y < w.maxY + 40, o.x + frame.width > w.minX - 40, o.y + frame.height > w.minY - 40 { seen = root.count } } else { seen = root.count }
         draw(d)
         d.pop()
     }
@@ -228,25 +239,49 @@ public protocol DynamicProperty {}
 @MainActor protocol DynamicField: DynamicProperty { func install(_ n: Node, _ slot: Int) }
 
 /// a view of the app's own: works out its body, and does it again when something it read changes
+/// What a view is made of: where its @State and the like are, and the rest, which says whether it's changed.
+@MainActor struct Fields {
+    let dynamic: [(slot: Int, at: Int, type: DynamicField.Type)], plain: [Range<Int>]
+    private static var known: [ObjectIdentifier: Fields] = [:]
+    /// (for checking: look at everything again, changed or not)
+    static let always = ProcessInfo.processInfo.environment["SOULTIED_ALWAYS"] != nil
+    static func of<V>(_ v: V.Type) -> Fields {
+        if let f = known[ObjectIdentifier(v)] { return f }
+        var d: [(slot: Int, at: Int, type: DynamicField.Type)] = [], i = 0, gaps: [(Int, Int)] = []
+        _ = _forEachField(of: v) { _, at, t, _ in
+            if let t = t as? DynamicField.Type { d.append((i, at, t)); func size<T>(_: T.Type) -> Int { MemoryLayout<T>.size }; gaps.append((at, at + _openExistential(t as Any.Type, do: size))) }
+            i += 1; return true
+        }
+        var p: [Range<Int>] = [], from = 0; for (a, b) in gaps.sorted(by: { $0.0 < $1.0 }) { if a > from { p.append(from..<a) }; from = max(from, b) }
+        if from < MemoryLayout<V>.size { p.append(from..<MemoryLayout<V>.size) }
+        let f = Fields(dynamic: d, plain: p); known[ObjectIdentifier(v)] = f; return f
+    }
+    /// hook up @State, @Environment and the rest
+    func install<V>(_ v: V, _ n: Node) {
+        if dynamic.isEmpty { return }
+        withUnsafeBytes(of: v) { b in for d in dynamic { func load<T>(_: T.Type) -> Any { b.baseAddress!.advanced(by: d.at).assumingMemoryBound(to: T.self).pointee }; (_openExistential(d.type as Any.Type, do: load) as! DynamicField).install(n, d.slot) } }
+    }
+    /// the very same as before (the same numbers, the same things pointed at), so there's nothing to look at again
+    func same<V>(_ a: V, _ b: V) -> Bool {
+        withUnsafeBytes(of: a) { x in withUnsafeBytes(of: b) { y in plain.allSatisfy { memcmp(x.baseAddress! + $0.lowerBound, y.baseAddress! + $0.lowerBound, $0.count) == 0 } } }
+    }
+}
+
 @MainActor final class BodyNode<V: View>: ClearNode {
     var view: V
     var store: [Int: AnyObject] = [:]
-    private var slots: [Int]?
+    private let fields = Fields.of(V.self)
     init(_ v: V, _ c: Seat) { view = v; super.init(c, V.self); evaluate() }
+    override func sync(_ v: Any, _ e: EnvironmentValues) {
+        let v = v as! V
+        if !Fields.always, fields.same(view, v), env.same(e) { env = e; return }
+        env = e; view = v; evaluate()
+    }
     override func apply(_ v: Any) { view = v as! V; evaluate() }
     override func refresh() { evaluate() }
 
     private func evaluate() {
-        // hook up @State, @Environment and the rest
-        if slots?.isEmpty != true {
-            var found: [Int] = []
-            var i = 0
-            for f in Mirror(reflecting: view).children {
-                if let d = f.value as? DynamicField { d.install(self, i); found.append(i) }
-                i += 1
-            }
-            slots = found
-        }
+        fields.install(view, self)
         let b = withObservationTracking { view.body } onChange: { [weak self] in
             // (told just before it changes: look again once it has)
             if Thread.isMainThread { MainActor.assumeIsolated { self?.invalidate() } }
@@ -429,6 +464,13 @@ public struct EnvironmentValues {
     public var calendar = Calendar.current
     public var locale = Locale.current
     public init() {}
+    /// nothing in here has changed (as far as can be told: if in doubt, it has)
+    func same(_ o: EnvironmentValues) -> Bool {
+        guard font == o.font, color == o.color, style == nil, o.style == nil, isEnabled == o.isEnabled, lines == o.lines, minLines == o.minLines, align == o.align, minScale == o.minScale, kern == o.kern, lineGap == o.lineGap, underlined == o.underlined, truncate == o.truncate, tint == o.tint else { return false }
+        guard button.map({ type(of: $0) }) == o.button.map({ type(of: $0) }), toggle.map({ type(of: $0) }) == o.toggle.map({ type(of: $0) }), submit == o.submit, (onSubmit == nil) == (o.onSubmit == nil), (dismissAction == nil) == (o.dismissAction == nil) else { return false }
+        guard keyboard == o.keyboard, caps == o.caps, autocorrect == o.autocorrect, labelsHidden == o.labelsHidden, insets == o.insets, scrollDisabled == o.scrollDisabled, scrollAnchor == o.scrollAnchor, scrollHides == o.scrollHides, scenePhase == o.scenePhase, accessibilityReduceMotion == o.accessibilityReduceMotion, horizontalSizeClass == o.horizontalSizeClass, verticalSizeClass == o.verticalSizeClass, custom.count == o.custom.count else { return false }
+        return custom.allSatisfy { k, v in guard let w = o.custom[k] else { return false }; if let a = v as? AnyHashable, let b = w as? AnyHashable { return a == b }; return (v as AnyObject) === (w as AnyObject) }
+    }
     public var dismiss: DismissAction { DismissAction(run: dismissAction) }
     public subscript<K: EnvironmentKey>(k: K.Type) -> K.Value {
         get { custom[ObjectIdentifier(k)] as? K.Value ?? K.defaultValue }
@@ -526,15 +568,15 @@ public struct ForEach<Data: RandomAccessCollection, ID: Hashable, Content: View>
 public extension ForEach where Data.Element: Identifiable, ID == Data.Element.ID { init(_ d: Data, @ViewBuilder content: @escaping (Data.Element) -> Content) { data = d; id = { $0.id }; self.content = content } }
 public extension ForEach where Data == Range<Int>, ID == Int { init(_ d: Range<Int>, @ViewBuilder content: @escaping (Int) -> Content) { data = d; id = { $0 }; self.content = content } }
 @MainActor final class EachNode<Data: RandomAccessCollection, ID: Hashable, Content: View>: ClearNode {
-    var ids: [ID] = []
-    init(_ v: ForEach<Data, ID, Content>, _ c: Seat) { super.init(c, ForEach<Data, ID, Content>.self); put(v) }
-    override func apply(_ v: Any) { put(v as! ForEach<Data, ID, Content>) }
+    var ids: [ID] = [], v: ForEach<Data, ID, Content>
+    init(_ v: ForEach<Data, ID, Content>, _ c: Seat) { self.v = v; super.init(c, ForEach<Data, ID, Content>.self); put(v) }
+    override func apply(_ x: Any) { v = x as! ForEach<Data, ID, Content>; put(v) }
+    override func refresh() { put(v) }
     private func put(_ v: ForEach<Data, ID, Content>) {
         var old: [ID: Node] = [:]
         for (i, k) in ids.enumerated() { if old[k] == nil { old[k] = kids[i] } else { kids[i].leave() } }
         var ks: [Node] = [], new: [ID] = []
-        for e in v.data {
-            let k = v.id(e), c = v.content(e)
+        for (k, c) in watching({ v.data.map { (v.id($0), v.content($0)) } }) {
             if let n = old.removeValue(forKey: k) { n.sync(c, env); ks.append(n) } else { ks.append(make(c, env)) }
             new.append(k)
         }
@@ -547,7 +589,16 @@ public extension ForEach where Data == Range<Int>, ID == Int { init(_ d: Range<I
 /* ---------- view modifiers ---------- */
 
 @MainActor @preconcurrency public protocol ViewModifier { associatedtype Body: View; typealias Content = _ViewModifier_Content<Self>; @ViewBuilder @MainActor @preconcurrency func body(content: Content) -> Body }
-public struct _ViewModifier_Content<M: ViewModifier>: View { let inner: AnyView; public var body: some View { inner } }
+public struct _ViewModifier_Content<M: ViewModifier>: View, Primitive { public typealias Body = Never; let inner: AnyView, turn: Int; func _node(_ c: Seat) -> Node { InnerNode<M>(self, c) } }
+/// (what a modifier was given to put things round: when only the modifier's own things change, it hasn't)
+@MainActor final class InnerNode<M: ViewModifier>: ClearNode {
+    private var turn: Int
+    init(_ v: _ViewModifier_Content<M>, _ c: Seat) { turn = v.turn; super.init(c, _ViewModifier_Content<M>.self); child(0, v.inner) }
+    override func sync(_ x: Any, _ e: EnvironmentValues) {
+        let v = x as! _ViewModifier_Content<M>, was = env; env = e; if !Fields.always, v.turn == turn, was.same(e) { return }
+        turn = v.turn; child(0, v.inner)
+    }
+}
 public struct ModifiedContent<C: View, M: ViewModifier>: View {
     let content: C, modifier: M
     public var body: some View { _Modified(modifier: modifier, inner: AnyView(content)) }
@@ -562,12 +613,12 @@ struct _Modified<M: ViewModifier>: View, Primitive {
     var v: _Modified<M>
     var store: [Int: AnyObject] = [:]
     init(_ v: _Modified<M>, _ c: Seat) { self.v = v; super.init(c, _Modified<M>.self); evaluate() }
-    override func apply(_ x: Any) { v = x as! _Modified<M>; evaluate() }
+    private var turn = 0
+    override func apply(_ x: Any) { v = x as! _Modified<M>; turn += 1; evaluate() }
     override func refresh() { evaluate() }
     private func evaluate() {
-        var i = 0
-        for f in Mirror(reflecting: v.modifier).children { (f.value as? DynamicField)?.install(self, i); i += 1 }
-        let b = withObservationTracking { v.modifier.body(content: _ViewModifier_Content(inner: v.inner)) } onChange: { [weak self] in
+        Fields.of(M.self).install(v.modifier, self)
+        let b = withObservationTracking { v.modifier.body(content: _ViewModifier_Content(inner: v.inner, turn: turn)) } onChange: { [weak self] in
             if Thread.isMainThread { MainActor.assumeIsolated { self?.invalidate() } } else { DispatchQueue.main.async { MainActor.assumeIsolated { self?.invalidate() } } }
         }
         child(0, b)
@@ -593,6 +644,9 @@ public extension View { func modifier<M: ViewModifier>(_ m: M) -> ModifiedConten
     /// sheets and covers, the newest last
     var over: [any Overlaid] = []
     var tickers: [ObjectIdentifier: Ticker] = [:]
+    var count = 0
+    /// something that's on the screen is due to change
+    var due: Bool { let n = Mem.now; return tickers.values.contains { $0.due(n) } }
     var controls: [Control] = []
     let pointer = Pointer()
     var laidOut = false
@@ -680,7 +734,7 @@ public extension View { func modifier<M: ViewModifier>(_ m: M) -> ModifiedConten
 
     /// one frame. Gives back whether there'll be more to draw soon
     func frame(_ d: Pen) -> Bool {
-        now = Mem.now
+        now = Mem.now; count += 1
         moving = false
         if resizing { resizing = false; full = true }
         if bottom != lastBottom { lastBottom = bottom; full = true }
@@ -688,7 +742,6 @@ public extension View { func modifier<M: ViewModifier>(_ m: M) -> ModifiedConten
         pointer.glide(now)
         var n = 0; Pace.tick += Pace.now - c0
         repeat { let a = Pace.now; settle(); let b = Pace.now; layout(); Pace.settle += b - a; Pace.layout += Pace.now - b; n += 1 } while (!after.isEmpty || !dirty.isEmpty) && n < 4
-        moving = moving || !tickers.isEmpty
         controls = []; let c1 = Pace.now; defer { Pace.draw += Pace.now - c1 }
         // (nothing behind a cover that's all the way up needs drawing)
         let b = bottom
@@ -717,7 +770,7 @@ public extension View { func modifier<M: ViewModifier>(_ m: M) -> ModifiedConten
     public static func said(_ frames: Int) -> String { let k = 1e6 / Double(max(1, frames)); defer { tick = 0; settle = 0; layout = 0; draw = 0 }; return "ticking \(Int(tick * k)), thinking \(Int(settle * k)), placing \(Int(layout * k)), listing \(Int(draw * k))" }
 }
 /// something that wants to be told the time
-@MainActor protocol Ticker: AnyObject { func tick(_ now: Double) }
+@MainActor protocol Ticker: AnyObject { func tick(_ now: Double); func due(_ now: Double) -> Bool }
 
 struct RootStack<C: View>: View { let content: C; var body: some View { _SafeRoot { content } } }
 /// keeps things clear of the bars and the camera

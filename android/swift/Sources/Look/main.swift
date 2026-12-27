@@ -48,6 +48,7 @@ MainActor.assumeIsolated {
         case "back": print("back", s.back()); run(0.6)
         case "words": s.words().forEach { print(String(format: "%.0f,%.0f %.0fx%.0f", $0.1.minX, $0.1.minY, $0.1.width, $0.1.height), $0.0) }
         case "calls": d.calls.forEach { print($0) }; d.calls = []
+        case "slow": _ = Pace.said(1); var f = 0; for _ in 0..<(Int(v) ?? 40) { usleep(100_000); RunLoop.main.run(mode: .default, before: Date()); if s.frame() { keep(); f += 1 } }; print("at ten a second: \(Pace.said(f)) (µs)")
         case "time": _ = Pace.said(1); let k = Int(v) ?? 60, t0 = Date(); var f = 0; for _ in 0..<k { RunLoop.main.run(mode: .default, before: Date()); s.nudge(); if s.frame() { keep(); f += 1 } }; print("frames \(f), \(String(format: "%.1f", Date().timeIntervalSince(t0) * 1000 / Double(k))) ms each, \(s.pen.words.count) words, \(Pace.said(f))")
         case "shot": s.nudge(); _ = s.frame(); keep(); s.pen.words.withUnsafeBytes { try? Data($0).write(to: out.appendingPathComponent(v + ".list")) }; try? (s.controls ?? "").write(to: out.appendingPathComponent(v + ".controls"), atomically: true, encoding: .utf8)
         default: print("?", st)

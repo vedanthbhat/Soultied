@@ -224,12 +224,13 @@ struct SheetInfoKey: EnvironmentKey { static var defaultValue: SheetInfo? { nil 
     var full: Bool { k.full }
     override var leaves: [Node] { kids.first?.leaves ?? [] }
     override func setup() { if k.on { root.after.append { [weak self] in self?.show() } } }
-    override func changed(_ o: Sheet<S>) { if k.on, !o.on || going { show() } else if !k.on, o.on { hide() } else if k.on, let b = box.first { b.sync(k.content(), under) } }
+    override func changed(_ o: Sheet<S>) { if k.on, !o.on || going { show() } else if !k.on, o.on { hide() } else if k.on { refresh() } }
+    override func refresh() { if k.on, let b = box.first { b.sync(watching { k.content() }, under) } }
     private var under: EnvironmentValues { var e = root.env; e.custom = env.custom; e.openURL = env.openURL; e.dismissAction = { [weak self] in self?.k.off() }; e[SheetInfoKey.self] = info; e.insets = k.full ? root.safe : EdgeInsets(bottom: root.safe.bottom); return e }
     private func show() {
         guard box.isEmpty || going else { return }
         going = false; pull = 0
-        if box.isEmpty { box = [root.make(k.content(), Seat(root: root, parent: self, env: under))] }
+        if box.isEmpty { box = [root.make(watching { k.content() }, Seat(root: root, parent: self, env: under))] }
         root.over.removeAll { $0 === self }; root.over.append(self)
         move = root.quiet ? Moving(1) : Moving(from: move.value(root.now), to: 1, .spring(response: 0.42, dampingFraction: 1), Mem.now); root.poke()
     }

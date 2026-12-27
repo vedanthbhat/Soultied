@@ -145,7 +145,8 @@ struct Words { var lines: [Line] = [], size = CGSize.zero, cut = false; var firs
     private func watch() { if t.live != nil { root.tickers[ObjectIdentifier(self)] = self } else { root.tickers[ObjectIdentifier(self)] = nil } }
     override func onGone() { root.tickers[ObjectIdentifier(self)] = nil }
     private var last = -1
-    func tick(_ now: Double) { let s = Int(now); if s != last { last = s; forget(); root.poke() } }
+    func due(_ now: Double) -> Bool { Int(now) != last && (!placed || seen >= root.count - 2) }
+    func tick(_ now: Double) { guard due(now) else { return }; last = Int(now); forget(); root.poke() }
     private var runs: [Text.Run] {
         guard let l = t.live, var r = t.runs.first else { return t.runs }
         let d = Date(), s = l.down ? max(0, min(l.to, l.to).timeIntervalSince(max(d, l.from))) : max(0, min(d, l.to).timeIntervalSince(l.from)), n = Int(l.down ? s.rounded(.up) : s)

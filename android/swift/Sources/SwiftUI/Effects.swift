@@ -136,7 +136,10 @@ public struct TimelineView<S: TimelineSchedule, Content: View>: View, Primitive 
     override func refresh() { again() }
     override func onGone() { root.tickers[ObjectIdentifier(self)] = nil }
     private func arm() { if v.s.paused() { root.tickers[ObjectIdentifier(self)] = nil } else { root.tickers[ObjectIdentifier(self)] = self; if next == 0 { next = Mem.now + (v.s.step(Mem.now) ?? 1) }; root.wake() } }
-    func tick(_ now: Double) { guard now >= next - 0.004 else { return }; next = max(next + (v.s.step(now) ?? 1), now); invalidate(Transaction()) }
+    /// (nothing that can't be seen: another tab's, scrolled away, or behind a game)
+    private var out: Bool { let l = leaves; return l.isEmpty || l.contains { !$0.placed || $0.seen >= root.count - 2 } }
+    func due(_ now: Double) -> Bool { now >= next - 0.004 && out }
+    func tick(_ now: Double) { guard due(now) else { return }; next = max(next + (v.s.step(now) ?? 1), now); invalidate(Transaction()) }
     private func again() {
         let x = withObservationTracking { v.content(.init(date: Date())) } onChange: { [weak self] in if Thread.isMainThread { MainActor.assumeIsolated { self?.invalidate() } } else { DispatchQueue.main.async { MainActor.assumeIsolated { self?.invalidate() } } } }
         child(0, x)
@@ -213,8 +216,9 @@ struct OverPref<C: View, K: PreferenceKey, O: View>: View, Primitive { typealias
     var v: OverPref<C, K, O>, others: [Node] = []
     init(_ v: OverPref<C, K, O>, _ c: Seat) { self.v = v; super.init(c, OverPref<C, K, O>.self); child(0, v.content) }
     override func apply(_ x: Any) { v = x as! OverPref<C, K, O>; child(0, v.content) }
+    override func refresh() { root.full = true }
     override func find() { parts = kids[0].leaves }
-    override func arrange(_ p: ProposedViewSize) { find(); putInside(bounds, p); child(1, v.f(heard(K.self))); others = kids[1].leaves; let q = ProposedViewSize(frame.size); for k in others { k.forget(); k.place(fit(k.size(q), v.a), q) } }
+    override func arrange(_ p: ProposedViewSize) { find(); putInside(bounds, p); child(1, watching { v.f(heard(K.self)) }); others = kids[1].leaves; let q = ProposedViewSize(frame.size); for k in others { k.forget(); k.place(fit(k.size(q), v.a), q) } }
     override var inOrder: [Node] { parts + others }
 }
 

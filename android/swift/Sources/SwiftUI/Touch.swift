@@ -158,7 +158,7 @@ struct _StyleHost<S: ButtonStyle>: View, Primitive { typealias Body = Never; let
     init(_ v: _StyleHost<S>, _ c: Seat) { self.v = v; super.init(c, _StyleHost<S>.self); again() }
     override func apply(_ x: Any) { v = x as! _StyleHost<S>; again() }
     override func refresh() { again() }
-    private func again() { var i = 0; for f in Mirror(reflecting: v.s).children { (f.value as? DynamicField)?.install(self, i); i += 1 }; let b = withObservationTracking { v.s.makeBody(configuration: v.c) } onChange: { [weak self] in DispatchQueue.main.async { MainActor.assumeIsolated { self?.invalidate() } } }; child(0, b) }
+    private func again() { Fields.of(S.self).install(v.s, self); let b = withObservationTracking { v.s.makeBody(configuration: v.c) } onChange: { [weak self] in DispatchQueue.main.async { MainActor.assumeIsolated { self?.invalidate() } } }; child(0, b) }
 }
 public struct Button<Label: View>: View, Primitive {
     public typealias Body = Never
@@ -261,7 +261,12 @@ extension CGSize { func finite(_ s: CGSize) -> CGSize { CGSize(width: width.isFi
     }
 }
 public struct ScrollViewReader<Content: View>: View, Primitive { public typealias Body = Never; let content: (ScrollViewProxy) -> Content; public init(@ViewBuilder content: @escaping (ScrollViewProxy) -> Content) { self.content = content }; func _node(_ c: Seat) -> Node { ReaderNode<Content>(self, c) } }
-@MainActor final class ReaderNode<C: View>: ClearNode { init(_ v: ScrollViewReader<C>, _ c: Seat) { super.init(c, ScrollViewReader<C>.self); child(0, v.content(ScrollViewProxy(n: self))) }; override func apply(_ v: Any) { child(0, (v as! ScrollViewReader<C>).content(ScrollViewProxy(n: self))) } }
+@MainActor final class ReaderNode<C: View>: ClearNode {
+    private var v: ScrollViewReader<C>
+    init(_ v: ScrollViewReader<C>, _ c: Seat) { self.v = v; super.init(c, ScrollViewReader<C>.self); refresh() }
+    override func apply(_ x: Any) { v = x as! ScrollViewReader<C>; refresh() }
+    override func refresh() { child(0, watching { v.content(ScrollViewProxy(n: self)) }) }
+}
 
 /* ---------- real Android things on top: text boxes, web pages ---------- */
 
@@ -322,8 +327,10 @@ extension EnvironmentValues { var focus: FocusWish? { get { custom[ObjectIdentif
 @MainActor @preconcurrency public protocol PhoneView: View { func _hold() -> any PhoneViewHolder }
 @MainActor final class PhoneNode: ControlNode, ZoneTarget {
     var h: any PhoneViewHolder
-    init(_ v: any PhoneView, _ c: Seat, _ t: Any.Type) { h = v._hold(); super.init(c, t) }
-    override func apply(_ v: Any) { h.update(v as! any View, env) }
+    private var v: any View
+    init(_ v: any PhoneView, _ c: Seat, _ t: Any.Type) { h = v._hold(); self.v = v; super.init(c, t) }
+    override func apply(_ x: Any) { v = x as! any View; refresh() }
+    override func refresh() { watching { h.update(v, env) } }
     override func onGone() { h.gone(); super.onGone() }
     override var kind: String { h.page == nil ? "" : "web" }
     override var props: [String: String] { ["page": "\(h.page?.pageId ?? 0)"] }

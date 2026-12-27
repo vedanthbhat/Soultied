@@ -31,7 +31,7 @@ import Foundation
     /// draws a frame if there's anything new; false when nothing has moved since the last
     public func frame() -> Bool {
         controls = nil
-        guard asked || root.moving || !root.dirty.isEmpty || !root.after.isEmpty else { return false }
+        guard asked || root.moving || !root.dirty.isEmpty || !root.after.isEmpty || root.due else { return false }
         asked = false
         pen.clear(); root.controls = []
         if root.frame(pen) { asked = true }
