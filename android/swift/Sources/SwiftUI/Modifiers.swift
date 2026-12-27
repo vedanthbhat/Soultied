@@ -21,8 +21,8 @@ public extension View {
     func zIndex(_ z: Double) -> some View { wrap({ $0.z = z } as (inout Traits) -> Void) { TraitNode<Self>($0, $1) } }
     func gridCellColumns(_ n: Int) -> some View { wrap({ $0.columns = n } as (inout Traits) -> Void) { TraitNode<Self>($0, $1) } }
     func tag<V: Hashable>(_ v: V) -> some View { wrap({ $0.tag = AnyHashable(v) } as (inout Traits) -> Void) { TraitNode<Self>($0, $1) } }
-    func alignmentGuide(_ g: VerticalAlignment, computeValue: @escaping (ViewDimensions) -> CGFloat) -> some View { self }
-    func alignmentGuide(_ g: HorizontalAlignment, computeValue: @escaping (ViewDimensions) -> CGFloat) -> some View { self }
+    func alignmentGuide(_ g: VerticalAlignment, computeValue: @escaping (ViewDimensions) -> CGFloat) -> some View { wrap({ CGSize(width: 0, height: $0[g] - computeValue($0)) }) { GuideNode<Self>($0, $1) } }
+    func alignmentGuide(_ g: HorizontalAlignment, computeValue: @escaping (ViewDimensions) -> CGFloat) -> some View { wrap({ CGSize(width: $0[g] - computeValue($0), height: 0) }) { GuideNode<Self>($0, $1) } }
     func ignoresSafeArea(_ r: SafeAreaRegions = .all, edges: Edge.Set = .all) -> some View { Group { if r == .keyboard { AnyView(self) } else { AnyView(wrap(edges) { BleedNode<Self>($0, $1) }) } } }
     func edgesIgnoringSafeArea(_ e: Edge.Set) -> some View { ignoresSafeArea(edges: e) }
     func safeAreaInset<V: View>(edge: VerticalEdge, alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View { SafeInset(content: self, inset: content(), bottom: edge == .bottom, gap: spacing ?? 0) }
@@ -106,7 +106,7 @@ public extension View {
     func textContentType(_ t: UITextContentType?) -> some View { self }
     func textFieldStyle(_ s: PlainTextFieldStyle) -> some View { self }
     func textSelection(_ s: TextSelectability) -> some View { self }
-    func scrollDismissesKeyboard(_ m: ScrollDismissesKeyboardMode) -> some View { self }
+    func scrollDismissesKeyboard(_ m: ScrollDismissesKeyboardMode) -> some View { env { $0.scrollHides = m == .interactively || m == .immediately } }
     func focused(_ b: FocusState<Bool>.Binding) -> some View { env { $0.focus = FocusWish(wants: { b.wrappedValue }, got: { b.wrappedValue = $0 }) } }
     func focused<V: Hashable>(_ b: FocusState<V?>.Binding, equals v: V) -> some View { env { $0.focus = FocusWish(wants: { b.wrappedValue == v }, got: { if $0 { b.wrappedValue = v } else if b.wrappedValue == v { b.wrappedValue = nil } }) } }
 
@@ -156,7 +156,7 @@ public extension View {
     func scrollBounceBehavior(_ b: ScrollBounceBehavior, axes: Axis.Set = [.vertical]) -> some View { self }
     func scrollDisabled(_ off: Bool) -> some View { env { $0.scrollDisabled = off } }
     func scrollClipDisabled(_ off: Bool = true) -> some View { self }
-    func defaultScrollAnchor(_ a: UnitPoint?) -> some View { self }
+    func defaultScrollAnchor(_ a: UnitPoint?) -> some View { env { $0.scrollAnchor = a } }
     func scrollContentBackground(_ v: Visibility) -> some View { self }
 
     /* ---- for a screen reader ---- */

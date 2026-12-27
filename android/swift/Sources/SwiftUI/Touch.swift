@@ -195,7 +195,7 @@ public struct ScrollView<Content: View>: View, Primitive { public typealias Body
 @MainActor final class ScrollNode<C: View>: AnyScroll, Scroller, Coaster {
     var v: ScrollView<C>
     init(_ v: ScrollView<C>, _ c: Seat) { self.v = v; super.init(c, ScrollView<C>.self); put(v.content, inner(c.env)) }
-    private func inner(_ e: EnvironmentValues) -> EnvironmentValues { var x = e; x.insets = EdgeInsets(); return x }
+    private func inner(_ e: EnvironmentValues) -> EnvironmentValues { var x = e; x.insets = EdgeInsets(); x.scrollAnchor = nil; return x }
     override func apply(_ x: Any) { v = x as! ScrollView<C>; put(v.content, inner(env)) }
     var axes: Axis.Set { v.axes }
     var node: Node { self }
@@ -205,13 +205,19 @@ public struct ScrollView<Content: View>: View, Primitive { public typealias Body
     override func measure(_ p: ProposedViewSize) -> CGSize { find(); let s = many(ask(p)); return CGSize(width: h ? min(p.width ?? s.width, .infinity) : s.width, height: w ? (p.height ?? s.height) : s.height).finite(s) }
     /// (a scroll view that reaches the bottom of the screen lets its last things clear the bar)
     private var foot: CGFloat { guard w else { return 0 }; let o = toWindow(.zero); return o.y + frame.height > root.size.height - root.safe.bottom + 1 ? root.safe.bottom : 0 }
-    override func arrange(_ p: ProposedViewSize) { find(); let q = ask(ProposedViewSize(frame.size)), s = many(q); full = CGSize(width: s.width, height: s.height + foot); at = clamp(at); putInside(CGRect(x: h ? 0 : (frame.width - s.width) / 2, y: 0, width: s.width, height: s.height), h ? ProposedViewSize(width: s.width, height: q.height) : q) }
+    override func arrange(_ p: ProposedViewSize) {
+        find(); let q = ask(ProposedViewSize(frame.size)), s = many(q); full = CGSize(width: s.width, height: s.height + foot); var y: CGFloat = 0
+        // (anchored to its end: it opens there, sits there while it's short, and stays there as things are added or the keyboard comes up)
+        if w, let k = env.scrollAnchor?.y, k > 0 { if !fingerOn, last == nil || at.y >= last! - 1 { at.y = far.y * k; vy = 0 }; y = max(0, frame.height - full.height) * k; last = far.y }
+        at = clamp(at); putInside(CGRect(x: h ? 0 : (frame.width - s.width) / 2, y: y, width: s.width, height: s.height), h ? ProposedViewSize(width: s.width, height: q.height) : q)
+    }
     private var far: CGPoint { CGPoint(x: h ? max(0, full.width - frame.width) : 0, y: w ? max(0, full.height - frame.height) : 0) }
     private func clamp(_ p: CGPoint) -> CGPoint { if fingerOn { return p }; let m = far; return CGPoint(x: min(max(0, p.x), m.x), y: min(max(0, p.y), m.y)) }
     var canMove: (Bool, Bool) { env.scrollDisabled ? (false, false) : (h && far.x > 0, w && far.y > 0) }
-    private var fingerOn = false, over = CGPoint.zero
+    private var fingerOn = false, over = CGPoint.zero, last: CGFloat?
     func begin() { vx = 0; vy = 0; goal = nil }
     func drag(_ dx: CGFloat, _ dy: CGFloat) -> Bool {
+        if env.scrollHides, dy > 0, w, !fingerOn { Host.shared.ask("keyboard", "0") }     // (pulled down: the keyboard goes)
         fingerOn = true; let m = far, was = at
         // (past the end it drags heavily, then springs back)
         func go(_ a: CGFloat, _ d: CGFloat, _ hi: CGFloat) -> CGFloat { let n = a - d; return n < 0 && d > 0 || n > hi && d < 0 ? a - d * 0.4 : n }

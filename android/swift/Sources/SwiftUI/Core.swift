@@ -415,6 +415,8 @@ public struct EnvironmentValues {
     var labelsHidden = false
     var insets = EdgeInsets()
     var scrollDisabled = false
+    var scrollAnchor: UnitPoint?
+    var scrollHides = false
     var dismissAction: (() -> Void)?
     public var openURL = OpenURLAction { _ in .systemAction }
     public var scenePhase: ScenePhase = .active

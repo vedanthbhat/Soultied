@@ -26,6 +26,9 @@ sed -i -E 's/The App Store didn/Google Play didn/; s/the App Store/Google Play/g
 perl -0pi -e 's/\n *GridRow \{\n *tile\("Widgets".*?\n *\}(?=\n)//s' $D/Screens/UsView.swift
 # (Plus isn't sold on Android yet, so only a place that has it says anything about it)
 perl -0pi -e 's/(\n *)(Button\(place\.hasPlus \? "Your Soultied Plus plan"[^\n]*\n[^\n]*wide: true\)\))/$1if place.hasPlus { $2 }/' $D/Screens/UsView.swift
+# (Our song plays from Apple Music, which an Android phone's app can't: it isn't offered here)
+sed -i -E '/^                ourSong$/d' $D/Screens/RecordPlayer.swift
+sed -i -E '/PlusFeature\(id: "song"/d; /^ *perk\(Icons.record, "Your song/d; /^ *compareRow\("Our song \(Apple Music\)"/d; s/ Our song from Apple Music,//; s/every game and escape room, Our song and the bolder/every game and escape room, and the bolder/; s/escape room, Our song, the bolder/escape room, the bolder/' $D/Screens/Plus.swift
 # (on an iPhone, SwiftUI brings UIKit with it)
 sed -i -E 's/^import SwiftUI$/import SwiftUI; import UIKit/' $D/Screens/*.swift
 rm -f $D/Android/*.swift; cp Android/*.swift $D/Android/ 2>/dev/null

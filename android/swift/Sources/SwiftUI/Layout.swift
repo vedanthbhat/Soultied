@@ -108,6 +108,10 @@ struct Ratio { var r: CGFloat?; var fill: Bool }
     override func measure(_ p: ProposedViewSize) -> CGSize { find(); return many(ProposedViewSize(box(p))) }
     override func arrange(_ p: ProposedViewSize) { find(); let q = ProposedViewSize(box(p)); putInside(fit(many(q), .center), q) }
 }
+/// a thing that says for itself which of its points lines up with the others'
+@MainActor final class GuideNode<C: View>: KNode<C, (ViewDimensions) -> CGSize> {
+    override func arrange(_ p: ProposedViewSize) { find(); let d = k(ViewDimensions(width: frame.width, height: frame.height)); putInside(bounds.offsetBy(dx: d.width, dy: d.height), p) }
+}
 struct Off { var x: CGFloat, y: CGFloat }
 @MainActor final class OffNode<C: View>: KNode<C, Off> {
     var mx = Moving(0), my = Moving(0)
