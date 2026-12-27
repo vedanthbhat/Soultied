@@ -546,7 +546,9 @@ public extension PlatformArt {
                 let stickH = 40 + Int(h2(n, 7, 124) * 36), r = 12 + Int(h2(n, 8, 125) * 8)
                 let top = foot - 30 - stickH
                 // the stick
-                for yy in Swift.max(0, top)..<Swift.min(H, foot - 30) { b.rect(lx - 1, yy, 3, 1, RGB("#fff8f0")); b.set(lx + 1, yy, th.near) }
+                // (either end can be off the picture while you climb: never a range that runs backwards)
+                let s0 = Swift.max(0, top)
+                for yy in s0..<Swift.max(s0, Swift.min(H, foot - 30)) { b.rect(lx - 1, yy, 3, 1, RGB("#fff8f0")); b.set(lx + 1, yy, th.near) }
                 // the swirl
                 for j in -r...r {
                     for i in -r...r where i * i + j * j <= r * r {
