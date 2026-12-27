@@ -3,6 +3,7 @@
 #   build-swift.sh [arm64-v8a] [x86_64]      (needs a Swift 6.4 toolchain, its Android SDK and an NDK)
 set -e
 cd "$(dirname "$0")"; bash ./prepare.sh
+export ANDROID_NDK_ROOT=$ANDROID_NDK_HOME ANDROID_NDK=$ANDROID_NDK_HOME     # (one toolkit, whichever of the names is asked for)
 BUILD=${SOULTIED_BUILD:-$PWD/build/swift}; API=28
 for abi in ${@:-arm64-v8a x86_64}; do
     case $abi in arm64-v8a) t=aarch64;; x86_64) t=x86_64;; esac
