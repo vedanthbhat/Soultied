@@ -4,21 +4,38 @@ out="${RUNNER_TEMP:-/tmp}/walk"; mkdir -p "$out"; app=app.soultied.android
 # (nothing waits for ever: on 28 Dec one stuck command held the whole run for two and a half hours, and lost its pictures)
 adb() { timeout "${ADB_WAIT:-90}" adb "$@"; r=$?; [ $r = 124 ] && echo "STUCK after ${ADB_WAIT:-90}s: adb $*" | tee -a "$out/alive.txt" >&2; return $r; }
 export ADB_WAIT=90
+# (the phone itself died on 28 Dec as the Play tab opened, twice: say what was going on, start it again, and carry on, so one
+# bad screen doesn't hide the rest)
+deaths=0; said() { (while true; do command adb logcat -v time 2>/dev/null; sleep 2; done) | grep --line-buffered -E "soultied|AndroidRuntime|DEBUG|libc  |Swift|FATAL|lowmemory|OpenGLRenderer|HWUI|RenderThread|gralloc|goldfish|ranchu|Watchdog|am_|Zygote" >> "$out/logcat.txt" & }
+revive() {
+    [ "$(timeout 20 adb get-state 2>/dev/null)" = device ] && return 0
+    deaths=$((deaths + 1)); echo "THE PHONE DIED at $1 (death $deaths)" | tee -a "$out/alive.txt"
+    { echo "== death $deaths, at $1, $(date -u +%T)"; free -m; pgrep -a qemu | cut -c1-200; sudo dmesg | tail -25; ls -la /tmp/android-*/emu-crash* "$HOME"/.android/breakpad 2>/dev/null; tail -40 "$out/logcat.txt"; } >> "$out/deaths.txt" 2>&1
+    [ $deaths -gt 5 ] && { echo "too many deaths: stopping" >> "$out/alive.txt"; exit 1; }
+    command adb kill-server; pkill -9 qemu; sleep 3; avd=$("$ANDROID_HOME/emulator/emulator" -list-avds | grep -v INFO | head -1)
+    nohup "$ANDROID_HOME/emulator/emulator" -avd "$avd" -no-window -no-snapshot -noaudio -no-boot-anim -camera-back none -gpu swiftshader_indirect -verbose > "$out/emulator-$deaths.txt" 2>&1 &
+    timeout 60 adb start-server; timeout 200 adb wait-for-device
+    for i in $(seq 60); do [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
+    sleep 8; adb shell settings put system accelerometer_rotation 0; adb install -r "$(ls android/app/build/outputs/apk/*/*x86_64*.apk | head -1)"
+}
+said; trap 'kill $(jobs -p) 2>/dev/null; pkill -f "logcat -v time"' EXIT
 adb install -r "$(ls android/app/build/outputs/apk/*/*x86_64*.apk | head -1)" || exit 1
 adb shell settings put system accelerometer_rotation 0
 adb logcat -c
 go() {     # name, seconds, launch options…
     n=$1; s=$2; shift 2
     adb shell am force-stop $app; adb shell am start -W -n $app/.MainActivity --es args "'$*'" | grep -E "TotalTime|Error"
-    sleep "$s"; adb exec-out screencap -p > "$out/$n.png"; echo "$n $(adb shell pidof $app)" | tee -a "$out/alive.txt"
+    sleep "$s"; adb exec-out screencap -p > "$out/$n.png"; echo "$n $(adb shell pidof $app) $(adb shell dumpsys meminfo $app | grep -m1 -E "TOTAL PSS|TOTAL:" | tr -s " " | cut -c1-60)" | tee -a "$out/alive.txt"; revive "$n"
 }
 go 00-opening 2 -demo
 go 01-home 6 -demo -noIntro
 adb shell input tap 540 2290; sleep 2; adb exec-out screencap -p > "$out/02-tapped-watch.png"
 adb shell input swipe 540 1700 540 500 300; sleep 1; adb exec-out screencap -p > "$out/03-swiped.png"
+# (the Play tab on its own, then again: does it always do it?)
+go 1-play-first 8 -demo -noIntro -tab play; go 1-play-again 8 -demo -noIntro -tab play
 for t in letters watch play us; do go "1-$t" 4 -demo -noIntro -tab $t; done
-for g in tied kitchen trapswap trustfall halfway snack movein tug coasters; do go "2-$g" 9 -demo -noIntro -game $g -invite; done
-for g in chess ludo carrom doodle fireflies; do go "3-$g" 5 -demo -noIntro -game $g; done
+for g in tied kitchen trapswap trustfall halfway snack movein tug coasters quickdraw rps copyme guesswho; do go "2-$g" 9 -demo -noIntro -game $g -invite; done
+for g in chess ludo carrom doodle fireflies noughts lanterns; do go "3-$g" 5 -demo -noIntro -game $g; done
 for s in chat wall music decor pet; do go "4-$s" 4 -demo -noIntro -open $s; done
 go 5-video 12 -demo -noIntro -tab watch -watch https://youtu.be/aqz-KE-bpKQ
 go 6-song 10 -demo -noIntro -song https://youtu.be/aqz-KE-bpKQ -open music

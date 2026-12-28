@@ -176,10 +176,14 @@ enum GameScenes {
 
     /// one of you, `x` your middle and `feet` where you stand. `lean`: pixels sideways for each one up. `cut`: nothing
     /// from this row down (you're behind something)
-    static func person(_ b: PixelBuffer, _ look: AvatarConfig, _ x: Int, _ feet: Int, clock: Double = 0, seed: Double = 0, flip: Bool = false, lean: Double = 0, cut: Int = 999, sit: Bool = false, shadow: Bool = true, dim: (RGB, Double)? = nil) {
+    @discardableResult
+    static func person(_ b: PixelBuffer, _ look: AvatarConfig, _ x: Int, _ feet: Int, clock: Double = 0, seed: Double = 0, flip: Bool = false, lean: Double = 0, cut: Int = 999, sit: Bool = false, shadow: Bool = true, dim: (RGB, Double)? = nil, free: [Int] = []) -> Body {
         let blink = (clock + seed * 1.3 + 1).truncatingRemainder(dividingBy: 3.7) < 0.14
         let bob = sin((clock + seed) * 2.2) > 0.3 ? 1 : 0
-        let r = renderCharacter(look, sit ? .sit : .stand, CharacterFrame(blink: blink, bob: bob))
+        var frame = CharacterFrame(blink: blink, bob: bob)
+        frame.noLeft = free.contains(flip ? 1 : -1)
+        frame.noRight = free.contains(flip ? -1 : 1)
+        let r = renderCharacter(look, sit ? .sit : .stand, frame)
         if shadow { K.ellipse(b, x, feet, 10, 2.4, black, 70) }
         for j in 0..<r.buf.h {
             let y = feet - r.anchor.y + j
@@ -193,20 +197,57 @@ enum GameScenes {
                 b.set(x + off + (flip ? 12 - i : i - 12), y, c)
             }
         }
+        // the shoulders: three rows down from the collar
+        let up = r.anchor.y - (r.headTop + 13)
+        return Body(look: look, x: x + Int((Double(up) * lean).rounded()), y: feet - up, dim: dim)
     }
 
-    /// an arm held out, from a shoulder to where the hand is
-    static func arm(_ b: PixelBuffer, _ look: AvatarConfig, _ x0: Int, _ y0: Int, _ x1: Int, _ y1: Int, dim: (RGB, Double)? = nil) {
-        let c = cloth(look), s = skin(look)
-        func t(_ q: RGB) -> RGB { dim.map { mix(q, $0.0, $0.1) } ?? q }
-        let edge = t(mix(c.shadow, ink, 0.65)), n = max(1, max(abs(x1 - x0), abs(y1 - y0)))
-        func each(_ f: (Int, Int) -> Void) { for i in 0...n { f(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n) } }
-        each { x, y in b.rect(x - 2, y - 1, 5, 3, edge); b.rect(x - 1, y - 2, 3, 5, edge) }
-        b.rect(x1 - 2, y1 - 2, 5, 5, t(mix(s.shadow, ink, 0.55)))
-        each { x, y in b.rect(x - 1, y - 1, 3, 3, t(c.base)) }
-        each { x, y in b.set(x, y - 1, t(c.light)) }
-        b.rect(x1 - 1, y1 - 1, 3, 3, t(s.base))
-        b.set(x1 - 1, y1 - 1, t(s.light))
+    /// where a figure's shoulders are, for its arms (`person` hands it back)
+    struct Body {
+        let look: AvatarConfig
+        /// between the shoulders
+        let x: Int
+        let y: Int
+        let dim: (RGB, Double)?
+    }
+
+    /// how long an arm is, shoulder to hand: it never stretches past this
+    static let armLength = 11.5
+
+    /// An arm of a figure drawn with that side `free` (-1 the left of the picture, 1 the right), its hand going for
+    /// (x, y). It's joined at the shoulder, bends at the elbow, and stops at arm's length. Where the hand ended up, so
+    /// what it's holding can be in it. (Until 28 Dec arms were loose bars laid over the figure: they started at the
+    /// jaw, stretched to anything, and the figure's own two were still there.)
+    @discardableResult
+    static func reach(_ b: PixelBuffer, _ f: Body, _ side: Int, _ x: Int, _ y: Int) -> (x: Int, y: Int) {
+        let sx = Double(f.x + (side < 0 ? -5 : 4)), sy = Double(f.y)
+        var dx = Double(x) - sx, dy = Double(y) - sy
+        let far = (dx * dx + dy * dy).squareRoot()
+        if far > armLength { dx *= armLength / far; dy *= armLength / far }
+        let d = max(0.5, min(far, armLength)), half = armLength / 2 + 0.4
+        // the elbow: out to the side, or down, whichever's natural
+        let bend = max(0, half * half - d * d / 4).squareRoot()
+        var nx = -dy / d, ny = dx / d
+        if ny * 1.2 + nx * Double(side) * 0.8 < 0 { nx = -nx; ny = -ny }
+        let ex = sx + dx / 2 + nx * bend, ey = sy + dy / 2 + ny * bend, hx = sx + dx, hy = sy + dy
+        let c = cloth(f.look), s = skin(f.look), bare = f.look.top == "tee"
+        func t(_ q: RGB) -> RGB { f.dim.map { mix(q, $0.0, $0.1) } ?? q }
+        func dark(_ q: RGB) -> RGB { t(mix(q, black, 0.6)) }
+        var dots: [(x: Int, y: Int, c: RGB, l: RGB)] = []
+        func run(_ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double, _ q: Swatch) {
+            let n = max(1, Int((max(abs(x1 - x0), abs(y1 - y0)) * 1.5).rounded(.up)))
+            for i in 0...n { let k = Double(i) / Double(n); dots.append((Int((x0 + (x1 - x0) * k).rounded()), Int((y0 + (y1 - y0) * k).rounded()), q.base, q.light)) }
+        }
+        run(sx, sy, ex, ey, c)
+        run(ex, ey, hx, hy, bare ? s : c)
+        let h = (x: Int(hx.rounded()), y: Int(hy.rounded()))
+        for (i, q) in dots.enumerated() where i > 1 { b.rect(q.x - 1, q.y - 1, 4, 4, dark(q.c)) }
+        b.rect(h.x - 1, h.y - 1, 4, 4, dark(s.shadow))
+        for q in dots { b.rect(q.x, q.y, 2, 2, t(q.c)) }
+        for q in dots { b.set(q.x, q.y, t(q.l)) }
+        b.rect(h.x, h.y, 2, 2, t(s.base))
+        b.set(h.x, h.y, t(s.light))
+        return h
     }
 
     static func bubble(_ b: PixelBuffer, _ x: Int, _ y: Int, _ w: Int, _ h: Int, tail: Int, fill: RGB = RGB("#fffaf0")) {

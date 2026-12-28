@@ -291,7 +291,7 @@ private struct TiedBoard: View {
                     .padding(.vertical, 6)
                     .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.42)))
                     .frame(maxWidth: 320)
-                    .transition(.opacity)
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
                     .id(h)
             }
         }

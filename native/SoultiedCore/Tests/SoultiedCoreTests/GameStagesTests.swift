@@ -99,4 +99,49 @@ final class GameStagesTests: XCTestCase {
     }
 
     private func solid2(_ b: PixelBuffer) { XCTAssertFalse(stride(from: 3, to: b.data.count, by: 4).contains { b.data[$0] == 0 }) }
+
+    /// Vedanth, 28 Dec: "the hand floats away from the character". Whatever they're wearing, however tall they are and
+    /// wherever they're reaching, a figure and its arms are one piece, and no arm's longer than an arm
+    func testArmsAreJoinedOn() {
+        var looks: [AvatarConfig] = [me, them]
+        for seed in 0..<60 { looks.append(Wardrobe.random(seeded(seed &* 131 &+ 7))) }
+        for (n, look) in looks.enumerated() {
+            for flip in [false, true] {
+                for lean in [-0.36, 0, 0.36] {
+                    for k in 0..<8 {
+                        let b = PixelBuffer(90, 90), a = Double(k) / 8 * 6.283
+                        let f = GameScenes.person(b, look, 45, 70, clock: Double(k), flip: flip, lean: lean, shadow: false, free: [-1, 1])
+                        for s in [-1, 1] {
+                            let far = k % 2 == 0 ? 40.0 : 7.0, sx = f.x + (s < 0 ? -5 : 4)
+                            let h = GameScenes.reach(b, f, s, sx + Int(cos(a) * far), f.y + Int(sin(a) * far))
+                            let dx = Double(h.x - sx), dy = Double(h.y - f.y)
+                            XCTAssertLessThanOrEqual((dx * dx + dy * dy).squareRoot(), GameScenes.armLength + 1.5)
+                        }
+                        XCTAssertEqual(pieces(b), 1, "look \(n), flip \(flip), lean \(lean), reaching \(k)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// how many separate bits a picture's in (three pixels or fewer don't count: a glint, some steam)
+    private func pieces(_ b: PixelBuffer) -> Int {
+        var seen = [Bool](repeating: false, count: b.w * b.h), n = 0
+        for i in seen.indices where !seen[i] && b.data[i * 4 + 3] > 0 {
+            var todo = [i], size = 0
+            seen[i] = true
+            while let q = todo.popLast() {
+                size += 1
+                let x = q % b.w, y = q / b.w
+                for (dx, dy) in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
+                    let X = x + dx, Y = y + dy
+                    if X < 0 || Y < 0 || X >= b.w || Y >= b.h { continue }
+                    let j = Y * b.w + X
+                    if !seen[j] && b.data[j * 4 + 3] > 0 { seen[j] = true; todo.append(j) }
+                }
+            }
+            if size > 3 { n += 1 }
+        }
+        return n
+    }
 }

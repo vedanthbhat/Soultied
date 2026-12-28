@@ -280,7 +280,7 @@ private struct TrustBoard: View {
                     .background(RoundedRectangle(cornerRadius: 10).fill(chrome.fill))
                     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(chrome.stroke.opacity(0.6), lineWidth: 1))
                     .frame(maxWidth: 320)
-                    .transition(.opacity)
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
                     .id(h)
             }
         }

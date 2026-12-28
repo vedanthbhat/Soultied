@@ -543,6 +543,9 @@ public struct CharacterFrame: Hashable, Sendable {
     public var bob = 0
     /// eyes closed
     public var sleepy = false
+    /// arms left off (the left and right of the drawing), for a pose that's drawing its own (GameScenes.reach)
+    public var noLeft = false
+    public var noRight = false
     public init(blink: Bool = false, bob: Int = 0, sleepy: Bool = false) {
         self.blink = blink
         self.bob = bob
@@ -635,6 +638,13 @@ public func renderCharacter(_ cfg: AvatarConfig, _ pose: Pose, _ frame: Characte
         buf.set(16, lapTop + 1, skin.shadow)
     }
 
+    // (an arm that's up to something else: off at the shoulder, so there's only ever one of it)
+    if pose == .stand {
+        for y in (torsoTop + 3)...(handY + 2) {
+            for (gone, x0) in [(frame.noLeft, 6), (frame.noRight, 16)] where gone { for x in x0...(x0 + 1) { buf.clear(x, y) } }
+        }
+    }
+
     // 6. head, with the eyes patched in so shading never hides them
     buf.sprite(HEAD, skinPal, 6, headTop)
     let eyeY = headTop + 5
@@ -706,7 +716,7 @@ public func renderCharacter(_ cfg: AvatarConfig, _ pose: Pose, _ frame: Characte
     } else if cfg.extra == "freckles" {
         let f = mix(skin.shadow, RGB("#7a4a32"), 0.5)
         for (x, y) in [(7, 7), (9, 8), (8, 9), (16, 7), (14, 8), (15, 9)] { buf.set(x, headTop + y, f) }
-    } else if cfg.extra == "mug" {
+    } else if cfg.extra == "mug" && !frame.noRight {
         // a mug of tea in your hand (on your lap, sitting)
         let mx = pose == .sit ? 14 : 17
         let my = pose == .sit ? lapTop - 4 : handY - 1

@@ -54,14 +54,24 @@ extension GameScenes {
         let t = clock.truncatingRemainder(dividingBy: 7), n = min(cat.count, Int(24 + t / 4.2 * Double(cat.count)))
         let pc: Palette = ["k": RGB("#3b2a4a"), "o": RGB("#f2a04a"), "w": RGB("#6fbf5a"), "p": RGB("#f28aa0")]
         for (i, j, c) in cat.prefix(n) { b.rect(68 + i * 3, 20 + j * 3, 3, 3, pc[c]!) }
-        person(b, p.me, 46, 108, clock: clock)
+        // (on a step, to get to it)
+        K.box(b, 44, 90, 24, 9, RGB("#b0703c"))
+        K.box(b, 42, 98, 28, 11, RGB("#a8653a"))
+        b.rect(45, 91, 22, 2, RGB("#e2a86c"))
+        b.rect(43, 99, 26, 2, RGB("#d99a5c"))
+        let f = person(b, p.me, 56, 90, clock: clock, free: [1])
         person(b, p.them, 158, 108, clock: clock, seed: 2, flip: true)
         // the pencil, wherever the last stroke went
         let last = cat[max(0, min(cat.count - 1, n - 1))], busy = n < cat.count
-        let hx = busy ? min(74, 60 + last.0) : 60, hy = busy ? 40 + last.1 * 2 : 78
-        arm(b, p.me, 54, 84, hx, hy)
-        for k in 0..<9 { b.rect(hx + 1 + k, hy - 1 - k, 3, 2, k > 6 ? RGB("#f1dfc0") : RGB("#e8604f")) }
-        b.rect(hx + 10, hy - 10, 2, 2, ink)
+        let tx = busy ? 69 + last.0 * 3 : 74, ty = busy ? 21 + last.1 * 3 : 84
+        let h = reach(b, f, 1, busy ? 72 : 66, busy ? 60 + last.1 : 84)
+        // a good long pencil
+        let vx = Double(tx - h.x), vy = Double(ty - h.y), long = max(1, (vx * vx + vy * vy).squareRoot()), cut = min(1, 26 / long)
+        let ex = Double(h.x) + vx * cut, ey = Double(h.y) + vy * cut
+        line(b, Double(h.x), Double(h.y), ex, ey, ink, thick: 4)
+        line(b, Double(h.x), Double(h.y), Double(h.x) + (ex - Double(h.x)) * 0.8, Double(h.y) + (ey - Double(h.y)) * 0.8, RGB("#e8604f"), thick: 2)
+        line(b, Double(h.x) + (ex - Double(h.x)) * 0.8, Double(h.y) + (ey - Double(h.y)) * 0.8, ex, ey, RGB("#f1dfc0"), thick: 2)
+        b.rect(h.x, h.y, 2, 2, skin(p.me).base)
         // what they make of it
         let up = busy ? 0 : Int(abs(sin(clock * 8)) * 3)
         bubble(b, 139, 40 - up, 38, 17, tail: 156)
@@ -127,12 +137,11 @@ extension GameScenes {
         poly(b, [(Double(k) - 3, 87), (Double(k) + 3, 87), (Double(k) + 5, 98), (Double(k), 94), (Double(k) - 5, 98)], RGB("#d9475b"))
         K.box(b, k - 4, y - 3, 9, 8, RGB("#e8604f"))
         b.rect(k - 3, y - 2, 7, 1, RGB("#ff9d86"))
-        person(b, p.me, 48 + pull, 104, clock: clock, lean: -0.3)
-        person(b, p.them, 144 + pull, 104, clock: clock, seed: 2, flip: true, lean: 0.3)
-        arm(b, p.me, 47 + pull, 84, 62 + pull, y + 1)
-        arm(b, p.me, 43 + pull, 85, 54 + pull, y + 1)
-        arm(b, p.them, 145 + pull, 84, 130 + pull, y + 1)
-        arm(b, p.them, 149 + pull, 85, 138 + pull, y + 1)
+        for (look, x, s, seed) in [(p.me, 48, 1, 0.0), (p.them, 144, -1, 2.0)] {
+            let f = person(b, look, x + pull, 104, clock: clock, seed: seed, flip: s < 0, lean: -0.3 * Double(s), free: [-1, 1])
+            reach(b, f, -s, f.x + s * 6, y)
+            reach(b, f, s, f.x + s * 14, y)
+        }
         // heels digging in, and the effort of it
         for q in 0..<5 {
             let t = (clock * 1.7 + Double(q) * 0.2).truncatingRemainder(dividingBy: 1)
@@ -200,16 +209,16 @@ extension GameScenes {
         }
         b.rect(95, 17, 3, 5, ink)
         b.sprite(["....kkkkk....", "...kdddddk...", "..kkkkkkkkk..", ".kyyyyyyyyyk.", ".kyWWyyyyyyk.", ".kyWWyyyyyyk.", ".kyWyyyyyyyk.", ".kyyyyyyyyyk.", ".kyyyyyyyyyk.", ".kyyyyyyyyok.", ".kyyyyyyyook.", "..kkkkkkkkk..", "..kdddddddk..", "...kkkkkkk..."], ["k": ink, "d": RGB("#8a6a4a"), "y": lit ? RGB("#ffe14a") : RGB("#5a4a5c"), "W": lit ? white : RGB("#8a7a8c"), "o": lit ? RGB("#ffb03a") : RGB("#4a3b4c")], 90, 22)
-        person(b, p.me, 56, 104, clock: clock, lean: lit ? 0.12 : 0)
-        person(b, p.them, 136, 104, clock: clock, seed: 2, flip: true, lean: lit ? -0.12 : 0)
+        let fa = person(b, p.me, 56, 104, clock: clock, lean: lit ? 0.12 : 0, free: [1])
+        let fb = person(b, p.them, 136, 104, clock: clock, seed: 2, flip: true, lean: lit ? -0.12 : 0, free: [-1])
         // hands: hovering, then going for it
         if lit {
-            arm(b, p.me, 66, 80, 80, 72 - Int(flash * 2))
-            arm(b, p.them, 126, 80, 116, 76)
+            reach(b, fa, 1, fa.x + 20, fa.y - 4 - Int(flash * 2))
+            reach(b, fb, -1, fb.x - 20, fb.y - 1)
         } else {
             let tw = Int(clock * 11) % 2
-            arm(b, p.me, 64, 81, 69, 89 + tw)
-            arm(b, p.them, 128, 81, 123, 89 + 1 - tw)
+            reach(b, fa, 1, fa.x + 9, fa.y + 8 + tw)
+            reach(b, fb, -1, fb.x - 9, fb.y + 9 - tw)
         }
         if lit { b.sprite(["kkkk", "kyyk", "kyyk", "kyyk", "kkkk", "kyyk", "kkkk"], ["k": ink, "y": RGB("#ffe14a")], 57, 46); b.sprite(["kkkk", "kyyk", "kyyk", "kyyk", "kkkk", "kyyk", "kkkk"], ["k": ink, "y": RGB("#ffe14a")], 131, 43) }
         // a tumbleweed, unbothered
@@ -330,8 +339,8 @@ extension GameScenes {
         poly(b, [(164, 10), (180, 10), (187, 28), (157, 28)], ink)
         poly(b, [(165, 11), (179, 11), (185, 27), (159, 27)], RGB("#ffe6a8"))
         b.rect(160, 25, 25, 2, RGB("#e8b25a"))
-        person(b, p.me, 45, 72, clock: clock, shadow: false)
-        person(b, p.them, 147, 72, clock: clock, seed: 2, flip: true, shadow: false)
+        let fa = person(b, p.me, 50, 72, clock: clock, shadow: false, free: [1])
+        let fb = person(b, p.them, 142, 72, clock: clock, seed: 2, flip: true, shadow: false, free: [-1])
         // the table over their knees
         let f = coffeeTable
         for x in [20, 164] { K.box(b, x, 104, 8, 8, RGB("#6b4226")) }
@@ -348,7 +357,7 @@ extension GameScenes {
         }
         // the cap, off one coaster and on to the other
         let t = (clock / 1.5).truncatingRemainder(dividingBy: 2), k = t < 1 ? t : 2 - t, side = t < 1
-        let v = 0.42 + 0.26 * abs(((clock / 1.5 + 0.35) * 1.3).truncatingRemainder(dividingBy: 2) - 1)
+        let v = 0.24 + 0.36 * abs(((clock / 1.5 + 0.35) * 1.3).truncatingRemainder(dividingBy: 2) - 1)
         let c = f.at(0.32 + 0.36 * k, v)
         for j in 1..<6 {
             let bk = k + (side ? -1 : 1) * Double(j) * 0.05
@@ -356,10 +365,10 @@ extension GameScenes {
         }
         puck(b, c.x, c.y, 5, RGB("#d9475b"), RGB("#ffb0a8"), RGB("#8f2f3c"), tall: 2)
         for (u, mine) in [(0.26 + 0.025 * sin(clock * 4), true), (0.74 - 0.025 * sin(clock * 4), false)] {
-            let q = f.at(u, v), face = mine ? amber : mint
+            // (where they can get to it)
+            let q = f.at(u, 0.2), face = mine ? amber : mint
             puck(b, q.x, q.y, 10, RGB("#d6ad63"), face, RGB("#8a5f2c"), tall: 3)
-            let look = mine ? p.me : p.them, s = mine ? 1 : -1
-            arm(b, look, (mine ? 54 : 138), 50, Int(q.x) - s * 1, Int(q.y) - 3)
+            reach(b, mine ? fa : fb, mine ? 1 : -1, Int(q.x) - 1, Int(q.y) - 3)
         }
         mug(b, 78, 50, RGB("#3f78b8"), clock: clock)
         K.ellipse(b, 116, 61, 11, 3.4, ink)
@@ -524,13 +533,13 @@ extension GameScenes {
         for k in 0..<3 where (Int(clock * 6) + k) % 3 != 0 { let x = [108, 129, 119][k], y = [80, 84, 76][k]; b.rect(x, y, 1, 3, RGB("#fff3c4")); b.rect(x - 1, y + 1, 3, 1, RGB("#fff3c4")) }
         // the two of you, on tiptoe
         let dim = (RGB("#4a3560"), 0.18)
-        person(b, p.them, 40, 104, clock: clock, seed: 2, dim: dim)
-        person(b, p.me, 62, 106 - max(0, bob), clock: clock, lean: 0.06)
-        arm(b, p.me, 72, 82, 80, 80 + bob)
-        let ly = 82 + bob
+        let fb = person(b, p.them, 40, 104, clock: clock, seed: 2, dim: dim, free: [1])
+        let fa = person(b, p.me, 65, 106 - max(0, bob), clock: clock, lean: 0.06, free: [1])
+        reach(b, fa, 1, 80, 86 + bob)
+        let ly = 88 + bob
         b.rect(80, ly - 1, 1, 3, ink)
         b.sprite(["..kkk..", ".kkkkk.", "kyyyyyk", "kyWWyyk", "kyWWyyk", "kyyyyok", "kyyyook", ".kkkkk."], ["k": ink, "y": RGB("#ffe07a"), "W": white, "o": RGB("#ffb03a")], 77, ly + 2)
-        arm(b, p.them, 48, 81, 54, 85)
+        reach(b, fb, 1, fb.x + 13, fb.y + 3)
         // a trail of crumbs
         for k in 0..<5 { b.rect(18 - k * 4 + 4, 107 - k % 2 * 2, 2, 1, RGB("#c08a52")) }
     }
@@ -654,7 +663,7 @@ extension GameScenes {
             }
         }
         person(b, p.me, 24, 109, clock: clock)
-        person(b, p.them, 170, 109, clock: clock, seed: 2, flip: true)
+        let fb = person(b, p.them, 168, 109, clock: clock, seed: 2, flip: true, free: [-1])
         // the glass, over the one it might be
         let gx = 134 + sin(clock * 1.2) * 3, gy = 66 + cos(clock * 1.2) * 2
         for y in Int(gy) - 13...Int(gy) + 13 {
@@ -663,10 +672,10 @@ extension GameScenes {
                 if d < 9.5 { b.set(x, y, white, 38) } else if d < 12.8 { b.set(x, y, d < 10.4 || d > 11.9 ? ink : RGB("#ffc94a")) }
             }
         }
-        line(b, gx + 9, gy + 9, 153, 84, ink, thick: 5)
-        line(b, gx + 9, gy + 9, 153, 84, RGB("#8f5f38"), thick: 3)
+        line(b, gx + 9, gy + 9, 154, 86, ink, thick: 5)
+        line(b, gx + 9, gy + 9, 154, 86, RGB("#8f5f38"), thick: 3)
         for k in 0..<4 { b.rect(Int(gx) - 6 + k, Int(gy) - 4 - k, 2, 1, white, 210) }
-        arm(b, p.them, 162, 86, 154, 85)
+        reach(b, fb, -1, 153, 85)
         bubble(b, 30, 62, 20, 15, tail: 34)
         b.sprite([".kkk.", "k...k", "...k.", "..k..", ".....", "..k.."], ["k": RGB("#8f3b2a")], 38, 66)
     }
@@ -729,13 +738,13 @@ extension GameScenes {
         }
         // the same thing, at the same time
         let up = beat % 2 == 0, h = up ? 3 : 0
-        person(b, p.me, 72, 104 - h, clock: clock)
-        person(b, p.them, 120, 104 - h, clock: clock, seed: 2, flip: true)
-        arm(b, p.me, 81, 80 - h, 92, up ? 66 : 80)
-        arm(b, p.them, 111, 80 - h, 100, up ? 66 : 80)
-        arm(b, p.me, 63, 80 - h, up ? 53 : 57, up ? 66 : 88)
-        arm(b, p.them, 129, 80 - h, up ? 139 : 135, up ? 66 : 88)
-        if up { for k in 0..<6 { let a = Double(k) / 6 * 6.283; b.rect(96 + Int(cos(a) * 7), 63 + Int(sin(a) * 6), 2, 2, RGB("#ffe14a")) } }
+        let fa = person(b, p.me, 83, 104 - h, clock: clock, free: [-1, 1])
+        let fb = person(b, p.them, 109, 104 - h, clock: clock, seed: 2, flip: true, free: [-1, 1])
+        reach(b, fa, 1, up ? 94 : 93, fa.y + (up ? -9 : 7))
+        reach(b, fb, -1, up ? 97 : 98, fb.y + (up ? -9 : 7))
+        reach(b, fa, -1, fa.x - (up ? 11 : 9), fa.y + (up ? -10 : 7))
+        reach(b, fb, 1, fb.x + (up ? 11 : 9), fb.y + (up ? -10 : 7))
+        if up { for k in 0..<6 { let a = Double(k) / 6 * 6.283; b.rect(95 + Int(cos(a) * 7), fa.y - 11 + Int(sin(a) * 6), 2, 2, RGB("#ffe14a")) } }
         // paper hearts, falling
         for k in 0..<7 {
             let q = Double(k), t = (clock * 0.2 + hash(q * 2.7)).truncatingRemainder(dividingBy: 1), x = 34 + Int(hash(q * 5.9) * 122 + 5 * sin(clock * 2 + q)), y = Int(44 + t * 58)
@@ -815,16 +824,16 @@ extension GameScenes {
             b.rect(x + 3, y + 2, 1, 2, ink)
         }
         // the two of you, by candlelight
-        person(b, p.me, 50, 107, clock: clock, dim: (RGB("#3a2a44"), 0.12))
-        person(b, p.them, 146, 107, clock: clock, seed: 2, flip: true, dim: (RGB("#3a2a44"), 0.12))
+        let fa = person(b, p.me, 47, 107, clock: clock, dim: (RGB("#3a2a44"), 0.12), free: [-1])
+        let fb = person(b, p.them, 144, 107, clock: clock, seed: 2, flip: true, dim: (RGB("#3a2a44"), 0.12), free: [-1])
         glow(b, 34, 78, 34, RGB("#ffc86a"), 130 * flick)
-        arm(b, p.me, 42, 83, 35, 86)
+        reach(b, fa, -1, 34, 89)
         K.box(b, 32, 78, 5, 8, cream)
         K.box(b, 30, 86, 9, 3, RGB("#c9a24e"))
         K.flames(b, x: 32, y: 77, w: 5, h: 8 * flick, clock: clock, seed: 3)
         // the key they've found
-        let ky = 70 + Int((sin(clock * 2) * 1.5).rounded())
-        arm(b, p.them, 138, 83, 131, ky + 6)
+        let ky = 73 + Int((sin(clock * 2) * 1.5).rounded())
+        reach(b, fb, -1, 130, ky + 9)
         glow(b, 128, ky, 13, RGB("#fff0b0"), 170)
         b.sprite([".kkkk......", "kyyyyk.....", "kyk.kkkkkkk", "kyk.kyyyyyk", "kyyyykkykyk", ".kkkk.k.k.k"], ["k": ink, "y": RGB("#ffd84a")], 121, ky - 2)
         // dust in the light

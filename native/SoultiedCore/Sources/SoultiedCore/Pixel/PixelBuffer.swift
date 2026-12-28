@@ -75,6 +75,12 @@ public class PixelBuffer {
         for i in data.indices { data[i] = 0 }
     }
 
+    /// nothing there after all
+    public func clear(_ x: Int, _ y: Int) {
+        if x < 0 || y < 0 || x >= w || y >= h { return }
+        for k in 0..<4 { data[(y * w + x) * 4 + k] = 0 }
+    }
+
     @inline(__always)
     public func set(_ x: Int, _ y: Int, _ c: RGB, _ alpha: Double = 255) {
         if x < 0 || y < 0 || x >= w || y >= h { return }

@@ -32,8 +32,8 @@ extension GameScenes {
     }
 
     static func fireflies(_ b: PixelBuffer, _ p: Two, _ clock: Double) {
-        person(b, p.me, 45, 101, clock: clock)
-        person(b, p.them, 147, 101, clock: clock, seed: 2, flip: true)
+        let fa = person(b, p.me, 45, 101, clock: clock, free: [1])
+        let fb = person(b, p.them, 147, 101, clock: clock, seed: 2, flip: true, free: [-1])
         // the jar: glass, five across and five up
         let jx = 65, jy = 25, jw = 62, jh = 74
         glow(b, 96, 62, 56, RGB("#ffe08a"), 80)
@@ -68,10 +68,10 @@ extension GameScenes {
         let fx = jx + 5 + 22
         glow(b, fx + 3, fy + 3, 15, amber, 170)
         b.sprite(fly, pal(true), fx, fy)
-        arm(b, p.me, 53, 77, 63, 62)
-        arm(b, p.them, 139, 77, 129, 64)
-        glow(b, 127, 57, 12, mint, 170)
-        b.sprite(fly, pal(false), 124, 54)
+        reach(b, fa, 1, 56, fa.y - 9)
+        let hold = reach(b, fb, -1, 135, fb.y - 8)
+        glow(b, hold.x, hold.y - 5, 12, mint, 170)
+        b.sprite(fly, pal(false), hold.x - 3, hold.y - 8)
         // the ones nobody's caught
         for k in 0..<9 {
             let q = Double(k), x = Int(hash(q * 3.3) * 180 + 6 + 7 * sin(clock * 0.7 + q)), y = Int(24 + hash(q * 8.1 + 2) * 62 + 5 * cos(clock * 0.9 + q * 2))
@@ -145,8 +145,8 @@ extension GameScenes {
             let y = 54 + k * 3, x = (Int(hash(Double(k) * 4.7) * 200) + Int(clock * (3 + Double(k % 3)))) % 210 - 10
             b.rect(x, y, 5 + k / 2, 1, RGB("#cfe6ee"), 90)
         }
-        person(b, p.me, 20, 101, clock: clock)
-        person(b, p.them, 172, 101, clock: clock, seed: 2, flip: true)
+        let fa = person(b, p.me, 20, 101, clock: clock, free: [1])
+        let fb = person(b, p.them, 172, 101, clock: clock, seed: 2, flip: true, free: [-1])
         let r = sin(clock * 1.6), q = sin(clock * 1.6 + 2)
         paperBoat(b, 132, 64 + r * 0.6, 12, false, tilt: 0.05 * r)
         paperBoat(b, 78, 61 + q * 0.6, 10, true, tilt: 0.05 * q)
@@ -166,8 +166,8 @@ extension GameScenes {
             b.rect(97 + k * 3, 80 - Int(h), 2, Int(h), k % 2 == 0 ? white : RGB("#cfeaf5"), 235)
             b.rect(97 + k * 5, 78 - Int(h * 1.2), 2, 2, white, 235)
         }
-        arm(b, p.me, 28, 77, 37, 71)
-        arm(b, p.them, 164, 77, 155, 71)
+        reach(b, fa, 1, fa.x + 16, fa.y - 3)
+        reach(b, fb, -1, fb.x - 16, fb.y - 3)
     }
 
     /* ---------- Noughts & Hearts: a board in the garden, at teatime ---------- */
@@ -224,13 +224,13 @@ extension GameScenes {
         for k in 0..<22 where (k + Int(clock * 6)) % 4 < 2 {
             for (x, y) in [(110 + k, 59), (110 + k, 80), (110, 59 + k), (131, 59 + k)] { b.set(x, y, RGB("#e8604f"), 130 + 120 * on) }
         }
-        person(b, p.me, 30, 105, clock: clock)
-        person(b, p.them, 161, 105, clock: clock, seed: 2, flip: true)
-        arm(b, p.them, 153, 81, 149, 71)
-        b.sprite(ringRows, ringPal, 143, 56)
+        let fa = person(b, p.me, 28, 105, clock: clock, free: [1])
+        let fb = person(b, p.them, 164, 105, clock: clock, seed: 2, flip: true, free: [-1])
+        let ring = reach(b, fb, -1, 151, fb.y - 8)
+        b.sprite(ringRows, ringPal, ring.x - 6, ring.y - 12)
         let bob = Int((sin(clock * 3) * 1.5).rounded())
-        arm(b, p.me, 38, 81, 43, 69 + bob)
-        b.sprite(heartRows, heartPal, 37, 55 + bob)
+        let heart = reach(b, fa, 1, 40, fa.y - 8 + bob)
+        b.sprite(heartRows, heartPal, heart.x - 5, heart.y - 11)
         // leaves coming down
         for k in 0..<6 {
             let q = Double(k), t = (clock * 0.16 + hash(q * 3.1)).truncatingRemainder(dividingBy: 1)
@@ -315,8 +315,8 @@ extension GameScenes {
         // you, with the piece that closes the last one
         let bob = 2 + 2 * abs(sin(clock * 2.6))
         picket(b, 0, 3, 1, 3, lift: 13 + bob)
-        person(b, p.me, 13, 109, clock: clock)
-        arm(b, p.me, 21, 86, 29, 89 - Int(bob))
+        let f = person(b, p.me, 14, 109, clock: clock, free: [1])
+        reach(b, f, 1, 29, 93 - Int(bob))
         // butterflies
         for k in 0..<3 {
             let q = Double(k) * 2.1, x = Int(60 + Double(k) * 34 + 16 * sin(clock * 0.8 + q)), y = Int(44 + 9 * sin(clock * 1.3 + q * 2)), open = Int(clock * 8 + q * 3) % 2 == 0
@@ -399,12 +399,13 @@ extension GameScenes {
         }
         glow(b, 96, 76, 40, amber, 60)
         let dim = (RGB("#1d3a5c"), 0.16)
-        person(b, p.me, 81, 105, clock: clock, dim: dim)
-        person(b, p.them, 111, 105, clock: clock, seed: 2, flip: true, dim: dim)
+        let fa = person(b, p.me, 81, 105, clock: clock, dim: dim, free: [1])
+        let fb = person(b, p.them, 111, 105, clock: clock, seed: 2, flip: true, dim: dim, free: [-1])
         let up = Int((sin(clock * 1.4) * 1.5).rounded())
-        arm(b, p.me, 88, 80, 92, 69 + up, dim: dim)
-        arm(b, p.them, 104, 80, 100, 69 + up, dim: dim)
-        paperLantern(b, 96, 57 + up, 7, true)
+        // (letting it go: it's just over their fingertips)
+        reach(b, fa, 1, 91, fa.y - 10 + up)
+        reach(b, fb, -1, 100, fa.y - 10 + up)
+        paperLantern(b, 96, 65 + up, 7, true)
     }
 
     /* ---------- Ludo: up on the roof, as the lights come on ---------- */
@@ -492,8 +493,8 @@ extension GameScenes {
         poly(b, [(kx, ky - 6), (kx + 5, ky), (kx, ky + 7), (kx - 5, ky)], RGB("#d9475b"))
         poly(b, [(kx, ky - 6), (kx + 5, ky), (kx, ky)], RGB("#ffc94a"))
         for k in 0..<7 { b.rect(Int(kx + sin(clock * 3 + Double(k)) * 1.6), Int(ky) + 8 + k * 2, 1, 2, RGB("#fbf3e2")) }
-        person(b, p.me, 29, 95, clock: clock)
-        person(b, p.them, 164, 95, clock: clock, seed: 2, flip: true)
+        let fa = person(b, p.me, 29, 95, clock: clock, free: [1])
+        let fb = person(b, p.them, 164, 95, clock: clock, seed: 2, flip: true, free: [-1])
         // the tokens: one of yours on its way round
         let f = roofBoard
         func at(_ i: Double, _ j: Double) -> (Double, Double) { let q = f.at((i + 0.5) / 15, (j + 0.5) / 15); return (q.x, q.y) }
@@ -509,8 +510,8 @@ extension GameScenes {
         let dx = 118, dy = 47 - Int(up)
         K.ellipse(b, dx + 1, 64, 11, 3, black, 80)
         die(b, dx, dy, t < 0.6 ? Int(clock * 12) % 6 : 5)
-        arm(b, p.me, 37, 71, 46, 74)
-        arm(b, p.them, 156, 71, 146, 66)
+        reach(b, fa, 1, fa.x + 16, fa.y + 2)
+        reach(b, fb, -1, fb.x - 16, fb.y - 4)
     }
 
     /// a big die on its corner: its top, and the two sides you see
@@ -693,8 +694,8 @@ extension GameScenes {
 
     static func carrom(_ b: PixelBuffer, _ p: Two, _ clock: Double) {
         let sway = sin(clock * 1.1) * 3
-        person(b, p.me, 22, 96, clock: clock)
-        person(b, p.them, 170, 96, clock: clock, seed: 2, flip: true)
+        let fa = person(b, p.me, 22, 96, clock: clock, free: [1])
+        let fb = person(b, p.them, 170, 96, clock: clock, seed: 2, flip: true, free: [-1])
         // the bulb over the board
         line(b, 96, 0, 96 + sway, 17, ink)
         poly(b, [(92 + sway, 16), (100 + sway, 16), (107 + sway, 24), (85 + sway, 24)], ink)
@@ -721,8 +722,8 @@ extension GameScenes {
         let s0 = f.at(0.42, 0.83), s1 = f.at(0.68, 0.7), sx = s0.x + (s1.x - s0.x) * hit, sy = s0.y + (s1.y - s0.y) * hit
         if t < 0.65 { for k in 1..<8 { b.rect(Int(s0.x + (s1.x - s0.x) * Double(k) / 8), Int(s0.y + (s1.y - s0.y) * Double(k) / 8), 2, 1, RGB("#c4584a")) } }
         puck(b, sx, sy, 6, RGB("#ffe08a"), RGB("#e05a4a"), RGB("#b8842f"), tall: 2)
-        arm(b, p.me, 30, 72, 42, 80)
-        arm(b, p.them, 162, 72, 154, 74)
+        reach(b, fa, 1, fa.x + 15, fa.y + 5)
+        reach(b, fb, -1, fb.x - 15, fb.y + 3)
         // chai
         for (x, y) in [(5, 97), (178, 99)] {
             K.ellipse(b, x + 5, y + 11, 8, 2, black, 70)

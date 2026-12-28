@@ -20,6 +20,8 @@ Vedanth: some games were made long ago; make them more fun (design, levels, diff
   - Meet Me Halfway: trains (lane kind `T`), levels 9 to 12 (two at night), stars (kept in meta/bests `halfway`), a level picker. `old` in the state when an app without trains is playing: it stops at eight.
 - Guess Which: ready-made questions, bigger cards. Midnight Snack: each house its own night, cookies you can just see. Moving In and Snack: the hint line is under the board. Doodle: 83 more words.
 - **Android**: a drawn border took every tap meant for what's under it (`Shapes.swift`, `ShapeNode.hit`), so Chess, Ludo and the boards couldn't be tapped. Fixed: only the line itself does.
+- **Arms** (Vedanth: "the hand floats away from the character"): a figure's own arm comes off (`person(free:)`) and `reach` draws it back jointed at the shoulder and elbow, never longer than an arm. It replaced loose bars laid over the figure in every poster and scene. `testArmsAreJoinedOn` fails if any arm's in a separate piece, for 62 outfits. Anything held goes where `reach` says the hand is.
+- **Android's pretend phone dies as the Play tab opens** (two runs of two since the posters; fine seven times before). Not understood yet: the walk now notes each death (`deaths.txt`, `logcat.txt`), restarts it and carries on.
 - The reels already made for these games are scrapped (Vedanth): new ones once this is out. See his recipe in the playbook: hook, build-up, payoff, several camera angles.
 
 ## 28 Dec 2026: a scene for every game (for the next version, not in 2.2)

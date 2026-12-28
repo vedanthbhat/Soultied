@@ -112,7 +112,8 @@ public final class TugStage: GameStageBase {
         shown += (s.pos - shown) * 0.22
         let heave = s.call == "heave" ? sin(clock * 30) * 1.2 : 0
         let off = Int((-shown * 30 + heave).rounded())
-        let y = g - 18
+        // (at the height of their shoulders)
+        let y = g - 11
         let lost = s.end == -1, won = s.end == 1
         let fell = min(1, s.endAge / 0.35)
         // the rope
@@ -146,16 +147,15 @@ public final class TugStage: GameStageBase {
             }
             if up {
                 let h = Int(abs(sin(clock * 6 + seed)) * 7)
-                G.person(b, look, x, g + 6 - h, clock: clock, seed: seed, flip: dir < 0)
-                G.arm(b, look, x - 8, g - 18 - h, x - 15, g - 31 - h)
-                G.arm(b, look, x + 8, g - 18 - h, x + 15, g - 31 - h)
+                let f = G.person(b, look, x, g + 6 - h, clock: clock, seed: seed, flip: dir < 0, free: [-1, 1])
+                for s in [-1, 1] { G.reach(b, f, s, f.x + s * 11, f.y - 10) }
                 return
             }
             let pull = max(0, 1 - tapped / 0.16), lean = -(0.26 + 0.1 * pull + (s.call == "heave" ? 0.08 : 0)) * Double(dir)
-            G.person(b, look, x, g + 6, clock: clock, seed: seed, flip: dir < 0, lean: lean)
-            let sh = x + Int(-lean * -22)
-            G.arm(b, look, sh + dir * 4, g - 14, x + dir * 14, y + 1)
-            G.arm(b, look, sh, g - 13, x + dir * 6, y + 1)
+            // (both hands on the rope, one past the other)
+            let f = G.person(b, look, x, g + 6, clock: clock, seed: seed, flip: dir < 0, lean: lean, free: [-1, 1])
+            G.reach(b, f, -dir, f.x + dir * 6, y)
+            G.reach(b, f, dir, f.x + dir * 14, y)
         }
         // (whoever's won comes back out from the edge to enjoy it)
         let back = 1 - min(1, s.endAge / 0.8)
@@ -287,15 +287,16 @@ public final class DrawStage: GameStageBase {
         let feet = g + 44
         func duellist(_ look: AvatarConfig, _ x: Int, _ dir: Int, _ went: Bool, _ outcome: Int?, _ seed: Double) {
             let hop = outcome == 1 ? Int(abs(sin(clock * 7)) * 6) : 0, slump = outcome == -1 ? min(1, s.age / 0.3) : 0
-            G.person(b, look, x, feet - hop, clock: clock, seed: seed, flip: dir < 0, lean: went ? 0.13 * Double(dir) : -0.16 * slump * Double(dir))
+            let f = G.person(b, look, x, feet - hop, clock: clock, seed: seed, flip: dir < 0, lean: went ? 0.13 * Double(dir) : -0.16 * slump * Double(dir), free: outcome == -1 ? [] : [dir])
             if outcome == 1 {
-                G.arm(b, look, x + dir * 9, feet - 24 - hop, x + dir * 15, feet - 39 - hop)
-                G.star(b, x + dir * 15, feet - 45 - hop)
+                let h = G.reach(b, f, dir, f.x + dir * 10, f.y - 12)
+                G.star(b, h.x + 1, h.y - 6)
             } else if outcome == -1 {
                 for k in 0..<3 { let a = clock * 5 + Double(k) * 2.1; b.rect(x + Int(cos(a) * 11), feet - 49 + Int(sin(a) * 3), 2, 2, RGB("#ffe14a")) }
-            } else if went { G.arm(b, look, x + dir * 10, feet - 24, x + dir * 24, feet - 31) } else {
+            } else if went { G.reach(b, f, dir, f.x + dir * 20, f.y - 3) } else {
                 let tw = s.lamp == .dark ? Int(clock * 11 + seed) % 2 : 0
-                G.arm(b, look, x + dir * 8, feet - 23, x + dir * 13, feet - 15 + tw)
+                // (by their side, ready)
+                G.reach(b, f, dir, f.x + dir * 9, f.y + 8 + tw)
             }
         }
         duellist(me, 44, 1, s.mine, s.won, 0)
@@ -410,11 +411,8 @@ public final class HandsStage: GameStageBase {
         let feet = Int(Double(H) * 0.6)
         func fan(_ look: AvatarConfig, _ x: Int, _ dir: Int, _ r: Int, _ seed: Double) {
             let up = s.shown && s.age > 0.5 && r == 1, h = up ? Int(abs(sin(clock * 7)) * 6) : 0
-            G.person(b, look, x, feet - h, clock: clock, seed: seed, flip: dir < 0, lean: s.shown && s.age > 0.5 && r == -1 ? -0.14 * Double(dir) : 0)
-            if up {
-                G.arm(b, look, x - 8, feet - 24 - h, x - 14, feet - 38 - h)
-                G.arm(b, look, x + 8, feet - 24 - h, x + 14, feet - 38 - h)
-            }
+            let f = G.person(b, look, x, feet - h, clock: clock, seed: seed, flip: dir < 0, lean: s.shown && s.age > 0.5 && r == -1 ? -0.14 * Double(dir) : 0, free: up ? [-1, 1] : [])
+            if up { for s in [-1, 1] { G.reach(b, f, s, f.x + s * 11, f.y - 10) } }
         }
         fan(me, 34, 1, s.won, 0)
         fan(them, 162, -1, -s.won, 2)
@@ -511,15 +509,17 @@ public final class CopyStage: GameStageBase {
             case .hug: gap = 24 - 15 * k
             case .kiss: gap = 24 - 12 * k; leanA = 0.12 * k; leanB = -0.12 * k
             case .forehead: gap = 24 - 12 * k; leanA = 0.16 * k
-            case .highfive: gap = 24 - 7 * k; hop = 7 * k
-            case .hands: gap = 24 - 6 * k
-            case .boop: gap = 24 - 6 * k; leanB = 0.1 * k
+            case .highfive: gap = 24 - 12 * k; hop = 7 * k
+            case .hands: gap = 24 - 11 * k
+            case .boop: gap = 24 - 13 * k; leanB = s.by == 1 ? 0.1 * k : 0; leanA = s.by == 1 ? 0 : -0.1 * k
             }
         }
         if on && !s.ok { gap = 24; hop = 0; leanA = 0; leanB = 0 }
         let ax = 98 - Int(gap.rounded()), bx = 98 + Int(gap.rounded()), y = feet - Int(hop)
-        G.person(b, them, bx, y, clock: clock, seed: 2, flip: true, lean: leanB)
-        G.person(b, me, ax, y, clock: clock, lean: leanA)
+        // (who's using an arm for it)
+        let good = on && s.ok, both = good && (kind == .hug || kind == .highfive || kind == .hands)
+        let fb = G.person(b, them, bx, y, clock: clock, seed: 2, flip: true, lean: leanB, free: both || (good && kind == .boop && s.by == -1) ? [-1] : [])
+        let fa = G.person(b, me, ax, y, clock: clock, lean: leanA, free: both || (good && kind == .boop && s.by == 1) ? [1] : [])
         guard on, let kind else {
             if s.turn == 1 { b.sprite(["kkkkkkk", "kyyyyyk", ".kyyyk.", "..kyk..", "...k..."], ["k": G.ink, "y": G.amber], ax - 3, y - 54 + Int(sin(clock * 5) * 1.5)) } else { b.sprite(["kkkkkkk", "kyyyyyk", ".kyyyk.", "..kyk..", "...k..."], ["k": G.ink, "y": G.mint], bx - 3, y - 54 + Int(sin(clock * 5) * 1.5)) }
             return
@@ -533,19 +533,20 @@ public final class CopyStage: GameStageBase {
         }
         switch kind {
         case .hug:
-            G.arm(b, me, ax + 7, y - 22, bx + 4, y - 20)
-            G.arm(b, them, bx - 7, y - 24, ax - 3, y - 23)
+            // round each other's backs
+            G.reach(b, fa, 1, fb.x + 3, fb.y + 3)
+            G.reach(b, fb, -1, fa.x - 3, fa.y)
         case .kiss: b.sprite(G.smallHeart, G.smallPal, 95, y - 40 - Int(s.age * 22))
         case .forehead: b.sprite(G.smallHeart, G.smallPal, 97, y - 48 - Int(s.age * 18))
         case .highfive:
-            G.arm(b, me, ax + 8, y - 24, 95, y - 36)
-            G.arm(b, them, bx - 8, y - 24, 101, y - 36)
-            for q in 0..<6 { let a = Double(q) / 6 * 6.283, r = 4 + s.age * 16; b.rect(98 + Int(cos(a) * r), y - 38 + Int(sin(a) * r), 2, 2, RGB("#ffe14a")) }
+            G.reach(b, fa, 1, 96, fa.y - 9)
+            G.reach(b, fb, -1, 99, fb.y - 9)
+            for q in 0..<6 { let a = Double(q) / 6 * 6.283, r = 4 + s.age * 16; b.rect(98 + Int(cos(a) * r), fa.y - 9 + Int(sin(a) * r), 2, 2, RGB("#ffe14a")) }
         case .hands:
-            G.arm(b, me, ax + 8, y - 22, 97, y - 15)
-            G.arm(b, them, bx - 8, y - 22, 100, y - 15)
+            G.reach(b, fa, 1, 97, fa.y + 7)
+            G.reach(b, fb, -1, 98, fb.y + 7)
         case .boop:
-            if s.by == 1 { G.arm(b, me, ax + 8, y - 24, bx - 8, y - 31) } else { G.arm(b, them, bx - 8, y - 24, ax + 8, y - 31) }
+            if s.by == 1 { G.reach(b, fa, 1, fb.x - 5, fb.y - 7) } else { G.reach(b, fb, -1, fa.x + 5, fa.y - 7) }
             b.rect(s.by == 1 ? bx - 6 : ax + 5, y - 38, 1, 4, G.white)
             b.rect((s.by == 1 ? bx - 6 : ax + 5) + 3, y - 37, 1, 3, G.white)
         }
