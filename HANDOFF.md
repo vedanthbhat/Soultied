@@ -61,8 +61,9 @@ Android as they are, on a small SwiftUI of our own.
   `tools/look.py <folder>`.
 - `[android]` in a commit message builds it on GitHub (`android.yml`): the app for a phone is kept with the run, and
   pictures from a pretend phone go to the `android-check` branch.
-- **To sign in** it needs Android added to the Firebase project (package `app.soultied.android`, the signing key's
-  SHA-1), then `android/firebase-android.json` with `appId`, `apiKey` and `webClientId`.
+- **To sign in.** Android is in the Firebase project (`android/firebase-android.json`, 28 Dec). Still missing: a signing
+  key in the repo's secrets (`ANDROID_KEYSTORE`, base64, alias `soultied`, and `ANDROID_KEYSTORE_PASSWORD`), with its SHA-1
+  and SHA-256 added in Firebase, and later the ones Google Play signs with. Without a key the build still works, minus sign-in.
 - New SwiftUI in an iPhone screen may need adding to our SwiftUI: the Android build says what's missing.
 - **Speed.** A frame is worked out in Swift (`Pace` in `Core.swift` times it) and drawn in Kotlin (`Look.kt`). A view whose
   stored values are the very same bytes, in the same environment, isn't looked at again (`Fields.same`), and nothing out of

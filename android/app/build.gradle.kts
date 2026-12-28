@@ -19,7 +19,8 @@ android {
         applicationId = "app.soultied.android"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
+        // (every upload to Google Play needs a higher number: the GitHub run's)
+        versionCode = System.getenv("SOULTIED_BUILD")?.toIntOrNull() ?: 1
         versionName = "2.2"
         resValue("string", "fb_key", droid["apiKey"] ?: web["apiKey"]!!)
         resValue("string", "fb_project", web["projectId"]!!)
@@ -31,8 +32,17 @@ android {
     // (one file for real phones, one for the pretend one)
     splits { abi { isEnable = true; reset(); include(*(System.getenv("SOULTIED_ABIS") ?: "arm64-v8a,x86_64").split(",").toTypedArray()); isUniversalApk = false } }
     buildFeatures { resValues = true }
+    // The app's own signing key, from the repo's secrets (ANDROID_KEYSTORE, ANDROID_KEYSTORE_PASSWORD): Google and Apple
+    // sign-in only answer an app signed with a key Firebase knows. Without it, a throwaway one: everything but sign-in.
+    val key = System.getenv("SOULTIED_KEYSTORE")?.let { File(it) }?.takeIf { it.exists() }
+    if (key != null) signingConfigs.create("soultied") {
+        storeFile = key
+        storePassword = System.getenv("SOULTIED_KEYSTORE_PASSWORD")
+        keyAlias = "soultied"
+        keyPassword = System.getenv("SOULTIED_KEYSTORE_PASSWORD")
+    }
     buildTypes {
-        release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("debug") }
+        release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName(if (key != null) "soultied" else "debug") }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlin { jvmToolchain(21); compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
