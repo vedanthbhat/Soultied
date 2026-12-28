@@ -506,11 +506,11 @@ public final class CopyStage: GameStageBase {
         var gap = 24.0, hop = 0.0, leanA = 0.0, leanB = 0.0
         if on, let kind {
             switch kind {
-            case .hug: gap = 24 - 15 * k
+            case .hug: gap = 24 - 17 * k; leanA = 0.06 * k; leanB = -0.06 * k
             case .kiss: gap = 24 - 12 * k; leanA = 0.12 * k; leanB = -0.12 * k
             case .forehead: gap = 24 - 12 * k; leanA = 0.16 * k
             case .highfive: gap = 24 - 12 * k; hop = 7 * k
-            case .hands: gap = 24 - 11 * k
+            case .hands: gap = 24 - 11.5 * k
             case .boop: gap = 24 - 13 * k; leanB = s.by == 1 ? 0.1 * k : 0; leanA = s.by == 1 ? 0 : -0.1 * k
             }
         }
@@ -533,9 +533,14 @@ public final class CopyStage: GameStageBase {
         }
         switch kind {
         case .hug:
-            // round each other's backs
-            G.reach(b, fa, 1, fb.x + 3, fb.y + 3)
-            G.reach(b, fb, -1, fa.x - 3, fa.y)
+            // their arm round your back; yours goes behind them, and only the hand comes out the other side
+            if k > 0.75 {
+                G.hand(b, me, fb.x + 3, fb.y + 3)
+                G.reach(b, fb, -1, fa.x - 5, fa.y + 1, long: 14)
+            } else {
+                G.reach(b, fb, -1, fa.x, fa.y + 1)
+                G.reach(b, fa, 1, fb.x, fb.y + 1)
+            }
         case .kiss: b.sprite(G.smallHeart, G.smallPal, 95, y - 40 - Int(s.age * 22))
         case .forehead: b.sprite(G.smallHeart, G.smallPal, 97, y - 48 - Int(s.age * 18))
         case .highfive:
@@ -543,8 +548,10 @@ public final class CopyStage: GameStageBase {
             G.reach(b, fb, -1, 99, fb.y - 9)
             for q in 0..<6 { let a = Double(q) / 6 * 6.283, r = 4 + s.age * 16; b.rect(98 + Int(cos(a) * r), fa.y - 9 + Int(sin(a) * r), 2, 2, RGB("#ffe14a")) }
         case .hands:
-            G.reach(b, fa, 1, 97, fa.y + 7)
-            G.reach(b, fb, -1, 98, fb.y + 7)
+            // (arms down and straight: held out in front they sagged like a rope)
+            let low = max(fa.y, fb.y) + 10
+            let p = G.reach(b, fa, 1, 96, low), q = G.reach(b, fb, -1, 98, low)
+            if k > 0.7 { G.clasp(b, me, them, (p.x + q.x) / 2, (p.y + q.y) / 2) }
         case .boop:
             if s.by == 1 { G.reach(b, fa, 1, fb.x - 5, fb.y - 7) } else { G.reach(b, fb, -1, fa.x + 5, fa.y - 7) }
             b.rect(s.by == 1 ? bx - 6 : ax + 5, y - 38, 1, 4, G.white)

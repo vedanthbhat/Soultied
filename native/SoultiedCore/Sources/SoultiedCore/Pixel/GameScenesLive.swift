@@ -339,8 +339,9 @@ extension GameScenes {
         poly(b, [(164, 10), (180, 10), (187, 28), (157, 28)], ink)
         poly(b, [(165, 11), (179, 11), (185, 27), (159, 27)], RGB("#ffe6a8"))
         b.rect(160, 25, 25, 2, RGB("#e8b25a"))
-        let fa = person(b, p.me, 50, 72, clock: clock, shadow: false, free: [1])
-        let fb = person(b, p.them, 142, 72, clock: clock, seed: 2, flip: true, shadow: false, free: [-1])
+        // (sat up, so their shoulders and chests show over the table: lower down, the arm came out of nowhere)
+        let fa = person(b, p.me, 52, 67, clock: clock, shadow: false, free: [-1, 1])
+        let fb = person(b, p.them, 140, 67, clock: clock, seed: 2, flip: true, shadow: false, free: [-1, 1])
         // the table over their knees
         let f = coffeeTable
         for x in [20, 164] { K.box(b, x, 104, 8, 8, RGB("#6b4226")) }
@@ -366,9 +367,11 @@ extension GameScenes {
         puck(b, c.x, c.y, 5, RGB("#d9475b"), RGB("#ffb0a8"), RGB("#8f2f3c"), tall: 2)
         for (u, mine) in [(0.26 + 0.025 * sin(clock * 4), true), (0.74 - 0.025 * sin(clock * 4), false)] {
             // (where they can get to it)
-            let q = f.at(u, 0.2), face = mine ? amber : mint
-            puck(b, q.x, q.y, 10, RGB("#d6ad63"), face, RGB("#8a5f2c"), tall: 3)
-            reach(b, mine ? fa : fb, mine ? 1 : -1, Int(q.x) - 1, Int(q.y) - 3)
+            let q = f.at(u, 0.16), face = mine ? amber : mint, who = mine ? fa : fb, side = mine ? 1 : -1
+            puck(b, q.x, q.y, 9, RGB("#d6ad63"), face, RGB("#8a5f2c"), tall: 3)
+            reach(b, who, side, Int(q.x) - 1, Int(q.y) - 3, long: 14)
+            // the other hand on the table's edge
+            reach(b, who, -side, who.x - side * 8 - 1, Int(f.y0) - 1)
         }
         mug(b, 78, 50, RGB("#3f78b8"), clock: clock)
         K.ellipse(b, 116, 61, 11, 3.4, ink)

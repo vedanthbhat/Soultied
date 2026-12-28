@@ -72,7 +72,7 @@ object Look {
         private var w = IntArray(0)
         private var p = 0
         private var n = 0
-        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val block = Paint()
         private val pic = Paint()
         private val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { fontFeatureSettings = OFF }
@@ -120,9 +120,25 @@ object Look {
             fill.color = faint(Color.BLACK); val from = p; val g = if (k == 1) 4 else 3; val c = w[p + g]; p = from + g + 1 + c * 2
             fill.shader = shades.getOrPut(hash(from - 1, p)) {
                 val m = maxOf(c, 2); val cs = IntArray(m) { i -> if (c == 0) 0 else w[from + g + 1 + minOf(i, c - 1) * 2] }; val ls = FloatArray(m) { i -> if (c < 2) i.toFloat() else fl(from + g + 2 + i * 2) }
-                if (k == 1) LinearGradient(fl(from), fl(from + 1), fl(from + 2), fl(from + 3), cs, ls, Shader.TileMode.CLAMP) else RadialGradient(fl(from), fl(from + 1), maxOf(.1f, fl(from + 2)), cs, ls, Shader.TileMode.CLAMP)
+                if (k == 1 && c > 2) ramp(fl(from), fl(from + 1), fl(from + 2), fl(from + 3), cs, ls) else if (k == 1) LinearGradient(fl(from), fl(from + 1), fl(from + 2), fl(from + 3), cs, ls, Shader.TileMode.CLAMP) else RadialGradient(fl(from), fl(from + 1), maxOf(.1f, fl(from + 2)), cs, ls, Shader.TileMode.CLAMP)
             }
             return fill
+        }
+        /** A wash through more than two colours, as a strip of 256 of them laid along its line. (Android's own LinearGradient with three stops
+         *  that end before 1 crashed the pretend phone's graphics driver every time: 28 Dec, the fade over the big card on Play.) */
+        private fun ramp(x0: Float, y0: Float, x1: Float, y1: Float, cs: IntArray, ls: FloatArray): Shader {
+            val m = Bitmap.createBitmap(256, 1, Bitmap.Config.ARGB_8888); val row = IntArray(256); var j = 0
+            for (i in 0..255) {
+                val t = i / 255f; while (j < cs.size - 2 && t > ls[j + 1]) j++
+                val q = ((t - ls[j]) / maxOf(1e-4f, ls[j + 1] - ls[j])).coerceIn(0f, 1f); val a = cs[j]; val b = cs[j + 1]
+                fun part(s: Int) = (((a ushr s) and 255) + (((b ushr s) and 255) - ((a ushr s) and 255)) * q + .5f).toInt() shl s
+                row[i] = part(24) or part(16) or part(8) or part(0)
+            }
+            m.setPixels(row, 0, 256, 0, 0, 256, 1)
+            val dx = x1 - x0; val dy = y1 - y0; val long = maxOf(.1f, kotlin.math.hypot(dx, dy))
+            return android.graphics.BitmapShader(m, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                setLocalMatrix(Matrix().apply { setScale(long / 256f, 1f); postRotate(Math.toDegrees(kotlin.math.atan2(dy, dx).toDouble()).toFloat()); postTranslate(x0, y0) })
+            }
         }
         private val dyes = HashMap<Int, ColorFilter>()
         private fun dye(k: Int): ColorFilter { if (dyes.size > 100) dyes.clear(); return dyes.getOrPut(k) { PorterDuffColorFilter(k, PorterDuff.Mode.SRC_IN) } }

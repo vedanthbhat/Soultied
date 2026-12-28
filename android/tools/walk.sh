@@ -4,7 +4,8 @@ out="${RUNNER_TEMP:-/tmp}/walk"; mkdir -p "$out"; app=app.soultied.android
 # (nothing waits for ever: on 28 Dec one stuck command held the whole run for two and a half hours, and lost its pictures)
 adb() { timeout "${ADB_WAIT:-90}" adb "$@"; r=$?; [ $r = 124 ] && echo "STUCK after ${ADB_WAIT:-90}s: adb $*" | tee -a "$out/alive.txt" >&2; return $r; }
 export ADB_WAIT=90
-# (the phone itself died on 28 Dec as the Play tab opened, twice: say what was going on, start it again, and carry on, so one
+# (the phone itself died on 28 Dec as the Play tab opened: a fade its graphics driver couldn't draw, found by leaving out one kind
+# of drawing at a time with -skip12 and so on (Look.skip). If it ever dies again: say what was going on, start it again, and carry on, so one
 # bad screen doesn't hide the rest)
 deaths=0; said() { (while true; do command adb logcat -v time 2>/dev/null; sleep 2; done) | grep --line-buffered -E "soultied|AndroidRuntime|DEBUG|libc  |Swift|FATAL|lowmemory|OpenGLRenderer|HWUI|RenderThread|gralloc|goldfish|ranchu|Watchdog|am_|Zygote" >> "$out/logcat.txt" & }
 revive() {
@@ -31,7 +32,7 @@ go 00-opening 2 -demo
 go 01-home 6 -demo -noIntro
 adb shell input tap 540 2290; sleep 2; adb exec-out screencap -p > "$out/02-tapped-watch.png"
 adb shell input swipe 540 1700 540 500 300; sleep 1; adb exec-out screencap -p > "$out/03-swiped.png"
-for t in letters watch us; do go "1-$t" 4 -demo -noIntro -tab $t; done
+for t in letters watch play us; do go "1-$t" 4 -demo -noIntro -tab $t; done
 for g in tied kitchen trapswap trustfall halfway snack movein tug coasters quickdraw rps copyme guesswho; do go "2-$g" 9 -demo -noIntro -game $g -invite; done
 for g in chess ludo carrom doodle fireflies noughts lanterns; do go "3-$g" 5 -demo -noIntro -game $g; done
 for s in chat wall music decor pet; do go "4-$s" 4 -demo -noIntro -open $s; done
@@ -57,12 +58,8 @@ for seed in 3 11 29 47; do go "m-$seed-from" 5 -demo -noIntro; adb shell cmd sta
 adb shell input keyevent HOME; adb shell cmd statusbar collapse; sleep 1
 adb shell settings put global sysui_demo_allowed 1; bar() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
 bar enter; bar clock -e hhmm 0941; bar battery -e level 100 -e plugged false; bar network -e wifi show -e level 4 -e fully true; bar network -e mobile hide; bar notifications -e visible false
-go p-home 26 -demo -noIntro; go p-watch 14 -demo -noIntro -tab watch; go p-letters 14 -demo -noIntro -tab letters; go p-us 14 -demo -noIntro -tab us
+go p-home 26 -demo -noIntro; go p-watch 14 -demo -noIntro -tab watch; go p-letters 14 -demo -noIntro -tab letters; go p-play 14 -demo -noIntro -tab play; go p-us 14 -demo -noIntro -tab us
 go p-tied 10 -demo -noIntro -game tied -invite -tiedShot; go p-wall 10 -demo -noIntro -open wall; go p-escape 8 -demo -noIntro -escape attic -escapeStep 1 -escapeOpen trunk; go p-decor 8 -demo -noIntro -open decor
-# the Play tab kills the pretend phone (its graphics driver crashes, four times out of four on 28 Dec): last, so the rest is
-# safe, first with everything and then with one kind of drawing left out at a time (Look.skip), to see which one it is
-go p-play 14 -demo -noIntro -tab play
-for k in 12 90 16 15 14 "12,90,16,15,14"; do go "q-play-$k" 8 -demo -noIntro -tab play -skip$k; done
 bar exit
 adb logcat -d | grep -E "soultied|AndroidRuntime|DEBUG|libc  |Swift|FATAL" | tail -4000 > "$out/log.txt"
 ls -la "$out"

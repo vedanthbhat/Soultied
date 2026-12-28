@@ -219,7 +219,7 @@ enum GameScenes {
     /// what it's holding can be in it. (Until 28 Dec arms were loose bars laid over the figure: they started at the
     /// jaw, stretched to anything, and the figure's own two were still there.)
     @discardableResult
-    static func reach(_ b: PixelBuffer, _ f: Body, _ side: Int, _ x: Int, _ y: Int) -> (x: Int, y: Int) {
+    static func reach(_ b: PixelBuffer, _ f: Body, _ side: Int, _ x: Int, _ y: Int, long armLength: Double = armLength) -> (x: Int, y: Int) {
         let sx = Double(f.x + (side < 0 ? -5 : 4)), sy = Double(f.y)
         var dx = Double(x) - sx, dy = Double(y) - sy
         let far = (dx * dx + dy * dy).squareRoot()
@@ -248,6 +248,18 @@ enum GameScenes {
         b.rect(h.x, h.y, 2, 2, t(s.base))
         b.set(h.x, h.y, t(s.light))
         return h
+    }
+
+    /// a hand on its own, come round from behind somebody
+    static func hand(_ b: PixelBuffer, _ of: AvatarConfig, _ x: Int, _ y: Int) {
+        let s = skin(of)
+        b.sprite([".kk.", "klsk", "kssk", ".kk."], ["k": mix(s.shadow, black, 0.6), "l": s.light, "s": s.base], x - 1, y - 1)
+    }
+
+    /// two hands holding, one of each colour
+    static func clasp(_ b: PixelBuffer, _ l: AvatarConfig, _ r: AvatarConfig, _ x: Int, _ y: Int) {
+        let a = skin(l), c = skin(r)
+        b.sprite([".kkkk.", "kaacdk", "kabcck", ".kkkk."], ["k": mix(a.shadow, black, 0.6), "a": a.base, "b": a.light, "c": c.base, "d": c.light], x - 2, y - 1)
     }
 
     static func bubble(_ b: PixelBuffer, _ x: Int, _ y: Int, _ w: Int, _ h: Int, tail: Int, fill: RGB = RGB("#fffaf0")) {
