@@ -33,7 +33,9 @@ public enum SnackArt {
     }
 
     // the dark, and the same things in the light
-    static let nightFloor = RGB("#171425"), nightWall = RGB("#2b2540"), nightWallTop = RGB("#3a3256"), nightCrumb = RGB("#3b3550")
+    static let nightFloor = RGB("#171425"), nightCrumb = RGB("#a8845a")
+    /// each house has a night of its own: its walls, and the light along the top of them
+    static let nights: [(wall: RGB, top: RGB)] = [("#332c56", "#5f55a0"), ("#1f3d4a", "#3f7d8c"), ("#45294a", "#8c5290"), ("#2a4434", "#54896a"), ("#4a3428", "#96694c"), ("#2c3a62", "#5a78bc")].map { (RGB($0.0), RGB($0.1)) }
     static let dayFloor = RGB("#6b4d36"), dayFloorLine = RGB("#5a3f2c"), dayWall = RGB("#a07650"), dayWallTop = RGB("#c99a6a"), dayWallDark = RGB("#7a5638")
 
     public static func paint(_ H: Snack.House, eaten: Set<Int>, chasers: [Snack.Chaser], people: [Who], flare: Bool, clock: Double, painter: PlatformArt.Painter) -> PixelBuffer {
@@ -63,11 +65,12 @@ public enum SnackArt {
         }
 
         let night = PixelBuffer(W, Hh), day = PixelBuffer(W, Hh)
+        let n = nights[H.index % nights.count]
         for r in 0..<Snack.rows {
             for c in 0..<Snack.cols {
                 let x = c * T, y = r * T
                 if H.wall(c, r) {
-                    wall(night, x, y, nightWall, nightWallTop, nightWall, open: !H.wall(c, r + 1))
+                    wall(night, x, y, n.wall, n.top, n.wall, open: !H.wall(c, r + 1))
                     wall(day, x, y, dayWall, dayWallTop, dayWallDark, open: !H.wall(c, r + 1))
                 } else {
                     night.rect(x, y, T, T, nightFloor)
@@ -88,7 +91,10 @@ public enum SnackArt {
                 milk(night, x + 4, y + 3 + bob, bright: false)
             } else {
                 cookie(day, x + 6, y + 6, bright: true)
-                night.rect(x + 7, y + 7, 2, 2, nightCrumb)
+                // (you can just about see where they are)
+                let glint = Int(clock * 2 + Double(i) * 0.7) % 9 == 0
+                night.rect(x + 6, y + 6, 4, 4, mix(nightCrumb, nightFloor, 0.62))
+                night.rect(x + 7, y + 7, 2, 2, glint ? RGB("#ffe0a0") : nightCrumb)
             }
         }
         // put the light on: day where it's lit, night elsewhere

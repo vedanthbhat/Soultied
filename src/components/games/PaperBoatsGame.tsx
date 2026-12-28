@@ -203,7 +203,7 @@ export const PaperBoatsGame: React.FC<{ onBack: () => void }> = ({ onBack }) => 
   };
 
   let status: React.ReactNode;
-  if (!m) status = <>Hide four paper boats on your pond. {partner} hides theirs, then you take turns guessing where the other’s are. Say your guesses out loud if you’re on a call.</>;
+  if (!m) status = <>Hide four paper boats on your pond. {partner} hides theirs, then you take turns guessing where the other’s are (find one and you go again). Say your guesses out loud if you’re on a call.</>;
   else if (m.status === 'over')
     status =
       m.winner === mySeat ? (
@@ -229,6 +229,10 @@ export const PaperBoatsGame: React.FC<{ onBack: () => void }> = ({ onBack }) => 
         <>
           {partner} {m.last}. <strong>Your turn:</strong> pick a spot on their pond.
         </>
+      ) : m.updatedBy === mySeat && m.last !== 'hid their boats' ? (
+        <>
+          You {m.last}. <strong>Go again!</strong>
+        </>
       ) : (
         <>
           Both ponds are ready. <strong>You go first:</strong> pick a spot on {partner}’s pond.
@@ -239,6 +243,10 @@ export const PaperBoatsGame: React.FC<{ onBack: () => void }> = ({ onBack }) => 
       m.updatedBy === mySeat && m.last !== 'hid their boats' ? (
         <>
           You {m.last}. Now it’s <strong>{partner}’s turn</strong>.
+        </>
+      ) : m.updatedBy === them && m.last !== 'hid their boats' ? (
+        <>
+          {partner} {m.last}, <strong>and goes again.</strong>
         </>
       ) : (
         <>

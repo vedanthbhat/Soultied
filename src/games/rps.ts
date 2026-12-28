@@ -6,7 +6,8 @@ import { COUNTDOWN_MS } from './live/lobby';
 /**
  * Paper, Scissors, Stone, live: each round you've a few seconds to pick, and
  * neither of you sees the other's pick until you've both chosen (or time's up;
- * no pick loses the round). First to three.
+ * no pick loses the round). First to three. Pick the same and the next
+ * round's worth one more (up to three).
  */
 
 export type Hand = 'paper' | 'scissors' | 'stone';
@@ -14,6 +15,8 @@ export const HANDS: Hand[] = ['stone', 'paper', 'scissors'];
 export const TO_WIN = 3;
 export const PICK_MS = 5000;
 const SHOW_MS = 2600;
+/** the most a round can be worth */
+export const MAX_STAKE = 3;
 
 const BEATS: Record<Hand, Hand> = { paper: 'stone', scissors: 'paper', stone: 'scissors' };
 
@@ -33,6 +36,8 @@ export interface RpsState {
   bans?: Hand[];
   /** Fastest wins ties: who picked first this round */
   first?: Seat | null;
+  /** what this round's worth: one, and one more for every round in a row you've picked the same (missing: an older app's game) */
+  stake?: number;
 }
 
 /** how long there is to pick */
@@ -53,7 +58,7 @@ function reveal(s: RpsState, now: number): RpsState {
   else if (a && b && a !== b) w = BEATS[a] === b ? 'a' : 'b';
   else if (a && b && s.first) w = s.first;
   const score = { ...s.score };
-  if (w) score[w] += 1;
+  if (w) score[w] = s.stake ? Math.min(TO_WIN, score[w] + s.stake) : score[w] + 1;
   return { ...s, phase: 'show', score, showUntil: now + SHOW_MS, last: { hands: s.picks, winner: w } };
 }
 
@@ -69,7 +74,7 @@ export const RPS: LiveDef<RpsState, RpsAct> = {
     showUntil: 0,
     last: null,
     winner: null,
-    ...(rule ? { rule } : {}),
+    ...(rule ? { rule } : { stake: 1 }),
     ...(rule === 'banned' ? { bans: [...Array(12).keys()].map(() => HANDS[Math.floor(rng() * 3)]) } : {}),
     ...(rule === 'quickest' ? { first: null } : {}),
   }),
@@ -85,7 +90,10 @@ export const RPS: LiveDef<RpsState, RpsAct> = {
     if (s.phase === 'pick' && now >= s.pickUntil) return reveal(s, now);
     if (s.phase === 'show' && now >= s.showUntil) {
       if (s.score.a >= TO_WIN || s.score.b >= TO_WIN) return { ...s, winner: s.score.a > s.score.b ? 'a' : 'b' };
-      return { ...s, phase: 'pick', round: s.round + 1, picks: {}, pickUntil: now + pickMsOf(s), ...(s.rule === 'quickest' ? { first: null } : {}) };
+      // picked the same: the next one's worth more (nobody picking at all doesn't count)
+      const both = !!(s.last?.hands.a && s.last?.hands.b);
+      const stake = s.stake ? { stake: s.last?.winner ? 1 : both ? Math.min(MAX_STAKE, s.stake + 1) : s.stake } : {};
+      return { ...s, phase: 'pick', round: s.round + 1, picks: {}, pickUntil: now + pickMsOf(s), ...stake, ...(s.rule === 'quickest' ? { first: null } : {}) };
     }
     return s;
   },
@@ -94,7 +102,8 @@ export const RPS: LiveDef<RpsState, RpsAct> = {
   bot: (s, seat, now) => {
     if (s.phase !== 'pick' || s.picks[seat]) return null;
     const left = s.pickUntil - now;
-    if (!(left < pickMsOf(s) - 900 && Math.random() < 0.08)) return null;
+    // (it takes its time, but it always picks before time's up)
+    if (!(left < pickMsOf(s) - 900 && (Math.random() < 0.08 || left < 700))) return null;
     const hand = HANDS[Math.floor(Math.random() * 3)];
     // (it knows the banned hand too)
     return hand === bannedHand(s) ? null : { round: s.round, hand };

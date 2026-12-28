@@ -37,9 +37,11 @@ def texts(native):
             'This is the iPhone app, made for the iPhone, with Sign in with Apple.'
         )
         WHATS_NEW = (
-            'Fixed: Trap Swap closed the app about halfway up a race. Please play a whole Trap Swap race, from the bottom to '
-            'the door, all three rounds if you can. Also new since the last build: long words in answers no longer break in '
-            'the middle, and the wall and letters fit small iPhones better. Tell us anything that feels off.'
+            'The games have had a big makeover. New scenes for Tug of War (listen for the HEAVE), Quick Draw (watch out for '
+            'the pink flicker), Paper Scissors Stone, Copy Me and Coasters. New boards for Fireflies, Noughts & Hearts (three '
+            'marks each: your oldest fades), Fence the Garden, Lanterns and Paper Boats (find one and you go again). Meet Me '
+            'Halfway has stars, trains and four new levels. Please play a few with your person: is anything too hard, too '
+            'easy or unclear? Best if you both have this build.'
         )
         NOTES = (
             'Soultied has no usernames or passwords: people sign in with Sign in with Apple (or Google), so any Apple '

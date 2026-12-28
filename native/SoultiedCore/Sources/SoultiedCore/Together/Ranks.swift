@@ -244,6 +244,8 @@ public struct BestsDoc: Equatable, Sendable {
     public var escape: [RoomId: Int] = [:]
     /// the most stars you've had on each Kitchen Rush shift (1 to 10)
     public var shifts: [Int: Int] = [:]
+    /// the most stars you've had on each level of Meet Me Halfway (1 to 12)
+    public var halfway: [Int: Int] = [:]
 
     public init(kitchen: Int = 0, doodle: Int = 0, week: Week = Week(), escape: [RoomId: Int] = [:]) {
         self.kitchen = kitchen
@@ -258,6 +260,9 @@ public struct BestsDoc: Equatable, Sendable {
         let esc = r.map("escape")
         for (k, v) in r.map("shifts") {
             if let n = Int(k), (1...Kitchen.shifts.count).contains(n), let x = Values.num(v), x >= 1 { shifts[n] = min(3, Int(x)) }
+        }
+        for (k, v) in r.map("halfway") {
+            if let n = Int(k), (1...Halfway.levelCount).contains(n), let x = Values.num(v), x >= 1 { halfway[n] = min(3, Int(x)) }
         }
         for room in Ranks.escapeRooms {
             guard let v = esc[room.rawValue], !(v is String), let d = Values.num(v), d.isFinite,

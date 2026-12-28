@@ -191,7 +191,13 @@ extension ShapeStroke: ShapeParts { var parts: (Any, AnyShapeStyle?, FillStyle, 
         let q = shown.path(in: r)
         if let l = line { d.stroke(q, l, st, bounds) } else { d.fill(q, st, bounds, rule.evenOdd) }
     }
-    override func hit(_ p: CGPoint, _ at: inout [Hit]) -> Bool { bounds.contains(p) && shape.path(in: bounds).contains(p) }
+    override func hit(_ p: CGPoint, _ at: inout [Hit]) -> Bool {
+        guard bounds.contains(p), shape.path(in: bounds).contains(p) else { return false }
+        // (a border only takes touches along its line, as on the iPhone: a frame drawn over a board used to take every tap meant for it)
+        guard let l = line else { return true }
+        let w = max(l.lineWidth, 1) + inset, r = bounds.insetBy(dx: w, dy: w)
+        return r.width <= 0 || r.height <= 0 || !shape.path(in: r).contains(p)
+    }
 }
 
 /// a colour or a gradient by itself fills the room it's given

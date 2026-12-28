@@ -235,7 +235,7 @@ extension GameScenes {
     }
 
     /// a finger or a wrist: a rounded bar, outlined, lit from above
-    private static func bar(_ b: PixelBuffer, _ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double, _ r: Double, _ c: RGB, _ hi: RGB, _ lo: RGB, _ k: RGB) {
+    static func bar(_ b: PixelBuffer, _ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double, _ r: Double, _ c: RGB, _ hi: RGB, _ lo: RGB, _ k: RGB) {
         for y in Int(min(y0, y1) - r - 2)...Int(max(y0, y1) + r + 2) {
             for x in Int(min(x0, x1) - r - 2)...Int(max(x0, x1) + r + 2) {
                 let px = Double(x) + 0.5, py = Double(y) + 0.5, dx = x1 - x0, dy = y1 - y0
@@ -252,36 +252,9 @@ extension GameScenes {
         let pop = shown ? max(0, 1 - (t - 1.5) / 0.25) : 0
         person(b, p.me, 24, 108, clock: clock)
         person(b, p.them, 168, 108, clock: clock, seed: 2, flip: true)
-        func tones(_ a: AvatarConfig) -> (RGB, RGB, RGB, RGB) { let s = skin(a); return (s.base, s.light, s.shadow, mix(s.shadow, ink, 0.7)) }
-        // your hand, from the left: a fist on the count, then scissors
-        let m = tones(p.me), n = tones(p.them), mc = cloth(p.me), nc = cloth(p.them)
         let y = Double(48 + shake) - pop * 4
-        func sleeve(_ x: Double, _ s: Double, _ q: Swatch) {
-            bar(b, x, y + 3, x + s * 17, y + 2, 9, q.base, q.light, q.shadow, mix(q.shadow, ink, 0.7))
-            b.rect(Int(x + s * 21) - 2, Int(y) - 9, 5, 22, mix(q.shadow, ink, 0.7))
-            b.rect(Int(x + s * 21) - 1, Int(y) - 8, 3, 20, q.light)
-        }
-        func fist(_ x: Double, _ s: Double, _ c: (RGB, RGB, RGB, RGB)) {
-            bar(b, x, y + 2, x + s * 4, y + 2, 11, c.0, c.1, c.2, c.3)
-            for k in 0..<4 { bar(b, x + s * 7, y - 6 + Double(k) * 5.4, x + s * 12, y - 6 + Double(k) * 5.4, 2.5, c.0, c.1, c.2, c.3) }
-            bar(b, x - s * 2, y - 6, x + s * 8, y - 3, 3, c.0, c.1, c.2, c.3)
-        }
-        sleeve(22, 1, mc)
-        if shown {
-            bar(b, 58, y - 2, 88, y - 12, 4, m.0, m.1, m.2, m.3)
-            bar(b, 58, y + 3, 90, y + 7, 4, m.0, m.1, m.2, m.3)
-            bar(b, 50, y + 3, 56, y + 3, 10.5, m.0, m.1, m.2, m.3)
-            bar(b, 58, y + 9, 64, y + 9, 3, m.0, m.1, m.2, m.3)
-            bar(b, 58, y + 14, 62, y + 13, 2.6, m.0, m.1, m.2, m.3)
-            bar(b, 52, y + 12, 63, y + 6, 3, m.0, m.1, m.2, m.3)
-        } else { fist(53, 1, m) }
-        sleeve(170, -1, nc)
-        if shown {
-            for k in 0..<4 { bar(b, 132, y - 7 + Double(k) * 6, 107 + abs(Double(k) - 1.4) * 3, y - 11 + Double(k) * 7.4, 3.2, n.0, n.1, n.2, n.3) }
-            bar(b, 136, y + 3, 142, y + 3, 11, n.0, n.1, n.2, n.3)
-            bar(b, 139, y - 7, 128, y - 17, 3.2, n.0, n.1, n.2, n.3)
-            for k in 0..<3 { line(b, 128, y - 1 + Double(k) * 5, 133, y - 1 + Double(k) * 5, n.2) }
-        } else { fist(139, -1, n) }
+        hand(b, shown ? .scissors : .stone, p.me, 53, y, 1)
+        hand(b, shown ? .paper : .stone, p.them, 139, y, -1)
         // the count, then the clash
         if shown {
             for k in 0..<8 {
@@ -290,8 +263,36 @@ extension GameScenes {
             }
         }
         for k in 0..<3 {
-            let on = shown || Int(t * 2) > k || Int(t * 2) == k
+            let on = shown || Int(t * 2) >= k
             K.box(b, 84 + k * 9, 97, 7, 7, on ? RGB("#ffe14a") : RGB("#6b4a4a"))
+        }
+    }
+
+    /// a big hand coming in from the side, its sleeve first: `x` the middle of the palm, `s` which way it points (1 right)
+    static func hand(_ b: PixelBuffer, _ k: Rps.Hand, _ look: AvatarConfig, _ x: Double, _ y: Double, _ s: Double) {
+        let q = cloth(look), sk = skin(look), edge = mix(q.shadow, ink, 0.7)
+        let c = (sk.base, sk.light, sk.shadow, mix(sk.shadow, ink, 0.7))
+        func f(_ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double, _ r: Double) { bar(b, x + s * x0, y + y0, x + s * x1, y + y1, r, c.0, c.1, c.2, c.3) }
+        bar(b, x - s * 60, y + 3, x - s * 15, y + 2, 9, q.base, q.light, q.shadow, edge)
+        b.rect(Int(x - s * 11) - 2, Int(y) - 9, 5, 22, edge)
+        b.rect(Int(x - s * 11) - 1, Int(y) - 8, 3, 20, q.light)
+        switch k {
+        case .stone:
+            f(0, 2, 4, 2, 11)
+            for k in 0..<4 { f(7, -6 + Double(k) * 5.4, 12, -6 + Double(k) * 5.4, 2.5) }
+            f(-2, -6, 8, -3, 3)
+        case .scissors:
+            f(5, -2, 35, -12, 4)
+            f(5, 3, 37, 7, 4)
+            f(-3, 3, 3, 3, 10.5)
+            f(5, 9, 11, 9, 3)
+            f(5, 14, 9, 13, 2.6)
+            f(-1, 12, 10, 6, 3)
+        case .paper:
+            for k in 0..<4 { f(7, -7 + Double(k) * 6, 32 - abs(Double(k) - 1.4) * 3, -11 + Double(k) * 7.4, 3.2) }
+            f(-3, 3, 3, 3, 11)
+            f(0, -7, 11, -17, 3.2)
+            for k in 0..<3 { line(b, x + s * 6, y - 1 + Double(k) * 5, x + s * 11, y - 1 + Double(k) * 5, c.2) }
         }
     }
 

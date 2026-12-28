@@ -23,8 +23,16 @@ final class NewGamesTests: XCTestCase {
         XCTAssertEqual(s.turn, first)
         // a late tap meant for an earlier spot is ignored
         XCTAssertNil(r.act(s, first, .init(beat: 2, pos: 1, len: 2), now: t0 + 1000))
-        // a slip ends it, and the chain's length is the score
+        // two slips are forgiven (and a tap straight after one doesn't count)
         s = r.act(s, first, .init(beat: 1, pos: 0, len: 2), now: t0 + 1200)!
+        XCTAssertEqual(s.phase, "play")
+        XCTAssertEqual(s.lives, 1)
+        XCTAssertEqual(s.last?.ok, false)
+        XCTAssertNil(r.act(s, first, .init(beat: 1, pos: 0, len: 2), now: t0 + 1300))
+        s = r.act(s, first, .init(beat: 1, pos: 0, len: 2), now: t0 + 2200)!
+        XCTAssertEqual(s.lives, 0)
+        // the third ends it, and the chain's length is the score
+        s = r.act(s, first, .init(beat: 1, pos: 0, len: 2), now: t0 + 3200)!
         XCTAssertEqual(s.phase, "over")
         XCTAssertEqual(s.how, "slip")
         XCTAssertEqual(s.want, 2)
@@ -34,9 +42,87 @@ final class NewGamesTests: XCTestCase {
 
     func testCopyMeTimeOut() {
         let r = CopyMe()
-        let s = r.initial(seeded(3), now: 0)
+        var s = r.initial(seeded(3), now: 0)
         XCTAssertNil(r.tick(s, now: s.dueAt - 1))
+        s = r.tick(s, now: s.dueAt + 1)!
+        XCTAssertEqual(s.lives, 1)
+        s = r.tick(s, now: s.dueAt + 1)!
         XCTAssertEqual(r.tick(s, now: s.dueAt + 1)?.how, "time")
+        // less time for each tap as the chain grows, but never less than four seconds
+        XCTAssertGreaterThan(CopyMe.tapMs(1), CopyMe.tapMs(9))
+        XCTAssertEqual(CopyMe.tapMs(60), 4000)
+    }
+
+    /// a chain of ten gives a spare heart back
+    func testCopyMeHeartBack() {
+        let r = CopyMe()
+        var s = r.initial(seeded(1), now: 0), t = 10_000.0
+        s = r.tick(s, now: s.dueAt + 1)!
+        XCTAssertEqual(s.lives, 1)
+        t = s.slipAt + 1000
+        while s.chain.count < 10 {
+            t += 1000
+            s = r.act(s, s.turn, .init(beat: s.pos < s.chain.count ? s.chain[s.pos] : s.chain.count % 6, pos: s.pos, len: s.chain.count), now: t)!
+        }
+        XCTAssertEqual(s.lives, 2)
+    }
+
+    /* ---------- Tug of War's heaves, and Paper Scissors Stone's stakes ---------- */
+
+    func testHeavesNeedBothApps() {
+        let r = Tug()
+        var s = r.initial(seeded(1), now: 0)
+        let at = s.endsAt - Tug.heavesAt[0]
+        var old = Tug.Act(taps: 1)
+        old.v = nil
+        s = r.act(s, .a, .init(taps: 1), now: at - 3000)!
+        s = r.act(s, .b, old, now: at - 3000)!
+        XCTAssertNil(s.call(at + 10), "theirs is an older app: no heaves")
+        s = r.act(s, .b, .init(taps: 2), now: at - 2000)!
+        XCTAssertNil(s.call(at - Tug.holdMs - 10))
+        XCTAssertEqual(s.call(at - 10)?.what, "hold")
+        XCTAssertEqual(s.call(at + 10)?.what, "heave")
+        XCTAssertNil(s.call(at + Tug.heaveMs + 10))
+        // (and it survives the trip to the other screen)
+        XCTAssertEqual(Tug.State(s.doc)?.up, [.a, .b])
+    }
+
+    func testSamePickRaisesTheStake() {
+        let r = Rps()
+        var s = r.initial(seeded(1), now: 0), t = 5000.0
+        func play(_ a: Rps.Hand, _ b: Rps.Hand) {
+            s = r.act(s, .a, .init(round: s.round, hand: a), now: t)!
+            s = r.act(s, .b, .init(round: s.round, hand: b), now: t)!
+            t = s.showUntil + 1
+            s = r.tick(s, now: t)!
+        }
+        play(.stone, .stone)
+        XCTAssertEqual(s.stake, 2)
+        play(.paper, .stone)
+        XCTAssertEqual(s.score[.a], 2)
+        XCTAssertEqual(s.stake, 1)
+        for _ in 0..<4 { play(.paper, .paper) }
+        XCTAssertEqual(s.stake, Rps.maxStake)
+        play(.scissors, .stone)
+        XCTAssertEqual(s.score[.b], 3, "never more than it takes to win")
+        XCTAssertEqual(s.winner, .b)
+    }
+
+    func testTheLanternPlaysFairInRoundOne() {
+        let r = QuickDraw(rng: seeded(5))
+        var s = r.initial(seeded(1), now: 0)
+        XCTAssertNil(s.fakeAt)
+        var flickers = 0
+        for _ in 0..<200 {
+            s.phase = "show"
+            s.showUntil = 0
+            s = r.tick(s, now: 100_000)!
+            guard let f = s.fakeAt, f > 0 else { continue }
+            flickers += 1
+            XCTAssertGreaterThan(f, 100_000)
+            XCTAssertLessThan(f + QuickDraw.fakeMs, s.litAt)
+        }
+        XCTAssertGreaterThan(flickers, 80)
     }
 
     /* ---------- Guess Which ---------- */
@@ -132,6 +218,61 @@ final class NewGamesTests: XCTestCase {
         s = r.tick(s, now: t + Halfway.clearMs + 20)!
         XCTAssertEqual(s.phase, "locked")
         XCTAssertNotNil(r.result(s))
+    }
+
+    /// the trains: the bells always ring before one comes, there's time to cross, and it's a hit if you don't
+    func testHalfwayTrains() {
+        for i in Halfway.oldLevels..<Halfway.levelCount {
+            let L = Halfway.level(i)
+            let rails = L.lanes.indices.filter { L.lanes[$0].kind == .rail }
+            XCTAssertFalse(rails.isEmpty)
+            for r in rails {
+                var clear = 0, hits = 0
+                for t in stride(from: 2.0, to: 30, by: 0.05) {
+                    if Halfway.check(L, col: 4, row: r, t: t).fate == .hit {
+                        hits += 1
+                        XCTAssertTrue(L.lanes[r].bells(t - 0.5), "level \(i + 1), row \(r): half a second's warning at least")
+                    } else if !L.lanes[r].bells(t) { clear += 1 }
+                }
+                XCTAssertGreaterThan(hits, 20)
+                XCTAssertGreaterThan(clear, 200, "level \(i + 1), row \(r): time to cross")
+            }
+        }
+    }
+
+    /// with an app from before the trains on the other end, the game stops at the eighth
+    func testHalfwayWithAnOlderApp() {
+        var old = Halfway.Pos(col: 2, row: 0, tries: 0)
+        old.v = nil
+        let r = Halfway(plus: true, start: 9)
+        var s = r.initial(seeded(1), now: 0)
+        s = r.act(s, .b, .pos(old), now: s.levelAt + 10)!
+        XCTAssertTrue(s.old)
+        XCTAssertEqual(s.level, 7)
+        XCTAssertEqual(s.tries, 1)
+        s.phase = "clear"
+        s.phaseAt = 0
+        XCTAssertEqual(r.tick(s, now: Halfway.clearMs + 1)?.phase, "top")
+        // (two new ones carry on)
+        var n = Halfway(plus: true, start: 7).initial(seeded(1), now: 0)
+        n.phase = "clear"
+        n.phaseAt = 0
+        XCTAssertEqual(r.tick(n, now: Halfway.clearMs + 1)?.level, 8)
+    }
+
+    func testHalfwayStars() {
+        let r = Halfway(plus: true)
+        func meet(_ secs: Double, _ falls: Int) -> Int {
+            var s = r.initial(seeded(1), now: 0)
+            let t = s.levelAt + secs * 1000
+            s = r.act(s, .a, .pos(Halfway.Pos(col: 4, row: 6, tries: 0, falls: falls)), now: t)!
+            s = r.act(s, .b, .pos(Halfway.Pos(col: 4, row: 6, tries: 0)), now: t)!
+            return s.stars
+        }
+        XCTAssertEqual(meet(5, 0), 3)
+        XCTAssertEqual(meet(60, 0), 2)
+        XCTAssertEqual(meet(60, 3), 1)
+        XCTAssertEqual(BestsDoc(["halfway": ["3": 2, "40": 3] as Doc]).halfway, [3: 2])
     }
 
     /* ---------- Midnight Snack ---------- */

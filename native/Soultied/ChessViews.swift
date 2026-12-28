@@ -243,7 +243,7 @@ struct ChessGameView: View {
                 resigning = false
                 place.saveGame(Play.newChess(m.map { $0.status == .over ? $0.startedBy.other : me } ?? me, wins: m?.wins))
             }
-            .buttonStyle(.px(.sage))
+            .buttonStyle(.px(.sage, wide: true))
         } else if let m, st.offer == me.other {
             Button("Take the draw") { if let n = Play.chessAnswer(m, me, yes: true) { place.saveGame(n) } }.buttonStyle(.px(.sage))
             Button("Play on") { if let n = Play.chessAnswer(m, me, yes: false) { place.saveGame(n) } }.buttonStyle(.px(.paper))

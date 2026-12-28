@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { useGames } from '../../games/GamesContext';
 import type { Match, Seat } from '../../games/types';
 import { otherSeat } from '../../games/types';
-import { MAX_ROUNDS, NoughtsState, ROUNDS_TO_WIN, emptyNoughts, threeInRow } from '../../games/noughts';
+import { MAX_ROUNDS, NoughtsState, ROUNDS_TO_WIN, emptyNoughts, fadingMark, threeInRow } from '../../games/noughts';
 import { newNoughts, noughtsMove } from '../../games/registry';
 import { sfx, tone } from '../../escape/sfx';
 import { GameFrame } from './GameFrame';
@@ -54,11 +54,13 @@ export const NoughtsGame: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   // straight after a round ends, show how it finished until the next round's first mark
   const showingLast = !!m && !!st.lastBoard && st.board === '.........';
   const board = st.board;
+  // the mark that goes with this move, already fading
+  const fading = m?.status === 'playing' && m.turn ? fadingMark(st, m.turn) : null;
   const line = new Set(showingLast ? [] : st.line || (m?.status === 'over' ? threeInRow(board)?.cells : null) || []);
   const lastLine = new Set(showingLast ? st.line || [] : []);
 
   let status: React.ReactNode;
-  if (!m) status = <>Best of five rounds of three in a row. You’re hearts, {partner} is rings. Start, and they can answer whenever they’re next here.</>;
+  if (!m) status = <>Best of five rounds of three in a row, with three marks each: put a fourth down and your oldest fades away. You’re hearts, {partner} is rings. Start, and they can answer whenever they’re next here.</>;
   else if (m.status === 'over')
     status =
       m.winner === 'draw' ? (
@@ -76,7 +78,7 @@ export const NoughtsGame: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     status = (
       <>
         {m.seq > 0 && m.updatedBy === them ? `${partner} ${m.last}. ` : ''}
-        <strong>Your move.</strong> {showingLast ? `Round ${st.round} starts with you.` : 'Tap a square.'}
+        <strong>Your move.</strong> {showingLast ? `Round ${st.round} starts with you.` : fading !== null ? 'Your faint one goes when you do.' : 'Tap a square.'}
       </>
     );
   else
@@ -158,7 +160,7 @@ export const NoughtsGame: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                 >
                   {!empty && (
                     <span className={line.has(i) ? 'game-blink' : ''}>
-                      <Mark seat={c as Seat} size={72} />
+                      <Mark seat={c as Seat} size={72} faint={fading === i} />
                     </span>
                   )}
                 </button>

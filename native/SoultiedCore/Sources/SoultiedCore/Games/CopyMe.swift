@@ -4,8 +4,9 @@ import Foundation
  * Copy Me (Simon, for two): one chain of beats (a hug, a kiss, a forehead kiss, a high five, a hand to hold, a boop:
  * the touches), built between you. On your turn you copy the whole chain from the start, from memory, then add one
  * beat of your own, and it's your person's turn. You see each other's taps as they happen (that's how you learn the
- * chain), so it's best on FaceTime, saying them out loud. Slip, or leave it too long, and it's over: the chain's
- * length is your score together.
+ * chain), so it's best on FaceTime, saying them out loud. You've two spare hearts between you: slip, or leave it too
+ * long, and one's gone (every tenth beat brings one back); with none left it's over, and the chain's length is your
+ * score together. The longer the chain, the less time you've got for each tap.
  *
  * Whoever sent the invitation keeps the game (the host): the chain, whose turn, how far into it they've got.
  */
@@ -17,6 +18,12 @@ public struct CopyMe: LiveRules {
     public static let tapMs: Double = 10_000
     /// the beats a chain can grow to (far more than anyone will reach)
     public static let maxChain = 99
+    /// the slips you're forgiven, between you (and the most you can have)
+    public static let spares = 2
+    /// how long each tap can take with a chain this long: ten seconds at first, down to four
+    public static func tapMs(_ chain: Int) -> Double { max(4000, tapMs - Double(chain) * 400) }
+    /// taps this soon after a slip don't count (you'll have been going fast)
+    static let ouchMs: Double = 700
 
     public init() {}
 
@@ -67,6 +74,10 @@ public struct CopyMe: LiveRules {
         /// how it ended: "slip" (the wrong beat: `want` was right) or "time"
         public var how: String
         public var want: Int
+        /// slips you're still forgiven (an older app's game has none)
+        public var lives: Int
+        /// when the last slip was (the host's clock)
+        public var slipAt: Double
 
         public init?(_ d: Doc) {
             guard let turn = d.str("turn").flatMap(Side.init), let phase = d.str("phase") else { return nil }
@@ -79,6 +90,8 @@ public struct CopyMe: LiveRules {
             dueAt = d.num("dueAt") ?? 0
             how = d.str("how") ?? ""
             want = d.int("want") ?? -1
+            lives = d.int("lives") ?? 0
+            slipAt = d.num("slipAt") ?? 0
         }
 
         init(turn: Side, now: Double) {
@@ -92,11 +105,13 @@ public struct CopyMe: LiveRules {
             dueAt = now + Play.countdownMs + CopyMe.tapMs
             how = ""
             want = -1
+            lives = CopyMe.spares
+            slipAt = 0
         }
 
         public var doc: Doc {
             ["chain": chain, "turn": turn.rawValue, "pos": pos, "phase": phase, "last": last?.doc ?? NSNull(), "taps": taps,
-             "dueAt": dueAt, "how": how, "want": want]
+             "dueAt": dueAt, "how": how, "want": want, "lives": lives, "slipAt": slipAt]
         }
 
         /// the one whose turn it is is adding a beat (they've copied the whole chain)
@@ -131,6 +146,7 @@ public struct CopyMe: LiveRules {
 
     public func act(_ s: State, _ seat: Side, _ a: Act, now: Double) -> State? {
         guard s.phase == "play", seat == s.turn, a.pos == s.pos, a.len == s.chain.count, a.beat >= 0, a.beat < Self.beats.count else { return nil }
+        if s.slipAt > 0 && now < s.slipAt + Self.ouchMs { return nil }
         var n = s
         n.taps += 1
         if s.pos < s.chain.count {
@@ -138,7 +154,12 @@ public struct CopyMe: LiveRules {
             n.last = Tap(by: seat, beat: a.beat, n: n.taps, ok: right, added: false)
             if right {
                 n.pos += 1
-                n.dueAt = now + Self.tapMs
+                n.dueAt = now + Self.tapMs(s.chain.count)
+            } else if s.lives > 0 {
+                // a spare heart: try that one again
+                n.lives -= 1
+                n.slipAt = now
+                n.dueAt = now + Self.tapMs(s.chain.count) + 1000
             } else {
                 n.phase = "over"
                 n.how = "slip"
@@ -152,7 +173,8 @@ public struct CopyMe: LiveRules {
         n.turn = seat.other
         n.pos = 0
         // (a moment longer for the first tap of a turn: they've just watched the new one go on)
-        n.dueAt = now + Self.tapMs + 1500
+        n.dueAt = now + Self.tapMs(n.chain.count) + 1500
+        if n.chain.count % 10 == 0 { n.lives = min(Self.spares, n.lives + 1) }
         if n.chain.count >= Self.maxChain { n.phase = "over"; n.how = "full" }
         return n
     }
@@ -160,6 +182,12 @@ public struct CopyMe: LiveRules {
     public func tick(_ s: State, now: Double) -> State? {
         guard s.phase == "play", now > s.dueAt else { return nil }
         var n = s
+        if s.lives > 0 {
+            n.lives -= 1
+            n.slipAt = now
+            n.dueAt = now + Self.tapMs(s.chain.count) + 1000
+            return n
+        }
         n.phase = "over"
         n.how = "time"
         n.want = s.pos < s.chain.count ? s.chain[s.pos] : -1
@@ -179,7 +207,7 @@ public struct CopyMe: LiveRules {
     public func bot(_ s: State, _ seat: Side, now: Double) -> Act? {
         guard s.phase == "play", s.turn == seat else { return nil }
         // wait a moment after the last tap (so you can watch)
-        if s.dueAt - now > Self.tapMs - 700 { return nil }
+        if s.dueAt - now > Self.tapMs(s.chain.count) - 700 { return nil }
         if s.pos < s.chain.count {
             let slip = Double(s.chain.count) * 0.012
             let r = Double.random(in: 0..<1)

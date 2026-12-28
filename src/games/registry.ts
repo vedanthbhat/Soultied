@@ -3,7 +3,7 @@ import { newMatchId, otherSeat } from './types';
 import { FirefliesState, botColumn, columnPlace, drop, emptyFireflies, findLine, isFull } from './fireflies';
 import { Boat, BoatsState, boatName, botShot, coordName, emptyBoats, randomFleet, shoot } from './boats';
 import { BOT_WORDS, DRAW_SECONDS, DoodleState, ROUNDS, judge, pickChoices } from './doodle';
-import { NoughtsState, botCell, emptyNoughts, placeMark } from './noughts';
+import { NoughtsState, emptyNoughts, noughtsBot, placeMark } from './noughts';
 import { FenceState, botEdge, buildFence, emptyFence, fenceNext } from './fence';
 import { LanternsState, botLantern, emptyLanterns, lightLantern } from './lanterns';
 import { LudoState, botToken, emptyLudo, moveToken, rollD6, rollDie } from './ludo';
@@ -88,7 +88,7 @@ export function boatsShot(m: Match<BoatsState>, seat: Seat, cell: number): Match
     ...m,
     state: r.state,
     status: r.allSunk ? 'over' : 'playing',
-    turn: r.allSunk ? null : otherSeat(seat),
+    turn: r.allSunk ? null : r.hit && r.state.again ? seat : otherSeat(seat),
     winner: r.allSunk ? seat : null,
     last: r.allSunk
       ? `sank the last boat at ${at}`
@@ -361,7 +361,7 @@ export function botAct(m: Match, bot: Seat): Match | null {
   if (isLiveInvite(m.kind)) return m.status === 'setup' ? liveJoin(m as Match<LiveLobby>, bot) : null;
   if (m.kind === 'noughts') {
     const n = m as Match<NoughtsState>;
-    return n.status === 'playing' && n.turn === bot ? noughtsMove(n, bot, botCell(n.state.board, bot)) : null;
+    return n.status === 'playing' && n.turn === bot ? noughtsMove(n, bot, noughtsBot(n.state, bot)) : null;
   }
   if (m.kind === 'fence') {
     const f = m as Match<FenceState>;

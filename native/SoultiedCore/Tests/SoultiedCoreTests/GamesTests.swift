@@ -30,7 +30,7 @@ final class GamesTests: XCTestCase {
                 argOK = c == Int(Values.num(s["arg"])!)
                 got = Play.fireflies(before, seat, col: c)
             case .noughts:
-                let c = Noughts.botCell(Noughts.State(before.state).board, seat) { r.next() }
+                let c = Noughts.bot(Noughts.State(before.state), seat) { r.next() }
                 argOK = c == Int(Values.num(s["arg"])!)
                 got = Play.noughts(before, seat, cell: c)
             case .fence:

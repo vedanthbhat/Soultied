@@ -35,6 +35,8 @@ enum GameSound {
     /// Trust Fall: the seer's warning, a ledge that wasn't (painted on, or dropping away), spikes springing up, a
     /// ledge you couldn't see, and the door that isn't
     case ping, whoosh, shing, glint, nope
+    /// Copy Me: each beat has its own note; Tug of War: the call to heave
+    case note(Int), heave
 }
 
 extension Chiptune {
@@ -165,6 +167,15 @@ extension Chiptune {
             tone(2093, 0.18, 0.05, .square, 0.01)
         case .glint:
             for (i, f) in [1046.5, 1318.5, 1568, 2093].enumerated() { tone(f, 0.07, Double(i) * 0.05, .triangle, 0.016) }
+        case .note(let n):
+            // (a scale with no wrong notes in it, so every chain's a tune)
+            let f = [392.0, 440, 523.25, 587.33, 659.25, 783.99][((n % 6) + 6) % 6]
+            tone(f, 0.2, 0, .triangle, 0.05)
+            tone(f * 2, 0.1, 0, .square, 0.012)
+        case .heave:
+            tone(196, 0.16, 0, .square, 0.03)
+            tone(392, 0.22, 0.07, .square, 0.03)
+            tone(587, 0.26, 0.07, .triangle, 0.035)
         case .nope:
             tone(196, 0.12, 0, .square, 0.022)
             tone(147, 0.24, 0.13, .square, 0.022)

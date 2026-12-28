@@ -716,6 +716,13 @@ public final class PlaceModel {
         save(meta("bests"), ["shifts": ["\(n)": stars] as Doc], "your stars")
     }
 
+    /// how a level of Meet Me Halfway went, the same way
+    public func noteHalfway(_ n: Int, stars: Int) {
+        guard loaded.contains("bests"), stars > (bests.halfway[n] ?? 0) else { return }
+        bests.halfway[n] = stars
+        save(meta("bests"), ["halfway": ["\(n)": stars] as Doc], "your stars")
+    }
+
     /// a way out of an escape room (kept if it's your fastest)
     public func noteEscape(_ room: RoomId, ms: Double) {
         guard loaded.contains("bests"), let p = bests.escapePatch(room, ms: ms) else { return }

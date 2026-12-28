@@ -196,28 +196,8 @@ struct GameFrame<Board: View, Actions: View>: View {
     @Environment(\.callSlot) private var call
 
     var body: some View {
-        GeometryReader { g in
-            ScrollView {
-                VStack(spacing: 14) {
-                    if call == nil { couch(g) } else { callHeader }
-                    VStack(spacing: 14) {
-                        status
-                            .foregroundStyle(Color.inkSoft)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
-                            .pxBox()
-                            .animation(nil, value: match?.seq)
-                        board()
-                            .overlay { if let c = cheer { Confetti().id(c).allowsHitTesting(false) } }
-                        HStack(spacing: 12) { actions() }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 40)
-                }
-            }
-            .ignoresSafeArea(edges: call == nil ? .top : [])
+        Group {
+            if match == nil { poster } else { table }
         }
         .background(GameBackdrop())
         .sheet(isPresented: $chat) {
@@ -240,6 +220,63 @@ struct GameFrame<Board: View, Actions: View>: View {
             } else {
                 Chiptune.shared.game(.move)
             }
+        }
+    }
+
+    /// before your first game of it: its poster, how it goes, and the button where your thumb is (as the live games have)
+    private var poster: some View {
+        GeometryReader { g in
+            ScrollView {
+                VStack(spacing: 14) {
+                    HStack(spacing: 8) {
+                        Button("← All games") { dismiss() }.buttonStyle(.px(.paper, small: true))
+                        Spacer()
+                        MusicToggle()
+                    }
+                    Spacer(minLength: 0)
+                    GamePosterCard(kind: kind, place: place, title: kind.info.name, points: GameBlurbs.points(kind, partner: place.theirName))
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 14) {
+                        PlayerChip(place: place, side: .a, match: match, marker: marker?(.a))
+                        PlayerChip(place: place, side: .b, match: match, marker: marker?(.b))
+                    }
+                    .padding(.horizontal, 4)
+                    Spacer(minLength: 0)
+                    HStack(spacing: 12) { actions() }
+                }
+                .padding(16)
+                .frame(minHeight: g.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    /// the game on the coffee table
+    private var table: some View {
+        GeometryReader { g in
+            ScrollView {
+                VStack(spacing: 14) {
+                    if call == nil { couch(g) } else { callHeader }
+                    VStack(spacing: 14) {
+                        status
+                            .foregroundStyle(Color.inkSoft)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                            .pxBox()
+                            .animation(nil, value: match?.seq)
+                        // (playing again, or hiding your boats: over the board, where you'll see it)
+                        if match?.status != .playing { HStack(spacing: 12) { actions() } }
+                        board()
+                            .overlay { if let c = cheer { Confetti().id(c).allowsHitTesting(false) } }
+                        if match?.status == .playing { HStack(spacing: 12) { actions() } }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 40)
+                }
+            }
+            .ignoresSafeArea(edges: call == nil ? .top : [])
         }
     }
 
@@ -372,8 +409,92 @@ private func startButton(_ m: Match?, _ start: @escaping () -> Void) -> some Vie
                 Haptics.tap()
                 start()
             }
-            .buttonStyle(.px(.sage))
+            .buttonStyle(.px(.sage, wide: true))
         }
+    }
+}
+
+/// a board painted by SoultiedCore's BoardArt, alive while it's open, with the last move played out on it as it
+/// arrives (and once more when you open the game, so you see what they did). What can be tapped goes over it.
+struct BoardPicture<Over: View>: View {
+    let w: Int
+    let h: Int
+    /// changes with every move
+    let key: String
+    /// (seconds since the last move, a clock) → the board
+    let paint: (Double, Double) -> PixelBuffer
+    /// over the picture; it's given how many points a pixel is
+    @ViewBuilder var over: (CGFloat) -> Over
+    @State private var since = Date()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { g in
+            let k = g.size.width / CGFloat(w)
+            ZStack(alignment: .topLeading) {
+                TimelineView(.animation(minimumInterval: 1.0 / 20)) { ctx in
+                    let clock = reduceMotion ? 1 : ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600)
+                    if let img = Pixels.image(paint(reduceMotion ? 9 : max(0, ctx.date.timeIntervalSince(since)), clock)) {
+                        Image(decorative: img, scale: 1).resizable().interpolation(.none)
+                    }
+                }
+                .frame(width: g.size.width, height: g.size.height)
+                over(k)
+            }
+        }
+        .aspectRatio(CGFloat(w) / CGFloat(h), contentMode: .fit)
+        .frame(maxWidth: CGFloat(w) * 2)
+        .overlay { Rectangle().strokeBorder(Color(hex: "#1b1411"), lineWidth: 4).padding(-4).allowsHitTesting(false) }
+        .padding(4)
+        .onAppear { since = Date().addingTimeInterval(0.35) }
+        .onChange(of: key) { _, _ in since = Date() }
+    }
+}
+
+/// a place on a board you can tap (nothing to see: the board's painted under it)
+struct BoardSpot: View {
+    let label: String
+    let can: Bool
+    let w: CGFloat
+    let h: CGFloat
+    var tap: () -> Void
+    var body: some View {
+        Button(action: tap) { Color.clear.frame(width: w, height: h).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .disabled(!can)
+            .accessibilityLabel(label)
+    }
+}
+
+/// how it stands between you, as a bar the two of you share
+struct ShareBar: View {
+    let place: PlaceModel
+    let mine: Int
+    let theirs: Int
+    let glyph: (Side) -> Glyph
+    var body: some View {
+        let me = place.mySeat
+        HStack(spacing: 8) {
+            GlyphView(glyph: glyph(me), scale: 3)
+            Text("\(mine)").font(.px(18, 700)).monospacedDigit().foregroundStyle(Color.paper)
+            GeometryReader { g in
+                let all = max(1, mine + theirs)
+                HStack(spacing: 2) {
+                    Rectangle().fill(Color(hex: me == .a ? "#ffc94a" : "#7fe0c0")).frame(width: max(4, (g.size.width - 2) * CGFloat(mine) / CGFloat(all)))
+                    Rectangle().fill(Color(hex: me == .a ? "#7fe0c0" : "#ffc94a"))
+                }
+                .opacity(mine + theirs == 0 ? 0.25 : 1)
+                .animation(.easeOut(duration: 0.5), value: mine)
+                .animation(.easeOut(duration: 0.5), value: theirs)
+            }
+            .frame(height: 10)
+            .overlay(Rectangle().strokeBorder(Color(hex: "#1b1411"), lineWidth: 2).padding(-2))
+            Text("\(theirs)").font(.px(18, 700)).monospacedDigit().foregroundStyle(Color.paper)
+            GlyphView(glyph: glyph(me.other), scale: 3)
+        }
+        .frame(maxWidth: 340)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("You \(mine), \(place.theirName) \(theirs)")
     }
 }
 
@@ -381,7 +502,6 @@ private func startButton(_ m: Match?, _ start: @escaping () -> Void) -> some Vie
 
 struct FirefliesGameView: View {
     let place: PlaceModel
-    private let cell: CGFloat = 44
 
     var body: some View {
         let m = place.games[.fireflies]
@@ -411,91 +531,21 @@ struct FirefliesGameView: View {
     }
 
     private func jar(_ m: Match?, _ st: Fireflies.State, myTurn: Bool) -> some View {
-        let board = Array(st.board.utf8)
-        let line = Set(st.line ?? [])
-        return VStack(spacing: 0) {
-            Rectangle().fill(Color(hex: "#b48c4a")).frame(width: cell * 7 + 16, height: 8)
-                .overlay(alignment: .top) { Rectangle().fill(Color(hex: "#d6ad63")).frame(height: 3) }
+        let me = place.mySeat, c = CGFloat(BoardArt.jarCell)
+        return BoardPicture(w: BoardArt.width, h: BoardArt.jarHeight, key: "\(m?.id ?? ""):\(m?.seq ?? 0)", paint: { age, clock in
+            BoardArt.jar(st.board, line: st.line, last: st.lastCell, age: age, turn: myTurn, seat: me, clock: clock)
+        }) { k in
             HStack(spacing: 0) {
-                ForEach(0..<Fireflies.cols, id: \.self) { c in
-                    JarColumn(col: c, board: board, line: line, lastCell: st.lastCell, key: "\(m?.id ?? ""):\(m?.seq ?? 0)", cell: cell,
-                              enabled: myTurn && Fireflies.landingRow(st.board, c) >= 0) {
-                        guard let m, myTurn, let next = Play.fireflies(m, place.mySeat, col: c) else { return }
+                ForEach(0..<Fireflies.cols, id: \.self) { col in
+                    BoardSpot(label: "Drop a firefly in column \(col + 1)", can: myTurn && Fireflies.landingRow(st.board, col) >= 0, w: c * k, h: CGFloat(BoardArt.jarHeight) * k) {
+                        guard let m, myTurn, let next = Play.fireflies(m, me, col: col) else { return }
                         Haptics.tap()
                         place.saveGame(next)
                     }
                 }
             }
-            .padding(4)
-            .background(Color(hex: "#1f2748"))
-            .overlay { Rectangle().strokeBorder(Color(hex: "#9fc3d6"), lineWidth: 4).padding(-4) }
-            .padding(4)
+            .padding(.leading, CGFloat(BoardArt.jarX) * k)
         }
-        .frame(maxWidth: .infinity)
-    }
-}
-
-/// one column of the jar: tap it to drop a firefly in
-struct JarColumn: View {
-    let col: Int
-    let board: [UInt8]
-    let line: Set<Int>
-    let lastCell: Int?
-    let key: String
-    let cell: CGFloat
-    let enabled: Bool
-    var drop: () -> Void
-
-    var body: some View {
-        Button(action: drop) {
-            VStack(spacing: 0) {
-                ForEach(0..<Fireflies.rows, id: \.self) { r in slot(r) }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .accessibilityLabel("Drop a firefly in column \(col + 1)")
-    }
-
-    private func slot(_ r: Int) -> some View {
-        let i = Fireflies.cell(r, col)
-        let side = Side(rawValue: String(UnicodeScalar(board[i])))
-        let won = line.contains(i)
-        return ZStack {
-            Rectangle().fill(Color(hex: "#141a31")).frame(width: cell * 0.74, height: cell * 0.74)
-                .overlay { if won { Rectangle().strokeBorder(Color(hex: "#fff4c2"), lineWidth: 3) } }
-            if let side {
-                Falling(from: lastCell == i ? CGFloat(r + 1) * cell : 0, key: "\(key):\(i)") {
-                    GlowGlyph(glyph: GameArt.firefly(side), scale: 4.4, glow: GameArt.glow(side))
-                }
-                .modifier(Blink(on: won))
-            }
-        }
-        .frame(width: cell, height: cell)
-    }
-}
-
-/// drops in from above when it first appears (a firefly falling into the jar)
-struct Falling<Content: View>: View {
-    var from: CGFloat
-    var key: String
-    @ViewBuilder var content: () -> Content
-    @State private var y: CGFloat = 0
-    @State private var shown = ""
-
-    var body: some View {
-        content()
-            .offset(y: y)
-            .onAppear(perform: fall)
-            .onChange(of: key) { _, _ in fall() }
-    }
-
-    private func fall() {
-        guard from > 0, shown != key else { return }
-        shown = key
-        y = -from
-        withAnimation(.easeIn(duration: 0.04 * Double(from / 44) + 0.1)) { y = 0 }
     }
 }
 
@@ -511,7 +561,6 @@ struct NoughtsGameView: View {
         GameFrame(place: place, kind: .noughts, match: m, marker: { GameArt.mark($0) }, status: status(m, st)) {
             VStack(spacing: 14) {
                 rounds(m, st)
-                Text("First to \(Noughts.roundsToWin) rounds").font(.pxSmall).foregroundStyle(Color.paper.opacity(0.8))
                 grid(m, st)
                 if let lb = st.lastBoard, st.board == "........." { lastRound(lb, st) }
                 if let m, m.status != .over {
@@ -526,7 +575,7 @@ struct NoughtsGameView: View {
 
     private func status(_ m: Match?, _ st: Noughts.State) -> Text {
         let me = place.mySeat, partner = place.theirName
-        guard let m else { return say(("Best of five rounds of three in a row. You’re \(me == .a ? "hearts" : "rings"), \(partner) is \(me == .a ? "rings" : "hearts"). Start, and they can answer whenever they’re next here.", false)) }
+        guard let m else { return say(("Three in a row, best of five rounds. You’ve three marks each: put a fourth down and your oldest fades away. You’re \(me == .a ? "hearts" : "rings"), \(partner) is \(me == .a ? "rings" : "hearts"). Start, and they can answer whenever they’re next here.", false)) }
         if m.status == .over {
             let mine = st.score[me] ?? 0, theirs = st.score[me.other] ?? 0
             if m.winner == "draw" { return say(("All square after five rounds: a draw.", false)) }
@@ -535,7 +584,7 @@ struct NoughtsGameView: View {
         }
         if m.turn == me {
             let before = m.seq > 0 && m.updatedBy == me.other ? "\(partner) \(m.last). " : ""
-            let after = st.lastBoard != nil && st.board == "........." ? " Round \(st.round) starts with you." : " Tap a square."
+            let after = st.lastBoard != nil && st.board == "........." ? " Round \(st.round) starts with you." : st.fading(me) != nil ? " Your faint one goes when you do." : " Tap a square."
             return say((before, false), ("Your move.", true), (after, false))
         }
         return waiting(m, me: me, partner: partner)
@@ -565,29 +614,33 @@ struct NoughtsGameView: View {
     private func grid(_ m: Match?, _ st: Noughts.State) -> some View {
         let me = place.mySeat
         let myTurn = m?.status == .playing && m?.turn == me
-        let showingLast = st.lastBoard != nil && st.board == "........."
+        // (how the last round ended stays up on the board itself for a moment, before the new one)
         let board = Array(st.board.utf8)
-        let line = Set(showingLast ? [] : (st.line ?? (m?.status == .over ? Noughts.threeInRow(st.board)?.cells : nil) ?? []))
-        let side: CGFloat = 94
-        return VStack(spacing: 8) {
-            ForEach(0..<3, id: \.self) { r in
-                HStack(spacing: 8) {
-                    ForEach(0..<3, id: \.self) { c in
-                        let i = r * 3 + c
-                        NoughtsSquare(index: i, side: Side(rawValue: String(UnicodeScalar(board[i]))), can: myTurn && board[i] == UInt8(ascii: "."), won: line.contains(i), size: side,
-                                      name: { place.seatName($0) }) {
-                            guard let m, let next = Play.noughts(m, me, cell: i) else { return }
-                            Haptics.tap()
-                            place.saveGame(next)
+        let line = st.lastBoard != nil && st.board == "........." ? [] : (st.line ?? (m?.status == .over ? Noughts.threeInRow(st.board)?.cells : nil) ?? [])
+        let fading = m?.status == .playing ? m?.turn.flatMap { st.fading($0) } : nil
+        let over = st.lastBoard, lastLine = st.line ?? []
+        let step = CGFloat(BoardArt.tile + BoardArt.tileGap)
+        return BoardPicture(w: BoardArt.width, h: BoardArt.width, key: "\(m?.id ?? ""):\(m?.seq ?? 0)", paint: { age, clock in
+            if let over, st.board == ".........", age < 1.8 { return BoardArt.noughts(over, line: lastLine, fading: nil, last: nil, age: age, turn: false, clock: clock) }
+            return BoardArt.noughts(st.board, line: line, fading: fading, last: st.lastCell, age: age, turn: myTurn, clock: clock)
+        }) { k in
+            VStack(spacing: CGFloat(BoardArt.tileGap) * k) {
+                ForEach(0..<3, id: \.self) { r in
+                    HStack(spacing: CGFloat(BoardArt.tileGap) * k) {
+                        ForEach(0..<3, id: \.self) { c in
+                            let i = r * 3 + c, side = Side(rawValue: String(UnicodeScalar(board[i])))
+                            BoardSpot(label: side.map { "Square \(i + 1), \(place.seatName($0))’s\(fading == i ? ", about to fade" : "")" } ?? "Square \(i + 1), empty",
+                                      can: myTurn && side == nil, w: (step - CGFloat(BoardArt.tileGap)) * k, h: (step - CGFloat(BoardArt.tileGap)) * k) {
+                                guard let m, let next = Play.noughts(m, me, cell: i) else { return }
+                                Haptics.tap()
+                                place.saveGame(next)
+                            }
                         }
                     }
                 }
             }
+            .padding(CGFloat(BoardArt.trayEdge) * k)
         }
-        .padding(10)
-        .background(Color(hex: "#6b4a2f"))
-        .overlay { Rectangle().strokeBorder(Color(hex: "#3b2a1e"), lineWidth: 4).padding(-4) }
-        .padding(4)
     }
 
     private func lastRound(_ lb: String, _ st: Noughts.State) -> some View {
@@ -616,42 +669,10 @@ struct NoughtsGameView: View {
     }
 }
 
-struct NoughtsSquare: View {
-    let index: Int
-    let side: Side?
-    let can: Bool
-    let won: Bool
-    let size: CGFloat
-    var name: (Side) -> String
-    var tap: () -> Void
-
-    var body: some View {
-        Button(action: tap) {
-            ZStack {
-                Rectangle().fill(can ? Color(hex: "#f4ead6") : Color(hex: "#efe3cb"))
-                VStack {
-                    Spacer()
-                    Rectangle().fill(Color.black.opacity(0.12)).frame(height: 4)
-                }
-                if won { Rectangle().strokeBorder(Color.butter, lineWidth: 4) }
-                if let side { GlyphView(glyph: GameArt.mark(side), scale: 7.5).modifier(Blink(on: won)) }
-            }
-            .frame(width: size, height: size)
-        }
-        .buttonStyle(.plain)
-        .disabled(!can)
-        .accessibilityLabel(side.map { "Square \(index + 1), \(name($0))’s" } ?? "Square \(index + 1), empty")
-    }
-}
-
 /* ---------- Fence the Garden ---------- */
 
 struct FenceGameView: View {
     let place: PlaceModel
-
-    private let CELL: CGFloat = 60
-    private let PAD: CGFloat = 18
-    private var SIZE: CGFloat { PAD * 2 + CELL * CGFloat(Fence.n) }
 
     var body: some View {
         let m = place.games[.fence]
@@ -659,13 +680,7 @@ struct FenceGameView: View {
         let st = m.map { Fence.State($0.state) } ?? Fence.State()
         GameFrame(place: place, kind: .fence, match: m, marker: { GameArt.flower($0) }, status: status(m, st)) {
             VStack(spacing: 12) {
-                HStack(spacing: 10) {
-                    GlyphView(glyph: GameArt.flower(me), scale: 3)
-                    Text("You \(st.count(me))").font(.px(16, 700)).foregroundStyle(Color.paper)
-                    Text("·").foregroundStyle(Color.paper.opacity(0.5))
-                    GlyphView(glyph: GameArt.flower(me.other), scale: 3)
-                    Text("\(place.theirName) \(st.count(me.other))").font(.px(16, 700)).foregroundStyle(Color.paper)
-                }
+                ShareBar(place: place, mine: st.count(me), theirs: st.count(me.other)) { GameArt.flower($0) }
                 garden(m, st)
             }
         } actions: {
@@ -689,85 +704,32 @@ struct FenceGameView: View {
         return waiting(m, me: me, partner: partner, verb: "add a bit of fence")
     }
 
-    /// where a piece of fence runs, in the garden's units
-    private func geom(_ e: Int) -> (CGPoint, CGPoint, Bool) {
-        if e < Fence.hCount {
-            let r = e / Fence.n, c = e % Fence.n
-            return (CGPoint(x: PAD + CGFloat(c) * CELL, y: PAD + CGFloat(r) * CELL), CGPoint(x: PAD + CGFloat(c + 1) * CELL, y: PAD + CGFloat(r) * CELL), true)
-        }
-        let k = e - Fence.hCount
-        let r = k / (Fence.n + 1), c = k % (Fence.n + 1)
-        return (CGPoint(x: PAD + CGFloat(c) * CELL, y: PAD + CGFloat(r) * CELL), CGPoint(x: PAD + CGFloat(c) * CELL, y: PAD + CGFloat(r + 1) * CELL), false)
-    }
-
     private func garden(_ m: Match?, _ st: Fence.State) -> some View {
         let me = place.mySeat
         let myTurn = m?.status == .playing && m?.turn == me
         let fences = Array(st.fences.utf8)
-        let beds = Array(st.beds.utf8)
-        let side: CGFloat = 336
-        let k = side / SIZE
-        return Canvas { ctx, _ in
-            ctx.scaleBy(x: k, y: k)
-            ctx.fill(Path(CGRect(x: 0, y: 0, width: SIZE, height: SIZE)), with: .color(Color(hex: "#3f6337")))
-            // the beds
-            for i in 0..<(Fence.n * Fence.n) {
-                let x = PAD + CGFloat(i % Fence.n) * CELL, y = PAD + CGFloat(i / Fence.n) * CELL
-                let owner = Side(rawValue: String(UnicodeScalar(beds[i])))
-                ctx.fill(Path(CGRect(x: x + 4, y: y + 4, width: CELL - 8, height: CELL - 8)), with: .color(Color(hex: owner == nil ? "#4f7a43" : "#5b3d2a")))
-                if let o = owner {
-                    let petal = Color(hex: o == .a ? "#ffc94a" : "#7fe0c0"), dark = Color(hex: o == .a ? "#b8741f" : "#2f8f78")
-                    for (px, py) in [(3, 0), (0, 3), (6, 3), (3, 6)] { ctx.fill(Path(CGRect(x: x + 14 + CGFloat(px) * 4, y: y + 14 + CGFloat(py) * 4, width: 8, height: 8)), with: .color(petal)) }
-                    for (px, py) in [(1, 1), (5, 1), (1, 5), (5, 5)] { ctx.fill(Path(CGRect(x: x + 14 + CGFloat(px) * 4, y: y + 14 + CGFloat(py) * 4, width: 8, height: 8)), with: .color(dark)) }
-                    ctx.fill(Path(CGRect(x: x + 26, y: y + 26, width: 8, height: 8)), with: .color(Color(hex: "#fff4c2")))
-                } else {
-                    ctx.fill(Path(CGRect(x: x + 14 + CGFloat((i * 7) % 20), y: y + 16 + CGFloat((i * 11) % 18), width: 4, height: 4)), with: .color(Color(hex: "#5f8c50")))
-                }
-            }
-            // the fences, built and not
-            for e in 0..<Fence.edges {
-                let (a, b, across) = geom(e)
-                let built = fences[e] != UInt8(ascii: ".")
-                let last = st.lastEdge == e
-                if built {
-                    let r = across ? CGRect(x: a.x, y: a.y - 4, width: CELL, height: 8) : CGRect(x: a.x - 4, y: a.y, width: 8, height: CELL)
-                    ctx.fill(Path(r), with: .color(Color(hex: last ? "#f1d27a" : "#c89a5c")))
-                    let hi = across ? CGRect(x: a.x, y: a.y - 4, width: CELL, height: 2) : CGRect(x: a.x - 4, y: a.y, width: 2, height: CELL)
-                    ctx.fill(Path(hi), with: .color(Color(hex: last ? "#fff4c2" : "#e2bf84")))
-                } else {
-                    var p = Path()
-                    p.move(to: a)
-                    p.addLine(to: b)
-                    ctx.stroke(p, with: .color(Color(hex: "#efe3cb").opacity(myTurn ? 0.3 : 0.18)), style: StrokeStyle(lineWidth: 2, dash: [4, 6]))
-                }
-            }
-            // the posts
-            for i in 0..<((Fence.n + 1) * (Fence.n + 1)) {
-                let r = CGRect(x: PAD + CGFloat(i % (Fence.n + 1)) * CELL - 6, y: PAD + CGFloat(i / (Fence.n + 1)) * CELL - 6, width: 12, height: 12)
-                ctx.fill(Path(r), with: .color(Color(hex: "#3b2a1e")))
-                ctx.fill(Path(r.insetBy(dx: 2, dy: 2)), with: .color(Color(hex: "#7a5232")))
-            }
+        return BoardPicture(w: BoardArt.width, h: BoardArt.width, key: "\(m?.id ?? ""):\(m?.seq ?? 0)", paint: { age, clock in
+            BoardArt.garden(st, age: age, turn: myTurn, seat: me, clock: clock)
+        }) { k in
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(SpatialTapGesture().onEnded { tap in
+                    guard let m, myTurn else { return }
+                    let px = tap.location.x / k, py = tap.location.y / k
+                    // the nearest gap to the tap, if it's close enough
+                    var best: (Int, CGFloat)?
+                    for e in 0..<Fence.edges where fences[e] == UInt8(ascii: ".") {
+                        let l = BoardArt.fenceLine(e)
+                        let dx = max(CGFloat(l.x0) - px, px - CGFloat(l.x1), 0), dy = max(CGFloat(l.y0) - py, py - CGFloat(l.y1), 0)
+                        let d = (dx * dx + dy * dy).squareRoot()
+                        if d < 12, d < (best?.1 ?? .infinity) { best = (e, d) }
+                    }
+                    guard let e = best?.0, let next = Play.fence(m, me, edge: e) else { return }
+                    Haptics.tap()
+                    place.saveGame(next)
+                })
+                .accessibilityLabel("The garden: tap a gap between two posts to add a bit of fence")
         }
-        .frame(width: side, height: side)
-        .overlay { Rectangle().strokeBorder(Color(hex: "#2b4426"), lineWidth: 4).padding(-4) }
-        .contentShape(Rectangle())
-        .gesture(SpatialTapGesture().onEnded { tap in
-            guard let m, myTurn else { return }
-            let p = CGPoint(x: tap.location.x / k, y: tap.location.y / k)
-            // the nearest gap to the tap, if it's close enough
-            var best: (Int, CGFloat)?
-            for e in 0..<Fence.edges where fences[e] == UInt8(ascii: ".") {
-                let (a, b, across) = geom(e)
-                let d: CGFloat = across
-                    ? (p.x < a.x ? hypot(p.x - a.x, p.y - a.y) : p.x > b.x ? hypot(p.x - b.x, p.y - b.y) : abs(p.y - a.y))
-                    : (p.y < a.y ? hypot(p.x - a.x, p.y - a.y) : p.y > b.y ? hypot(p.x - b.x, p.y - b.y) : abs(p.x - a.x))
-                if d < 22, d < (best?.1 ?? .infinity) { best = (e, d) }
-            }
-            guard let e = best?.0, let next = Play.fence(m, me, edge: e) else { return }
-            Haptics.tap()
-            place.saveGame(next)
-        })
-        .accessibilityLabel("The garden: tap a gap between two posts to add a bit of fence")
     }
 }
 
@@ -775,7 +737,6 @@ struct FenceGameView: View {
 
 struct LanternsGameView: View {
     let place: PlaceModel
-    private let cell: CGFloat = 40
 
     var body: some View {
         let m = place.games[.lanterns]
@@ -783,13 +744,7 @@ struct LanternsGameView: View {
         let st = m.map { Lanterns.State($0.state) } ?? Lanterns.State(starter: me)
         GameFrame(place: place, kind: .lanterns, match: m, marker: { GameArt.lantern($0) }, status: status(m, st)) {
             VStack(spacing: 12) {
-                HStack(spacing: 10) {
-                    GlyphView(glyph: GameArt.lantern(me), scale: 3)
-                    Text("You \(Lanterns.count(st.board, me))").font(.px(16, 700)).foregroundStyle(Color.paper)
-                    Text("·").foregroundStyle(Color.paper.opacity(0.5))
-                    GlyphView(glyph: GameArt.lantern(me.other), scale: 3)
-                    Text("\(place.theirName) \(Lanterns.count(st.board, me.other))").font(.px(16, 700)).foregroundStyle(Color.paper)
-                }
+                ShareBar(place: place, mine: Lanterns.count(st.board, me), theirs: Lanterns.count(st.board, me.other)) { GameArt.lantern($0) }
                 pond(m, st)
             }
         } actions: {
@@ -808,7 +763,7 @@ struct LanternsGameView: View {
         }
         if m.turn == me {
             let before = st.passed == me.other ? "\(partner) had nowhere to light, so you go again. " : m.seq > 0 && m.updatedBy == me.other ? "\(partner) \(m.last). " : ""
-            return say((before, false), ("Your move.", true), (" The little dots show where you can light one.", false))
+            return say((before, false), ("Your move.", true), (" The numbers show where you can light one, and how many it’d turn.", false))
         }
         if st.passed == me { return say(("You had nowhere to light, so it’s ", false), ("\(partner)’s move", true), (" again.", false)) }
         return waiting(m, me: me, partner: partner, verb: "light a lantern")
@@ -818,95 +773,30 @@ struct LanternsGameView: View {
         let me = place.mySeat
         let myTurn = m?.status == .playing && m?.turn == me
         let legal = Set(myTurn ? Lanterns.legal(st.board, me) : [])
-        let board = Array(st.board.utf8)
-        let flipped = Set(st.flipped)
-        return VStack(spacing: 0) {
-            ForEach(0..<Lanterns.size, id: \.self) { y in
-                HStack(spacing: 0) {
-                    ForEach(0..<Lanterns.size, id: \.self) { x in
-                        let i = Lanterns.at(x, y)
-                        LanternSquare(side: Side(rawValue: String(UnicodeScalar(board[i]))), dark: (y + i) % 2 == 1, last: st.lastCell == i, legal: legal.contains(i),
-                                      blink: flipped.contains(i) && m?.status == .over, size: cell) {
-                            guard let m, legal.contains(i), let next = Play.lanterns(m, me, cell: i) else { return }
-                            Haptics.tap()
-                            place.saveGame(next)
+        let board = Array(st.board.utf8), c = CGFloat(BoardArt.lanternCell), over = m?.status == .over
+        return BoardPicture(w: BoardArt.width, h: BoardArt.width, key: "\(m?.id ?? ""):\(m?.seq ?? 0)", paint: { age, clock in
+            BoardArt.river(st, age: age, turn: myTurn && age > 0.9, seat: me, over: over, clock: clock)
+        }) { k in
+            VStack(spacing: 0) {
+                ForEach(0..<Lanterns.size, id: \.self) { y in
+                    HStack(spacing: 0) {
+                        ForEach(0..<Lanterns.size, id: \.self) { x in
+                            let i = Lanterns.at(x, y), side = Side(rawValue: String(UnicodeScalar(board[i])))
+                            BoardSpot(label: "Row \(y + 1), \(x + 1): \(side.map { "\(place.seatName($0))’s" } ?? (legal.contains(i) ? "you can light one here" : "empty"))", can: legal.contains(i), w: c * k, h: c * k) {
+                                guard let m, let next = Play.lanterns(m, me, cell: i) else { return }
+                                Haptics.tap()
+                                place.saveGame(next)
+                            }
                         }
                     }
                 }
             }
+            .padding(CGFloat(BoardArt.riverEdge) * k)
         }
-        .padding(2)
-        .background(Color(hex: "#24485a"))
-        .overlay { Rectangle().strokeBorder(Color(hex: "#0c1c25"), lineWidth: 4).padding(-4) }
-        .padding(4)
-    }
-}
-
-struct LanternSquare: View {
-    let side: Side?
-    let dark: Bool
-    let last: Bool
-    let legal: Bool
-    let blink: Bool
-    let size: CGFloat
-    var tap: () -> Void
-
-    var body: some View {
-        Button(action: tap) {
-            ZStack {
-                Rectangle().fill(Color(hex: dark ? "#1d3b4a" : "#1a3542"))
-                if last { Rectangle().strokeBorder(Color(hex: "#f1d27a"), lineWidth: 2) }
-                if let side {
-                    GlowGlyph(glyph: GameArt.lantern(side), scale: 4, glow: GameArt.glow(side))
-                        .id(side)
-                        .transition(.scale.combined(with: .opacity))
-                        .modifier(Blink(on: blink))
-                } else if legal {
-                    Rectangle().fill(Color(hex: "#f1d27a").opacity(0.75)).frame(width: 6, height: 6)
-                }
-            }
-            .frame(width: size, height: size)
-            .animation(.easeOut(duration: 0.25), value: side)
-        }
-        .buttonStyle(.plain)
-        .disabled(!legal)
     }
 }
 
 /* ---------- Paper Boats ---------- */
-
-enum BoatArt {
-    /// a folded paper boat, `len` cells long (9 pixels each), turned to run down when `down`
-    static func image(_ b: Boats.Boat, soggy: Bool) -> CGImage? {
-        let w = b.len * 9
-        let buf = PixelBuffer(w, 9)
-        let c = soggy
-            ? (hull: RGB("#8f8676"), shade: RGB("#7a7263"), dark: RGB("#645d51"), sail: RGB("#9c9383"), edge: RGB("#4d473e"))
-            : (hull: RGB("#efe3cb"), shade: RGB("#d8c7a4"), dark: RGB("#bfae8c"), sail: RGB("#f7eedb"), edge: RGB("#8f7f64"))
-        buf.rect(1, 4, w - 2, 1, c.edge)
-        buf.rect(1, 5, w - 2, 1, c.hull)
-        buf.rect(2, 6, w - 4, 1, c.shade)
-        buf.rect(3, 7, w - 6, 1, c.dark)
-        buf.rect(3, 8, w - 6, 1, c.edge)
-        let sails = max(1, Int((Double(b.len) / 2).rounded()))
-        for s in 0..<sails {
-            let cx = Int(((Double(s) + 0.5) * Double(w) / Double(sails)).rounded())
-            for k in 0..<4 { buf.rect(cx - k, 1 + k, k + 1, 1, k % 2 == 1 ? c.sail : c.shade) }
-            buf.rect(cx, 0, 1, 5, c.edge)
-        }
-        if !b.down { return Pixels.image(buf.data, w, 9) }
-        // turned a quarter clockwise
-        var out = [UInt8](repeating: 0, count: w * 9 * 4)
-        for y in 0..<9 {
-            for x in 0..<w {
-                let from = (y * w + x) * 4
-                let to = (x * 9 + (8 - y)) * 4
-                for k in 0..<4 { out[to + k] = buf.data[from + k] }
-            }
-        }
-        return Pixels.image(out, 9, w)
-    }
-}
 
 struct PondView: View {
     let label: String
@@ -914,12 +804,18 @@ struct PondView: View {
     var soggy: [Boats.Boat] = []
     let shots: String
     var last: Int?
+    /// your own pond (rather than theirs)
+    var mine = false
+    /// changes with every guess
+    var key = ""
     var canAim: (Int) -> Bool = { _ in false }
     var onCell: ((Int) -> Void)?
     private let p: CGFloat = 36
 
     var body: some View {
         let marks = Array(shots.utf8)
+        // (a guess to make, rather than boats to turn)
+        let aiming = !mine && onCell != nil && (0..<Boats.cells).contains { canAim($0) }
         VStack(spacing: 6) {
             Text(label).font(.px(17, 700)).foregroundStyle(Color.paper)
             HStack(alignment: .top, spacing: 4) {
@@ -935,63 +831,26 @@ struct PondView: View {
                             Text(String(l)).font(.pxTiny).foregroundStyle(Color.paper.opacity(0.7)).frame(width: p, height: p * 0.6)
                         }
                     }
-                    ZStack(alignment: .topLeading) {
-                        Rectangle().fill(Color(hex: "#3d6d84"))
-                        // the grid
-                        Path { path in
-                            for k in 1..<Boats.size {
-                                path.addRect(CGRect(x: CGFloat(k) * p, y: 0, width: 1, height: p * 8))
-                                path.addRect(CGRect(x: 0, y: CGFloat(k) * p, width: p * 8, height: 1))
-                            }
-                        }
-                        .fill(Color(hex: "#356073").opacity(0.6))
-                        ForEach(Array((soggy + boats).enumerated()), id: \.offset) { i, b in
-                            PixelImage(image: BoatArt.image(b, soggy: i < soggy.count), scale: p / 9)
-                                .offset(x: CGFloat(b.x) * p, y: CGFloat(b.y) * p)
-                        }
+                    BoardPicture(w: BoardArt.pond, h: BoardArt.pond, key: key, paint: { age, clock in
+                        BoardArt.pond(boats: boats, soggy: soggy, shots: shots, last: last, age: age, aim: aiming, mine: mine, clock: clock)
+                    }) { k in
                         VStack(spacing: 0) {
                             ForEach(0..<Boats.size, id: \.self) { y in
                                 HStack(spacing: 0) {
                                     ForEach(0..<Boats.size, id: \.self) { x in
-                                        let i = Boats.idx(x, y)
-                                        PondSquare(index: i, mark: i < marks.count ? marks[i] : UInt8(ascii: "."), last: last == i, size: p, enabled: onCell != nil && canAim(i)) { onCell?(i) }
+                                        let i = Boats.idx(x, y), mark = i < marks.count ? marks[i] : UInt8(ascii: ".")
+                                        BoardSpot(label: "\(Boats.coordName(i))\(mark == UInt8(ascii: "x") ? ", hit" : mark == UInt8(ascii: "o") ? ", water" : "")",
+                                                  can: onCell != nil && canAim(i), w: CGFloat(BoardArt.pondCell) * k, h: CGFloat(BoardArt.pondCell) * k) { onCell?(i) }
                                     }
                                 }
                             }
                         }
                     }
-                    .frame(width: p * 8, height: p * 8)
-                    .overlay { Rectangle().strokeBorder(Color(hex: "#2b4e60"), lineWidth: 4).padding(-4) }
+                    .frame(width: p * 8 + 8, height: p * 8 + 8)
+                    .padding(-4)
                 }
             }
         }
-    }
-}
-
-struct PondSquare: View {
-    let index: Int
-    let mark: UInt8
-    let last: Bool
-    let size: CGFloat
-    let enabled: Bool
-    var tap: () -> Void
-
-    var body: some View {
-        let hit = mark == UInt8(ascii: "x"), water = mark == UInt8(ascii: "o")
-        Button(action: tap) {
-            ZStack {
-                Color.clear
-                if hit { GlyphView(glyph: GameArt.hit, scale: size * 0.62 / 7) }
-                if water { GlyphView(glyph: GameArt.miss, scale: size * 0.56 / 7).opacity(0.85) }
-                if last { Rectangle().strokeBorder(Color(hex: "#f1d27a"), lineWidth: 2) }
-            }
-            .frame(width: size, height: size)
-            .contentShape(Rectangle())
-            .modifier(Blink(on: last))
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .accessibilityLabel("\(Boats.coordName(index))\(hit ? ", hit" : water ? ", water" : "")")
     }
 }
 
@@ -1024,7 +883,7 @@ struct BoatsGameView: View {
                     Haptics.tap()
                     place.saveGame(Play.newBoats(me, wins: m?.wins))
                 }
-                .buttonStyle(.px(.sage))
+                .buttonStyle(.px(.sage, wide: true))
             } else if settingUp, let m {
                 Button("Shuffle") { draft = Boats.randomFleet { Double.random(in: 0..<1) } }.buttonStyle(.px(.paper))
                 Button("Hide my boats") {
@@ -1042,7 +901,7 @@ struct BoatsGameView: View {
         let shown: [Boats.Boat] = settingUp || mine == nil ? draft : mine!
         let aim: (Int) -> Bool = { settingUp && Boats.boatAt(draft, $0) != nil }
         let tap: ((Int) -> Void)? = settingUp ? { turn($0) } : nil
-        return PondView(label: "Your pond", boats: shown, shots: String(repeating: ".", count: Boats.cells), canAim: aim, onCell: tap)
+        return PondView(label: "Your pond", boats: shown, shots: String(repeating: ".", count: Boats.cells), mine: true, canAim: aim, onCell: tap)
     }
 
     private func ponds(_ m: Match, _ st: Boats.State) -> some View {
@@ -1064,11 +923,11 @@ struct BoatsGameView: View {
         }
         return VStack(spacing: 18) {
             VStack(spacing: 4) {
-                PondView(label: "\(place.theirName)’s pond", boats: theirAfloat, soggy: theirSunk, shots: myShots, last: lastMine, canAim: aim, onCell: shoot)
+                PondView(label: "\(place.theirName)’s pond", boats: theirAfloat, soggy: theirSunk, shots: myShots, last: lastMine, key: "\(m.id ?? ""):\(m.seq)", canAim: aim, onCell: shoot)
                 Text(afloat(theirSunk.count)).font(.pxSmall).foregroundStyle(Color.paper.opacity(0.8))
             }
             VStack(spacing: 4) {
-                PondView(label: "Your pond", boats: myAfloat, soggy: mySunk, shots: theirShots, last: lastTheirs)
+                PondView(label: "Your pond", boats: myAfloat, soggy: mySunk, shots: theirShots, last: lastTheirs, mine: true, key: "\(m.id ?? ""):\(m.seq)")
                 Text(afloat(mySunk.count)).font(.pxSmall).foregroundStyle(Color.paper.opacity(0.8))
             }
         }
@@ -1091,7 +950,7 @@ struct BoatsGameView: View {
 
     private func status(_ m: Match?, _ st: Boats.State, _ settingUp: Bool) -> Text {
         let me = place.mySeat, partner = place.theirName
-        guard let m else { return say(("Hide four paper boats on your pond. \(partner) hides theirs, then you take turns guessing where the other’s are. Say your guesses out loud if you’re on a call.", false)) }
+        guard let m else { return say(("Hide four paper boats on your pond. \(partner) hides theirs, then you take turns guessing where the other’s are. Find one and you go again. Say your guesses out loud if you’re on a call.", false)) }
         if m.status == .over {
             if m.winner == me.rawValue { return say(("You sank all of \(partner)’s boats. You win!", true)) }
             return say(("\(partner) sank all your boats", true), (" and wins this one.", false))
@@ -1100,8 +959,10 @@ struct BoatsGameView: View {
         if m.status == .setup { return say(("Your boats are hidden. Waiting for \(partner) to hide theirs.", false)) }
         if m.turn == me {
             if m.updatedBy == me.other && m.last != "hid their boats" { return say(("\(partner) \(m.last). ", false), ("Your turn:", true), (" pick a spot on their pond.", false)) }
+            if m.updatedBy == me && m.last != "hid their boats" { return say(("You \(m.last). ", false), ("Go again!", true)) }
             return say(("Both ponds are ready. ", false), ("You go first:", true), (" pick a spot on \(partner)’s pond.", false))
         }
+        if m.updatedBy == me.other && m.last != "hid their boats" { return say(("\(partner) \(m.last), ", false), ("and goes again.", true)) }
         if m.updatedBy == me && m.last != "hid their boats" { return say(("You \(m.last). Now it’s ", false), ("\(partner)’s turn", true), (".", false)) }
         return say(("Both ponds are ready. ", false), ("\(partner) goes first.", true))
     }

@@ -67,82 +67,6 @@ struct Raster {
 
 /* ---------- Coasters ---------- */
 
-enum CoastersArt {
-    static let W = Int(Coasters.w), H = Int(Coasters.h)
-
-    /// the coffee table, drawn once: planks, rails, the goal slots, the centre line and circle
-    static let table: Raster = {
-        var r = Raster(W, H)
-        let wood = [RGB("#8a5a3c"), RGB("#83553a"), RGB("#8f5f40"), RGB("#7d5036")]
-        for y in 0..<H {
-            r.fill(0, y, W, 1, wood[(y / 10) % wood.count])
-            if y % 10 == 0 { r.fill(0, y, W, 1, RGB("#5e3c28")) }
-        }
-        // grain
-        for k in 0..<140 {
-            let x = (k * 37) % W, y = (k * 53 + k / 3) % H
-            if y % 10 != 0 { r.fill(x, y, 2 + k % 3, 1, RGB(60, 36, 24), 0.35) }
-        }
-        // the play markings
-        let line = RGB("#efe3cb")
-        let mid = Int(Coasters.mid)
-        for x in stride(from: 2, to: W - 2, by: 4) { r.fill(x, mid, 2, 1, line, 0.55) }
-        for a in stride(from: 0, to: 48, by: 2) {
-            let t = Double(a) / 48 * .pi * 2
-            r.fill(Int(jsRound(Double(W) / 2 + cos(t) * 13)), Int(jsRound(Coasters.mid + sin(t) * 13)), 1, 1, line, 0.55)
-        }
-        for a in 0...24 {
-            let t = Double(a) / 24 * .pi
-            let x = Int(jsRound(Double(W) / 2 + cos(t) * 20))
-            r.fill(x, Int(jsRound(sin(t) * 18)), 1, 1, line, 0.3)
-            r.fill(x, Int(jsRound(Double(H) - 1 - sin(t) * 18)), 1, 1, line, 0.3)
-        }
-        // rails, and the goal slots in the ends
-        let rail = RGB("#3a2418")
-        r.fill(0, 0, 2, H, rail)
-        r.fill(W - 2, 0, 2, H, rail)
-        r.fill(0, 0, W, 2, rail)
-        r.fill(0, H - 2, W, 2, rail)
-        // the rounded corners (the puck rolls round them: Coasters.cornerR)
-        let cr = Coasters.cornerR
-        for j in 0..<Int(cr) {
-            let dy = cr - (Double(j) + 0.5)
-            let w = Int((cr - (cr * cr - dy * dy).squareRoot()).rounded(.up)) + 1
-            r.fill(0, j, w, 1, rail)
-            r.fill(W - w, j, w, 1, rail)
-            r.fill(0, H - 1 - j, w, 1, rail)
-            r.fill(W - w, H - 1 - j, w, 1, rail)
-        }
-        let g0 = Int(Coasters.goalX0), g1 = Int(Coasters.goalX1)
-        r.fill(g0, 0, g1 - g0, 3, RGB("#140c0e"))
-        r.fill(g0, H - 3, g1 - g0, 3, RGB("#140c0e"))
-        for (x, y) in [(g0 - 1, 0), (g1, 0), (g0 - 1, H - 4), (g1, H - 4)] { r.fill(x, y, 1, 4, RGB("#e2b359")) }
-        return r
-    }()
-
-    static func coaster(_ r: inout Raster, _ x: Double, _ y: Double, _ band: RGB) {
-        let R = Int(Coasters.malletR)
-        r.disc(x + 1, y + 1, R, RGB(20, 10, 8), 0.45)
-        r.disc(x, y, R, RGB("#6b4a2f"))
-        r.disc(x, y, R - 1, RGB("#c89a5c"))
-        r.ring(x, y, Coasters.malletR - 3, band)
-        let xi = Int(jsRound(x)), yi = Int(jsRound(y))
-        for (dx, dy) in [(-4, 2), (3, -4), (2, 4)] { r.fill(xi + dx, yi + dy, 1, 1, RGB("#a87a44")) }
-        r.disc(x, y, 1, band)
-    }
-
-    static func cap(_ r: inout Raster, _ x: Double, _ y: Double, radius: Double = Coasters.puckR) {
-        let R = Int(radius)
-        r.disc(x + 1, y + 1, R, RGB(20, 10, 8), 0.45)
-        r.disc(x, y, R, RGB("#8f2f2b"))
-        r.disc(x, y, R - 1, RGB("#c4453f"))
-        r.fill(Int(jsRound(x)) - 1, Int(jsRound(y)) - 2, 2, 1, RGB("#f08a80"))
-    }
-
-    static let mine = RGB("#b8674f")
-    static let theirs = RGB("#8a9a72")
-}
-
 struct CoastersGameView: View {
     let place: PlaceModel
     var body: some View {
@@ -161,6 +85,11 @@ private final class TableMemory {
     /// the cap and their coaster as last drawn, and how far the latest word moved them (shrinking to nothing)
     var shown: [String: (x: Double, y: Double)] = [:]
     var miss: [String: (x: Double, y: Double)] = [:]
+    let stage = CoasterStage()
+    /// where the cap's been (as you see the table), and the last few touches
+    var trail: [(x: Double, y: Double)] = []
+    var hits: [(x: Double, y: Double, at: Double)] = []
+    var hitsSeen = 0
 }
 
 private struct CoastersBoard: View {
@@ -172,6 +101,8 @@ private struct CoastersBoard: View {
     @State private var memory = TableMemory()
     @State private var flash: (who: Side, at: Double)?
     @State private var goals = -1
+    /// on FaceTime: the score stops short of its window (CallWatch.swift)
+    @Environment(\.callSlot) private var call
 
     var body: some View {
         let s = session.state
@@ -180,31 +111,42 @@ private struct CoastersBoard: View {
         let live = session.stage(now: now) == .play && s != nil && s?.winner == nil
         let serving = s.map { now < session.local($0.serveAt) && ($0.score[.a] ?? 0) + ($0.score[.b] ?? 0) > 0 } ?? false
         LiveFrame(place: place, session: session, title: "Coasters",
-                  points: ["Drag your coaster around your half.", "Knock the bottle cap into \(place.theirName)’s goal.", "First to \(Coasters.toWin) wins."],
+                  points: ["Drag your coaster around your half.", "Knock the bottle cap into \(place.theirName)’s goal. The longer the rally, the faster it goes.", "First to \(Coasters.toWin) wins."],
                   playing: say(("You \(s?.score[me] ?? 0) · \(s?.score[them] ?? 0) \(partner)", true), (serving ? " · next serve in a moment…" : "", false)), now: now,
+                  fullBleed: true,
                   // (someone's one goal away)
                   heat: s.map { max($0.score[.a] ?? 0, $0.score[.b] ?? 0) >= $0.toWin - 1 } == true ? 1 : 0) {
-            VStack(spacing: 10) {
-                HStack {
-                    HStack(spacing: 8) { Text(partner).lineLimit(1).fixedSize(); Pips(won: s?.score[them] ?? 0, of: s?.toWin ?? Coasters.toWin) }
-                    Spacer()
-                    Text("their goal ↑").font(.pxSmall).opacity(0.7)
-                }
-                ZStack {
-                    // (as big as the screen allows: the table keeps its shape)
-                    table(s, live: live).frame(maxWidth: .infinity, maxHeight: .infinity)
+            GeometryReader { g in
+                let bar = max(CallSize.screenTop, 44) + 50
+                let fit = CoasterStage.Fit(width: Double(g.size.width), height: Double(g.size.height), top: Double(bar) + 34)
+                ZStack(alignment: .top) {
+                    table(s, live: live, fit: fit)
+                        .frame(width: g.size.width, height: g.size.height)
+                    HStack(spacing: 10) {
+                        Text("You \(s?.score[me] ?? 0)").foregroundStyle(Color(hex: me == .a ? "#ffd76a" : "#9bf0d4"))
+                        Text("–").opacity(0.6)
+                        Text("\(s?.score[them] ?? 0) \(partner)").foregroundStyle(Color(hex: me == .a ? "#9bf0d4" : "#ffd76a")).lineLimit(1)
+                    }
+                    .font(.px(20, 700)).monospacedDigit()
+                    .foregroundStyle(Color.paperHi)
+                    .padding(.horizontal, 14).padding(.vertical, 4)
+                    .background(Color.black.opacity(0.6))
+                    .padding(.top, bar)
+                    .padding(.trailing, call.map { $0.width + 4 } ?? 0)
+                    .allowsHitTesting(false)
                     if let f = flash, now - f.at < 1000 {
-                        Text(f.who == me ? "Goal!" : "\(partner) scores").font(.px(30, 700)).foregroundStyle(Color.inkSoft).padding(.horizontal, 20).padding(.vertical, 8).pxCard()
+                        Text(f.who == me ? "Goal!" : "\(partner) scores").font(.px(32, 700)).foregroundStyle(Color.inkSoft).padding(.horizontal, 20).padding(.vertical, 8).pxCard()
+                            .frame(maxHeight: .infinity)
+                            .allowsHitTesting(false)
+                    } else if let k = s?.rally, k >= 8, s?.winner == nil {
+                        Text("Rally of \(k)!").font(.px(17, 700)).foregroundStyle(Color(hex: "#ffd76a"))
+                            .padding(.horizontal, 10).padding(.vertical, 3).background(Color.black.opacity(0.55))
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                            .padding(.bottom, 14)
+                            .allowsHitTesting(false)
                     }
                 }
-                HStack {
-                    HStack(spacing: 8) { Text("You"); Pips(won: s?.score[me] ?? 0, of: s?.toWin ?? Coasters.toWin) }
-                    Spacer()
-                    Text("your goal ↓").font(.pxSmall).opacity(0.7)
-                }
             }
-            .font(.px(16, 700))
-            .foregroundStyle(Color.paper)
             .onChange(of: s.map { ($0.score[.a] ?? 0) + ($0.score[.b] ?? 0) }) { _, total in
                 guard let total, let s else { return }
                 if goals >= 0 && total > goals, let who = s.lastGoal {
@@ -222,19 +164,19 @@ private struct CoastersBoard: View {
     }
 
     /// the table as you see it: your own goal at the bottom
-    private func table(_ s: Coasters.State?, live: Bool) -> some View {
+    private func table(_ s: Coasters.State?, live: Bool, fit: CoasterStage.Fit) -> some View {
         let me = place.mySeat
         let flip = me == .b
         func view(_ x: Double, _ y: Double) -> (Double, Double) { flip ? (Coasters.w - x, Coasters.h - y) : (x, y) }
-        var r = CoastersArt.table
+        let mem = memory
+        var look = CoasterStage.Look(cap: (Coasters.w / 2, Coasters.mid), mine: (Coasters.w / 2, Coasters.h - 22), theirs: (Coasters.w / 2, 22))
         if let s {
-            let mem = memory
             let dt = max(0, min(0.1, (now - mem.at) / 1000))
             mem.at = now
             let fresh = s.t != mem.heard
             mem.heard = s.t
             let age = max(0, (now - session.local(s.t)) / 1000)
-            let p = now < session.local(s.serveAt) ? s.puck : Coasters.glide(s.puck, age, rule: s.rule)
+            let p = now < session.local(s.serveAt) ? s.puck : Coasters.glide(s.puck, age, rule: s.rule, rally: s.rally)
             let mine = s.mal[me]!, other = s.mal[me.other]!
             // your own coaster goes where your finger takes it straight away (as it will on the host's screen),
             // rather than waiting to hear back where it got to
@@ -269,28 +211,41 @@ private struct CoastersBoard: View {
             let cap = smooth("cap", (x: p.x, y: p.y), still: serving)
             let m2 = smooth("them", Coasters.towards(other.x, other.y, other.tx, other.ty, age))
             let pv = view(cap.x, cap.y), v1 = view(m1.x, m1.y), v2 = view(m2.x, m2.y)
-            CoastersArt.cap(&r, pv.0, pv.1, radius: s.tune.r)
-            CoastersArt.coaster(&r, v2.0, v2.1, CoastersArt.theirs)
-            CoastersArt.coaster(&r, v1.0, v1.1, CoastersArt.mine)
-        } else {
-            let a = view(Coasters.w / 2, Coasters.h - 22), b = view(Coasters.w / 2, 22)
-            CoastersArt.coaster(&r, (me == .a ? a : b).0, (me == .a ? a : b).1, CoastersArt.mine)
-            CoastersArt.coaster(&r, (me == .a ? b : a).0, (me == .a ? b : a).1, CoastersArt.theirs)
-            let p = view(Coasters.w / 2, Coasters.mid)
-            CoastersArt.cap(&r, p.0, p.1)
-        }
-        let image = r.image
-        return GeometryReader { g in
-            Group {
-                if let image { Image(decorative: image, scale: 1).resizable().interpolation(.none) } else { Color(hex: "#8a5a3c") }
+            look.cap = pv
+            look.capR = s.tune.r
+            look.mine = v1
+            look.theirs = v2
+            look.heat = min(1, Double(s.rally ?? 0) / 14)
+            // the trail, and a spark wherever the cap was touched
+            if serving { mem.trail = [] } else {
+                mem.trail.insert(pv, at: 0)
+                if mem.trail.count > 9 { mem.trail.removeLast() }
             }
+            if s.hits != mem.hitsSeen {
+                if s.hits > mem.hitsSeen { mem.hits.append((pv.0, pv.1, now)) }
+                mem.hitsSeen = s.hits
+            }
+            mem.hits.removeAll { now - $0.at > 300 }
+            look.trail = mem.trail
+            look.hits = mem.hits.map { ($0.x, $0.y, (now - $0.at) / 1000) }
+        }
+        if let f = flash { look.goal = f.who == me ? 1 : -1; look.goalAge = (now - f.at) / 1000 }
+        let mine = place.seatLook(me) ?? Wardrobe.defaultA, theirs = place.seatLook(me.other) ?? Wardrobe.defaultB
+        let image = Pixels.image(mem.stage.paint(look, me: mine, them: theirs, tones: (me, me.other), fit: fit, clock: now / 1000))
+        return GeometryReader { _ in
+            Group {
+                if let image { Image(decorative: image, scale: 1).resizable().interpolation(.none) } else { Color(hex: "#6e4630") }
+            }
+            .frame(width: CGFloat(Double(fit.w) * fit.unit), height: CGFloat(Double(fit.h) * fit.unit))
             .contentShape(Rectangle())
             // (ahead of the page scrolling: a finger on the table moves your coaster)
             .highPriorityGesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { v in
                         guard live else { return }
-                        let vx = v.location.x / g.size.width * Coasters.w, vy = v.location.y / g.size.height * Coasters.h
+                        // (from the screen to the table)
+                        let vx = (Double(v.location.x) / fit.unit - Double(fit.x)) / Double(CoasterStage.k)
+                        let vy = (Double(v.location.y) / fit.unit - Double(fit.y)) / Double(CoasterStage.k)
                         let t = view(vx, vy)
                         let a = Coasters.reach(me, t.0, t.1)
                         aim = a
@@ -298,8 +253,6 @@ private struct CoastersBoard: View {
                     }
             )
         }
-        .aspectRatio(Coasters.w / Coasters.h, contentMode: .fit)
-        .overlay(Rectangle().strokeBorder(Color(hex: "#1b1411"), lineWidth: 4))
         .accessibilityLabel("The coffee table. Move your finger on your half to move your coaster.")
     }
 }
@@ -618,26 +571,33 @@ struct ShiftStar: View {
     static let empty = Glyph(rows, ["x": "#6d5a50"])
 }
 
-/// the ten shifts, on the poster: the stars you've had on each, and the one you'll start on
-private struct ShiftPicker: View {
-    let start: KitchenStart
+/// a game's levels on its poster: the stars you've had on each, and the one you'll start on (Kitchen Rush's shifts,
+/// Meet Me Halfway's levels)
+struct LevelPicker: View {
+    /// what one's called: "Shift", "Level"
+    let word: String
+    let count: Int
+    let on: Int
+    let stars: [Int: Int]
+    let name: (Int) -> String
+    let isOpen: (Int) -> Bool
+    let pick: (Int) -> Void
     var body: some View {
-        let on = start.shift, info = Kitchen.shift(on)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Shift \(on): \(info.name)").font(.px(16, 700)).foregroundStyle(Color.inkSoft).lineLimit(1).minimumScaleFactor(0.8)
+                Text("\(word) \(on): \(name(on))").font(.px(16, 700)).foregroundStyle(Color.inkSoft).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
-                Text("\(start.place.bests.shifts.values.reduce(0, +)) of 30").font(.px(13, 700)).foregroundStyle(Color.muted)
+                Text("\(stars.values.reduce(0, +)) of \(count * 3)").font(.px(13, 700)).foregroundStyle(Color.muted)
                 ShiftStar(on: true)
             }
             ScrollViewReader { scroller in
                 ScrollView(.horizontal) {
                     HStack(spacing: 6) {
-                        ForEach(1...Kitchen.shifts.count, id: \.self) { n in
-                            let open = start.isOpen(n), have = start.place.bests.shifts[n] ?? 0
+                        ForEach(1...count, id: \.self) { n in
+                            let open = isOpen(n), have = stars[n] ?? 0
                             Button {
                                 Haptics.select()
-                                start.picked = n
+                                pick(n)
                             } label: {
                                 VStack(spacing: 4) {
                                     if open { Text("\(n)").font(.px(17, 700)).foregroundStyle(Color.inkSoft) } else { GlyphView(glyph: Icons.lock, scale: 1.8).frame(height: 20) }
@@ -650,7 +610,7 @@ private struct ShiftPicker: View {
                             .buttonStyle(.press)
                             .disabled(!open)
                             .id(n)
-                            .accessibilityLabel("Shift \(n), \(Kitchen.shift(n).name). \(open ? "\(have) of 3 stars" : "Locked")")
+                            .accessibilityLabel("\(word) \(n), \(name(n)). \(open ? "\(have) of 3 stars" : "Locked")")
                             .accessibilityAddTraits(n == on ? .isSelected : [])
                         }
                     }
@@ -662,5 +622,12 @@ private struct ShiftPicker: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .pxBox()
+    }
+}
+
+private struct ShiftPicker: View {
+    let start: KitchenStart
+    var body: some View {
+        LevelPicker(word: "Shift", count: Kitchen.shifts.count, on: start.shift, stars: start.place.bests.shifts, name: { Kitchen.shift($0).name }, isOpen: { start.isOpen($0) }) { start.picked = $0 }
     }
 }

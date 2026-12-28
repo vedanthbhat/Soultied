@@ -15,10 +15,16 @@ private func seatsDoc(_ s: [Side: Int]) -> Doc { ["a": s[.a] ?? 0, "b": s[.b] ??
 /* ---------- Tug of War ---------- */
 
 /// Tap as fast as you can. Every tap pulls the ribbon a little towards you; get it all the way over (a lead of
-/// `pull` taps) and you win, or whoever's ahead when the twenty seconds are up does.
+/// `pull` taps) and you win, or whoever's ahead when the twenty seconds are up does. Three times a game there's a
+/// HEAVE: a moment's warning, then the first tap after the call pulls as hard as five.
 public struct Tug: LiveRules {
     public static let durationMs: Double = 20000
     public static let pull = 28
+    /// when the heaves come (this long before the end), how long the warning is, how long you've got, and what one's worth
+    public static let heavesAt: [Double] = [13500, 8000, 3000]
+    public static let holdMs: Double = 1100
+    public static let heaveMs: Double = 800
+    public static let heavePull = 5
 
     public struct State: LiveValue, Equatable {
         public var taps: [Side: Int]
@@ -30,6 +36,8 @@ public struct Tug: LiveRules {
         public var rule: String?
         /// Final stretch: the extra pull from taps in the last five seconds
         public var bonus: [Side: Int]?
+        /// whose app knows about heaves (there are none unless both do, so nobody's pulled over by something they can't see)
+        public var up: Set<Side> = []
 
         public init?(_ d: Doc) {
             guard let e = d.num("endsAt") else { return nil }
@@ -39,6 +47,7 @@ public struct Tug: LiveRules {
             winner = d.str("winner")
             rule = d.str("rule")
             if d["bonus"] is Doc { bonus = seats(d["bonus"]) }
+            if let u = d["up"] as? Doc { up = Set([Side.a, .b].filter { u.bool($0.rawValue) }) }
         }
 
         init(endsAt: Double, rule: String? = nil) {
@@ -53,7 +62,23 @@ public struct Tug: LiveRules {
             var d: Doc = ["taps": seatsDoc(taps), "pos": pos, "endsAt": endsAt, "winner": winner as Any? ?? NSNull()]
             if let rule { d["rule"] = rule }
             if let bonus { d["bonus"] = seatsDoc(bonus) }
+            if !up.isEmpty {
+                var u: Doc = [:]
+                for s in up { u[s.rawValue] = true }
+                d["up"] = u
+            }
             return d
+        }
+
+        /// what's being called at this moment: a heave coming ("hold"), or on now ("heave"), and which one it is
+        public func call(_ now: Double) -> (what: String, n: Int)? {
+            guard up.count == 2, winner == nil else { return nil }
+            for (i, h) in Tug.heavesAt.enumerated() {
+                let at = endsAt - h
+                if now >= at - Tug.holdMs && now < at { return ("hold", i + 1) }
+                if now >= at && now < at + Tug.heaveMs { return ("heave", i + 1) }
+            }
+            return nil
         }
 
         /// how big a lead pulls the ribbon all the way over
@@ -69,8 +94,11 @@ public struct Tug: LiveRules {
         public init?(_ d: Doc) {
             guard let t = d.num("taps") else { return nil }
             taps = Int(t.rounded(.down))
+            v = d.int("v")
         }
-        public var doc: Doc { ["taps": taps] }
+        /// 2: this app knows about heaves
+        public var v: Int? = 2
+        public var doc: Doc { v == nil ? ["taps": taps] : ["taps": taps, "v": v!] }
     }
 
     public var rng: Random
@@ -103,6 +131,7 @@ public struct Tug: LiveRules {
         if n <= mine { return nil }
         var next = s
         next.taps[seat] = n
+        if a.v != nil && s.rule == nil { next.up.insert(seat) }
         // Final stretch: in the last five seconds every tap counts twice
         if var b = next.bonus, now >= s.endsAt - 5000 {
             b[seat] = (b[seat] ?? 0) + (n - mine)
@@ -121,7 +150,12 @@ public struct Tug: LiveRules {
         return LiveResult(winner: w, line: all ? "pulled the ribbon all the way over" : "won Tug of War by \(abs(s.lead)) taps", score: s.taps)
     }
 
-    public func bot(_ s: State, _ seat: Side, now: Double) -> Act? { rng() < 0.82 ? Act(taps: (s.taps[seat] ?? 0) + 1) : nil }
+    public func bot(_ s: State, _ seat: Side, now: Double) -> Act? {
+        let r = rng()
+        // (it gets most of the heaves)
+        if s.call(now)?.what == "heave" && r < 0.15 { return Act(taps: (s.taps[seat] ?? 0) + Self.heavePull) }
+        return r < 0.82 ? Act(taps: (s.taps[seat] ?? 0) + 1) : nil
+    }
     public var botMs: Double { 135 }
     public var tickMs: Double { 80 }
     public var continuous: Bool { true }
@@ -131,7 +165,7 @@ public struct Tug: LiveRules {
 /* ---------- Paper, Scissors, Stone ---------- */
 
 /// Each round you've a few seconds to pick, and neither of you sees the other's pick until you've both chosen
-/// (or time's up; no pick loses the round). First to three.
+/// (or time's up; no pick loses the round). First to three. Pick the same and the next round's worth one more (up to three).
 public struct Rps: LiveRules {
     public enum Hand: String, CaseIterable, Sendable {
         case stone, paper, scissors
@@ -149,6 +183,8 @@ public struct Rps: LiveRules {
     public static let toWin = 3
     public static let pickMs: Double = 5000
     static let showMs: Double = 2600
+    /// the most a round can be worth
+    public static let maxStake = 3
 
     public struct State: LiveValue {
         public var round: Int
@@ -167,6 +203,8 @@ public struct Rps: LiveRules {
         public var bans: [Hand]?
         /// Fastest wins ties: who picked first this round
         public var first: Side?
+        /// what this round's worth: one, and one more for every round in a row you've picked the same (nil: an older app's game)
+        public var stake: Int?
 
         /// how long there is to pick
         public var pickMs: Double { rule == "quick" ? 2000 : Rps.pickMs }
@@ -189,6 +227,7 @@ public struct Rps: LiveRules {
             rule = d.str("rule")
             bans = (d["bans"] as? [Any])?.compactMap { ($0 as? String).flatMap { Hand(rawValue: $0) } }
             first = d.str("first").flatMap { Side(rawValue: $0) }
+            stake = d.int("stake")
         }
 
         init(now: Double, rule: String? = nil, bans: [Hand]? = nil) {
@@ -200,6 +239,7 @@ public struct Rps: LiveRules {
             showUntil = 0
             self.rule = rule
             self.bans = bans
+            if rule == nil { stake = 1 }
         }
 
         static func hands(_ raw: Any?) -> [Side: Hand] {
@@ -222,6 +262,7 @@ public struct Rps: LiveRules {
             if let rule { d["rule"] = rule }
             if let bans { d["bans"] = bans.map(\.rawValue) }
             if rule == "quickest" { d["first"] = first?.rawValue as Any? ?? NSNull() }
+            if let stake { d["stake"] = stake }
             return d
         }
     }
@@ -252,7 +293,7 @@ public struct Rps: LiveRules {
         else if let a, let b, a != b { w = a.beats == b ? .a : .b }
         else if a != nil, b != nil, let f = s.first { w = f }
         var n = s
-        if let w { n.score[w, default: 0] += 1 }
+        if let w { n.score[w] = s.stake.map { min(Self.toWin, (s.score[w] ?? 0) + $0) } ?? (s.score[w] ?? 0) + 1 }
         n.phase = "show"
         n.showUntil = now + Self.showMs
         n.last = (s.picks, w)
@@ -284,6 +325,8 @@ public struct Rps: LiveRules {
                 n.winner = a > b ? .a : .b
                 return n
             }
+            // picked the same: the next one's worth more (nobody picking at all doesn't count)
+            if let k = s.stake { n.stake = s.last?.winner != nil ? 1 : s.last?.hands.count == 2 ? min(Self.maxStake, k + 1) : k }
             n.phase = "pick"
             n.round += 1
             n.picks = [:]
@@ -302,7 +345,8 @@ public struct Rps: LiveRules {
     public func bot(_ s: State, _ seat: Side, now: Double) -> Act? {
         if s.phase != "pick" || s.picks[seat] != nil { return nil }
         let left = s.pickUntil - now
-        guard left < s.pickMs - 900, rng() < 0.08 else { return nil }
+        // (it takes its time, but it always picks before time's up)
+        guard left < s.pickMs - 900, rng() < 0.08 || left < 700 else { return nil }
         let hand = Self.hands[floorInt(rng() * 3)]
         // (it knows the banned hand too)
         return hand == s.banned ? nil : Act(round: s.round, hand: hand)
@@ -315,7 +359,8 @@ public struct Rps: LiveRules {
 /* ---------- Quick Draw ---------- */
 
 /// A lantern lights at a random moment; whoever taps first after it lights wins the round. Tap while it's still
-/// dark and you lose the round. First to three. Each screen times its own person's reaction from when the
+/// dark and you lose the round. First to three. From the second round on it sometimes flickers first, to catch you
+/// out. Each screen times its own person's reaction from when the
 /// lantern lit on that screen, so the line between you doesn't slow anyone down.
 public struct QuickDraw: LiveRules {
     public static let toWin = 3
@@ -442,10 +487,10 @@ public struct QuickDraw: LiveRules {
 
     private func nextLit(_ now: Double, _ rule: String?) -> Double { now + 1400 + rng() * (rule == "fuse" ? 6600 : 2800) }
 
-    /// a new round's lantern: when it lights, and (Fake-outs) whether and when it flickers first
-    private func lantern(_ from: Double, _ rule: String?) -> (litAt: Double, fakeAt: Double?) {
+    /// a new round's lantern: when it lights, and whether and when it flickers first (from the second round on)
+    private func lantern(_ from: Double, _ rule: String?, _ round: Int) -> (litAt: Double, fakeAt: Double?) {
         let litAt = nextLit(from, rule)
-        guard rule == "fake" else { return (litAt, nil) }
+        guard rule == "fake" || (rule == nil && round > 1) else { return (litAt, nil) }
         let r = rng()
         // most rounds flicker once, somewhere between a beat after the round starts and a moment before it lights
         let span = litAt - 1000 - from
@@ -474,7 +519,7 @@ public struct QuickDraw: LiveRules {
     public func initial(_ rng: @escaping Random, now: Double) -> State { initial(rng, now: now, rule: nil) }
 
     public func initial(_ rng: @escaping Random, now: Double, rule: String?) -> State {
-        let l = lantern(now + Play.countdownMs, rule)
+        let l = lantern(now + Play.countdownMs, rule, 1)
         return State(litAt: l.litAt, fakeAt: l.fakeAt, rule: rule)
     }
 
@@ -505,7 +550,7 @@ public struct QuickDraw: LiveRules {
             n.phase = "play"
             n.round += 1
             n.taps = [:]
-            let l = lantern(now, s.rule)
+            let l = lantern(now, s.rule, n.round)
             n.litAt = l.litAt
             if l.fakeAt != nil { n.fakeAt = l.fakeAt }
             return n

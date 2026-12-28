@@ -2,7 +2,8 @@ import Foundation
 
 /*
  * Coasters (src/games/coasters.ts): air hockey on the coffee table, with two drink coasters for mallets and a
- * bottle cap for a puck. First to 7.
+ * bottle cap for a puck. First to 7. The longer a rally goes on, the livelier the cap gets (`rally`), until someone
+ * lets it in.
  *
  * The table is w × h (portrait). Whoever made the place ("a") defends the bottom goal and the other ("b") the
  * top one; each screen turns the table round so your own goal is always at the bottom. Each of you only says
@@ -100,9 +101,11 @@ public struct Coasters: LiveRules {
         public var winner: Side?
         /// a house rule, in a game an older app started (new games don't have them): "big", "turbo" or "sudden"
         public var rule: String?
+        /// touches since the last serve: every one makes the cap a little livelier (nil: an older app's game)
+        public var rally: Int?
 
         /// how the cap behaves under the house rule
-        public var tune: Tune { Coasters.tune(rule) }
+        public var tune: Tune { Coasters.tune(rule, rally: rally) }
         /// goals to win
         public var toWin: Int { rule == "sudden" ? 3 : Coasters.toWin }
 
@@ -119,10 +122,12 @@ public struct Coasters: LiveRules {
             lastGoal = d.str("lastGoal").flatMap { Side(rawValue: $0) }
             winner = d.str("winner").flatMap { Side(rawValue: $0) }
             rule = d.str("rule")
+            rally = d.int("rally")
         }
 
         init(puck: Body, now: Double, rule: String? = nil) {
             self.rule = rule
+            if rule == nil { rally = 0 }
             self.puck = puck
             mal = [.a: Coasters.home(.a), .b: Coasters.home(.b)]
             score = [.a: 0, .b: 0]
@@ -135,6 +140,7 @@ public struct Coasters: LiveRules {
             var d: Doc = ["puck": puck.doc, "mal": ["a": mal[.a]!.doc, "b": mal[.b]!.doc], "score": ["a": score[.a] ?? 0, "b": score[.b] ?? 0], "serveAt": serveAt, "t": t,
                           "hits": hits, "lastGoal": lastGoal?.rawValue as Any? ?? NSNull(), "winner": winner?.rawValue as Any? ?? NSNull()]
             if let rule { d["rule"] = rule }
+            if let rally { d["rally"] = rally }
             return d
         }
     }
@@ -146,12 +152,14 @@ public struct Coasters: LiveRules {
         public var glide: Double
     }
 
-    public static func tune(_ rule: String?) -> Tune {
+    public static func tune(_ rule: String?, rally: Int? = nil) -> Tune {
         let t = Tune(r: puckR, max: maxPuck, glide: glideKeep)
         switch rule {
         case "big": return Tune(r: 6, max: t.max, glide: t.glide)
         case "turbo": return Tune(r: t.r, max: 330, glide: 0.86)
-        default: return t
+        default:
+            let k = Double(min(15, max(0, rally ?? 0)))
+            return Tune(r: t.r, max: t.max + k * 6, glide: t.glide + k * 0.008)
         }
     }
 
@@ -294,13 +302,13 @@ public struct Coasters: LiveRules {
 
     /// where the puck will look to be `dt` seconds after a state (for drawing between updates): it slides on,
     /// bouncing off the rails, but never into a goal
-    public static func glide(_ p: Body, _ dt: Double, rule: String? = nil) -> Body {
+    public static func glide(_ p: Body, _ dt: Double, rule: String? = nil, rally: Int? = nil) -> Body {
         var q = p
         var far = Coaster(x: -99, y: -99)
         far.tx = -99
         far.ty = -99
         var mal: [Side: Coaster] = [.a: far, .b: far]
-        let t = tune(rule)
+        let t = tune(rule, rally: rally)
         _ = step(&q, &mal, max(0, min(0.15, dt)), true, t)
         q.y = clamp(q.y, -t.r, h + t.r)
         return q
@@ -350,6 +358,7 @@ public struct Coasters: LiveRules {
         var n = s
         n.t = now
         n.hits = s.hits + touches
+        if let k = s.rally { n.rally = goal == nil ? k + touches : 0 }
         n.mal = [.a: round(mal[.a]!), .b: round(mal[.b]!)]
         n.puck = Body(x: Self.r2(puck.x), y: Self.r2(puck.y), vx: Self.r2(puck.vx), vy: Self.r2(puck.vy))
         guard let goal else { return n }
@@ -369,7 +378,7 @@ public struct Coasters: LiveRules {
     /// the demo room's partner: guards its goal, and goes for the puck when it's on their side
     public func bot(_ s: State, _ seat: Side, now: Double) -> Act? {
         if s.winner != nil || now < s.serveAt - 300 { return nil }
-        let p = Self.glide(s.puck, 0.08, rule: s.rule)
+        let p = Self.glide(s.puck, 0.08, rule: s.rule, rally: s.rally)
         let mine = seat == .a ? p.y > Self.mid : p.y < Self.mid
         let back: Double = seat == .a ? 1 : -1
         let jitter = (sin(now / 370) + sin(now / 910)) * 3

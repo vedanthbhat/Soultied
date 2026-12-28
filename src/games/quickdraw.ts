@@ -5,7 +5,8 @@ import { COUNTDOWN_MS } from './live/lobby';
 /**
  * Quick Draw: a lantern lights at a random moment; whoever taps first after
  * it lights wins the round. Tap while it's still dark and you lose the round.
- * First to three.
+ * First to three. From the second round on it sometimes flickers first, to
+ * catch you out.
  *
  * Fair across two screens: the moment it lights is decided in advance and each
  * screen times its own person's reaction from when it lit *on that screen*, so
@@ -45,10 +46,10 @@ export type QuickAct = QuickTap & { round: number };
 
 const nextLit = (now: number, rule?: string) => now + 1400 + Math.random() * (rule === 'fuse' ? 6600 : 2800);
 
-/** a new round's lantern: when it lights, and (Fake-outs) whether and when it flickers first */
-function lantern(from: number, rule?: string): { litAt: number; fakeAt?: number } {
+/** a new round's lantern: when it lights, and whether and when it flickers first (from the second round on) */
+function lantern(from: number, rule: string | undefined, round: number): { litAt: number; fakeAt?: number } {
   const litAt = nextLit(from, rule);
-  if (rule !== 'fake') return { litAt };
+  if (rule !== 'fake' && (rule || round < 2)) return { litAt };
   const r = Math.random();
   // most rounds flicker once, somewhere between a beat after the round starts and a moment before it lights
   const span = litAt - 1000 - from;
@@ -78,7 +79,7 @@ export const QUICK: LiveDef<QuickState, QuickAct> = {
     round: 1,
     score: { a: 0, b: 0 },
     phase: 'play',
-    ...lantern(now + COUNTDOWN_MS, rule),
+    ...lantern(now + COUNTDOWN_MS, rule, 1),
     taps: {},
     showUntil: 0,
     last: null,
@@ -99,7 +100,7 @@ export const QUICK: LiveDef<QuickState, QuickAct> = {
     if (s.phase === 'play' && now > s.litAt + WINDOW_MS) return resolve(s, now);
     if (s.phase === 'show' && now >= s.showUntil) {
       if (s.score.a >= toWinOf(s) || s.score.b >= toWinOf(s)) return { ...s, winner: s.score.a > s.score.b ? 'a' : 'b' };
-      return { ...s, phase: 'play', round: s.round + 1, taps: {}, ...lantern(now, s.rule) };
+      return { ...s, phase: 'play', round: s.round + 1, taps: {}, ...lantern(now, s.rule, s.round + 1) };
     }
     return s;
   },

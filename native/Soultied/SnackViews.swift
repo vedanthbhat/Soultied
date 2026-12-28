@@ -72,7 +72,15 @@ private struct SnackBoard: View {
                     house(s, H, scale: scale)
                             .gesture(swipe)
                         .padding(.top, boardTop)
-                    // (over the board: the line under the name comes and goes, and was hidden behind it)
+                    // (what's happening, in the gap under the board: it used to come and go over the top of it)
+                    if let h = hint(s, partner) {
+                        Text(h).font(.px(14, 700)).foregroundStyle(Color(hex: "#ffe9b0")).multilineTextAlignment(.center)
+                            .lineLimit(2).minimumScaleFactor(0.8)
+                            .frame(maxWidth: 350)
+                            .padding(.top, boardTop + CGFloat(SnackArt.height) * scale + 10)
+                            .allowsHitTesting(false)
+                            .id(h)
+                    }
                     hud(s, H, partner)
                         .padding(.top, top)
                         .padding(.trailing, call.map { $0.width + 8 } ?? 0)
@@ -125,12 +133,6 @@ private struct SnackBoard: View {
                 .background(Capsule().fill(Color.black.opacity(0.5)))
             }
             .padding(.horizontal, 12)
-            if let h = hint(s, partner) {
-                Text(h).font(.px(13, 600)).foregroundStyle(.white)
-                    .padding(.horizontal, 12).padding(.vertical, 5)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.5)))
-                    .id(h)
-            }
         }
     }
 

@@ -8,11 +8,42 @@ import SoultiedCore
  * both screens agree on them.
  */
 
+/// which level the next game starts on: the one you've picked, or the newest you've got to
+@Observable
+final class HalfwayStart {
+    let place: PlaceModel
+    var picked: Int?
+    init(place: PlaceModel) { self.place = place }
+    /// a star on one opens the next (the first three are free, the rest are Plus's)
+    var newest: Int {
+        var n = 1
+        while n < Halfway.levelCount, (place.bests.halfway[n] ?? 0) >= 1, place.allOf(.halfway) || n < Halfway.freeLevels { n += 1 }
+        return n
+    }
+    func isOpen(_ n: Int) -> Bool { n <= newest || place.isDemo }
+    var level: Int { Launch.number("-halfwayLevel") ?? picked.flatMap { isOpen($0) ? $0 : nil } ?? newest }
+}
+
 struct HalfwayGameView: View {
     let place: PlaceModel
+    @State private var start: HalfwayStart
+
+    init(place: PlaceModel) {
+        self.place = place
+        _start = State(initialValue: HalfwayStart(place: place))
+    }
+
+    private var rules: Halfway {
+        let s = start
+        var r = Halfway(plus: place.allOf(.halfway))
+        r.from = { s.level - 1 }
+        return r
+    }
+
     var body: some View {
-        LiveHost(place: place, kind: .halfway, rules: Halfway(plus: place.allOf(.halfway), start: (Launch.number("-halfwayLevel") ?? 1) - 1)) { session, now in
-            HalfwayBoard(place: place, session: session, now: now)
+        let s = start
+        LiveHost(place: place, kind: .halfway, rules: rules) { session, now in
+            HalfwayBoard(place: place, session: session, now: now, start: s)
         }
     }
 }
@@ -27,6 +58,8 @@ private final class HalfwayMemory {
     var sent: Double = 0
     var shownCol: Double?
     var metAt: Double = -1
+    /// the lane whose bells are ringing (so they ring once)
+    var bells = false
     let painter = PlatformArt.Painter()
 }
 
@@ -36,6 +69,7 @@ private struct HalfwayBoard: View {
     let place: PlaceModel
     let session: LiveSession<Halfway>
     let now: Double
+    let start: HalfwayStart
     @State private var memory = HalfwayMemory()
 
     private var me: Side { place.mySeat }
@@ -45,11 +79,12 @@ private struct HalfwayBoard: View {
         let partner = place.theirName
         let L = Halfway.level(s?.level ?? 0)
         LiveFrame(place: place, session: session, title: "Meet Me Halfway",
-                  points: ["You start on your side, \(partner) on theirs. Hop toward each other.", "Cars knock you back to your side; stand on the logs, not in the river.", "Land on the same square to meet. Eight levels; three are free."],
+                  points: ["You start on your side, \(partner) on theirs. Hop toward each other.", "Cars knock you back to your side; stand on the logs, not in the river.", "Land on the same square to meet. Be quick and don’t get squashed for three stars."],
                   playing: say(("Level \(L.index + 1) · \(L.name).", true)), now: now,
                   outcome: { r in outcome(r, s) },
                   coop: { side in note(side, s) },
-                  fullBleed: true) {
+                  fullBleed: true,
+                  setup: AnyView(LevelPicker(word: "Level", count: Halfway.levelCount, on: start.level, stars: place.bests.halfway, name: { Halfway.level($0 - 1).name }, isOpen: { start.isOpen($0) }) { start.picked = $0 })) {
             GeometryReader { g in
                 let top = max(CallSize.screenTop, 44) + 52
                 let bottom = max(g.safeAreaInsets.bottom, 12) + 186
@@ -109,35 +144,50 @@ private struct HalfwayBoard: View {
     }
 
     private func hud(_ s: Halfway.State?, _ L: Halfway.Level, _ partner: String) -> some View {
-        VStack(spacing: 6) {
-            Text("\(L.index + 1) · \(L.name)")
-                .font(.px(14, 700)).foregroundStyle(.white)
-                .padding(.horizontal, 12).frame(height: 28)
-                .background(Capsule().fill(Color.black.opacity(0.42)))
-            if let h = hint(s, partner) {
-                Text(h).font(.px(13, 600)).foregroundStyle(.white).multilineTextAlignment(.center)
-                    .padding(.horizontal, 12).padding(.vertical, 5)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.68)))
-                    .id(h)
+        // (one line, over the board: what's happening when there's something to say, and otherwise where you are and how
+        // long it's been against good time)
+        let secs = s.map { max(0, Int((session.hostTime(now) - $0.levelAt) / 1000)) } ?? 0, par = Int(Halfway.par(L.index))
+        return Group {
+            if let h = hint(s, L, partner) { Text(h) } else {
+                HStack(spacing: 8) {
+                    Text("\(L.index + 1) · \(L.name)")
+                    if s?.phase == "play", session.stage(now: now) == .play {
+                        Text("\(secs)s of \(par)").foregroundStyle(secs <= par ? Color(hex: "#ffe08a") : Color.white.opacity(0.6)).monospacedDigit()
+                    }
+                }
             }
         }
+        .font(.px(14, 700)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
+        .padding(.horizontal, 12).frame(height: 30)
+        .background(Color.black.opacity(0.5))
+        .padding(.horizontal, 10)
     }
 
-    private func hint(_ s: Halfway.State?, _ partner: String) -> String? {
+    private func hint(_ s: Halfway.State?, _ L: Halfway.Level, _ partner: String) -> String? {
         guard let s, s.phase == "play" else { return nil }
+        if memory.bells { return "Train coming! Off the rails." }
         if now - memory.hurtAt < 1400 { return memory.splashed ? "Splash! Back to your side." : "Bonk! Back to your side." }
-        if session.hostTime(now) - s.levelAt < 4000 { return "Tap the road to hop toward \(partner). Meet on the same square." }
+        if session.hostTime(now) - s.levelAt < 4000 { return "Tap to hop. Meet \(partner) on the same square." }
         if Halfway.spot(s, me.other).row == memory.me.row { return "Same row as \(partner)! Walk over." }
         return nil
     }
 
     private func met(_ s: Halfway.State) -> some View {
         let secs = max(0, Int(((Halfway.clearMs - (session.hostTime(now) - s.phaseAt)) / 1000).rounded(.up)))
-        let last = s.level + 1 >= Halfway.levelCount
+        let last = s.level + 1 >= s.count
         let lastFree = s.level + 1 >= Halfway.freeLevels && !s.plus
         return VStack(spacing: 10) {
             Text("You met halfway!").font(.px(24, 700)).foregroundStyle(Color.inkSoft)
-            Text(last ? "That was the last level." : lastFree ? "Levels \(Halfway.freeLevels + 1) to \(Halfway.levelCount) come with Soultied Plus." : "Level \(s.level + 2) in \(secs)…")
+            HStack(spacing: 10) {
+                ForEach(0..<3, id: \.self) { k in
+                    ShiftStar(on: k < s.stars && now - memory.metAt > 900 + Double(k) * 260, scale: 5)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(s.stars) of 3 stars")
+            Text("\(Int(s.secs.rounded()))s (good time is \(Int(Halfway.par(s.level)))s) · sent back \(s.falls == 0 ? "never" : s.falls == 1 ? "once" : "\(s.falls) times")")
+                .font(.px(13, 600)).foregroundStyle(Color.inkSoft)
+            Text(last && s.old ? "\(place.theirName)’s app needs an update for the last four levels." : last ? "That was the last level." : lastFree ? "Levels \(Halfway.freeLevels + 1) to \(Halfway.levelCount) come with Soultied Plus." : "Level \(s.level + 2) in \(secs)…")
                 .font(.pxSmall).foregroundStyle(Color.muted).multilineTextAlignment(.center)
             if !last && !lastFree {
                 Button("Stop here") {
@@ -211,6 +261,10 @@ private struct HalfwayBoard: View {
             if mem.metAt < 0 {
                 mem.metAt = t
                 Haptics.success()
+                Chiptune.shared.game(.star)
+                // (either of you may write it down; practice doesn't count)
+                if !session.practising, s.phase == "clear" { place.noteHalfway(s.level + 1, stars: s.stars) }
+                start.picked = s.stars > 0 ? min(s.level + 2, Halfway.levelCount) : s.level + 1
             }
             return
         }
@@ -222,6 +276,12 @@ private struct HalfwayBoard: View {
         guard session.stage(now: t) == .play else { return }
         let L = Halfway.level(s.level)
         let laneT = (session.hostTime(t) - s.levelAt) / 1000
+        // a train's on its way, on the line you're on or the one next to it
+        let row = mem.me.row, bells = L.lanes.indices.contains { abs($0 - row) <= 1 && L.lanes[$0].bells(laneT) }
+        if bells != mem.bells {
+            mem.bells = bells
+            if bells { Chiptune.shared.game(.warn) }
+        }
         if laneT < 0 || t - mem.hurtAt < Halfway.hurtMs { return }
         let here = Halfway.check(L, col: mem.me.col, row: mem.me.row, t: laneT)
         var p = mem.me

@@ -8,7 +8,7 @@ import { cardsOf, demoLetters, isAnswered, sameAnswer, scoreDay } from '../src/l
 import type { GameKind, Match, Seat } from '../src/games/types';
 import * as play from '../src/games/registry';
 import { botColumn } from '../src/games/fireflies';
-import { botCell } from '../src/games/noughts';
+import { noughtsBot } from '../src/games/noughts';
 import { botEdge } from '../src/games/fence';
 import { botLantern } from '../src/games/lanterns';
 import { botShot, randomFleet } from '../src/games/boats';
@@ -169,7 +169,12 @@ const starters: Record<string, (s: Seat) => Match> = {
 for (const kind of Object.keys(starters) as GameKind[]) {
   for (let g = 0; g < 8; g++) {
     let m: Match = { ...starters[kind](g % 2 ? 'b' : 'a'), id: `mtest${g}`, startedAt: 0, updatedAt: 0 };
-    for (let step = 0; step < 200 && m.status !== 'over'; step++) {
+    // (half of them the way older apps play: marks that stay, and a guess each)
+    if (g >= 4) {
+      const { fade: _f, order: _o, n: _n, again: _a, ...old } = m.state as Record<string, unknown>;
+      m = { ...m, state: old };
+    }
+    for (let step = 0; step < 400 && m.status !== 'over'; step++) {
       const seed = int(2 ** 31);
       const r = rng(seed);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -187,7 +192,7 @@ for (const kind of Object.keys(starters) as GameKind[]) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const mm = m as any;
         if (kind === 'fireflies') after = play.fireflyMove(mm, seat, (arg = botColumn(st.board, seat, r)) as number);
-        else if (kind === 'noughts') after = play.noughtsMove(mm, seat, (arg = botCell(st.board, seat, r)) as number);
+        else if (kind === 'noughts') after = play.noughtsMove(mm, seat, (arg = noughtsBot(st, seat, r)) as number);
         else if (kind === 'fence') after = play.fenceMove(mm, seat, (arg = botEdge(st, seat, r)) as number);
         else if (kind === 'lanterns') after = play.lanternMove(mm, seat, (arg = botLantern(st.board, seat, r)) as number);
         else after = play.boatsShot(mm, seat, (arg = botShot(st, seat, r)) as number);

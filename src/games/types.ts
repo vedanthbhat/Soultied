@@ -73,7 +73,7 @@ export const GAMES: Record<GameKind, GameInfo> = {
   boats: {
     kind: 'boats',
     name: 'Paper Boats',
-    tagline: 'Hide four paper boats on your pond, then take turns guessing where theirs are.',
+    tagline: 'Hide four paper boats on your pond, then guess where theirs are. Find one and you go again.',
     style: 'Take turns',
     mode: 'turns',
   },
@@ -87,7 +87,7 @@ export const GAMES: Record<GameKind, GameInfo> = {
   noughts: {
     kind: 'noughts',
     name: 'Noughts & Hearts',
-    tagline: 'Three in a row on a little board. Best of five, and whoever went second starts the next one.',
+    tagline: 'Three in a row, but you’ve only three marks each: your oldest fades when you add another. Best of five.',
     style: 'Take turns',
     mode: 'turns',
   },

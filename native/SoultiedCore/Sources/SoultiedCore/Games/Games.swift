@@ -35,9 +35,9 @@ public struct GameInfo: Sendable {
 public let GAMES: [GameKind: GameInfo] = {
     let all: [GameInfo] = [
         GameInfo(kind: .fireflies, name: "Fireflies", tagline: "Drop fireflies into the jar. Four in a row, any direction, wins.", style: "Take turns", mode: .turns),
-        GameInfo(kind: .boats, name: "Paper Boats", tagline: "Hide four paper boats on your pond, then take turns guessing where theirs are.", style: "Take turns", mode: .turns),
+        GameInfo(kind: .boats, name: "Paper Boats", tagline: "Hide four paper boats on your pond, then guess where theirs are. Find one and you go again.", style: "Take turns", mode: .turns),
         GameInfo(kind: .doodle, name: "Doodle Guess", tagline: "One draws on a little pixel canvas, the other guesses. Then swap. Six drawings, scored together.", style: "Live, together", mode: .live),
-        GameInfo(kind: .noughts, name: "Noughts & Hearts", tagline: "Three in a row on a little board. Best of five, and whoever went second starts the next one.", style: "Take turns", mode: .turns),
+        GameInfo(kind: .noughts, name: "Noughts & Hearts", tagline: "Three in a row, but you’ve only three marks each: your oldest fades when you add another. Best of five.", style: "Take turns", mode: .turns),
         GameInfo(kind: .fence, name: "Fence the Garden", tagline: "Take turns adding a bit of fence. Close a bed and it’s yours, and you go again. Most beds wins.", style: "Take turns", mode: .turns),
         GameInfo(kind: .lanterns, name: "Lanterns", tagline: "Light a lantern to trap theirs in a line, and they all turn your colour. Most lanterns at the end wins.", style: "Take turns", mode: .turns),
         GameInfo(kind: .tug, name: "Tug of War", tagline: "Tap as fast as you can to pull the ribbon over to your side. Twenty seconds, no mercy.", style: "Live", mode: .live),
@@ -191,7 +191,7 @@ public enum Play {
         var n = m
         n.state = r.state.doc
         n.status = r.allSunk ? .over : .playing
-        n.turn = r.allSunk ? nil : seat.other
+        n.turn = r.allSunk ? nil : r.hit && r.state.again ? seat : seat.other
         n.winner = r.allSunk ? seat.rawValue : nil
         n.last = r.allSunk ? "sank the last boat at \(at)" : r.sunk.map { "sank \(Boats.boatName($0)) at \(at)" } ?? (r.hit ? "hit a boat at \(at)" : "guessed \(at): just water")
         return n
@@ -493,7 +493,7 @@ public enum Play {
         switch m.kind {
         case .noughts:
             guard m.status == .playing, m.turn == bot else { return nil }
-            return noughts(m, bot, cell: Noughts.botCell(Noughts.State(m.state).board, bot, rng))
+            return noughts(m, bot, cell: Noughts.bot(Noughts.State(m.state), bot, rng))
         case .fence:
             guard m.status == .playing, m.turn == bot else { return nil }
             return fence(m, bot, edge: Fence.botEdge(Fence.State(m.state), bot, rng))

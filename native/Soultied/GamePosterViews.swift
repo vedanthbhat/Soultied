@@ -42,6 +42,22 @@ enum GameBlurbs {
         }
     }
 
+    /// the two or three things to know about a game you take turns at, on its poster before your first one
+    static func points(_ k: GameKind, partner: String) -> [String] {
+        let whenever = "\(partner) can answer whenever they’re next here."
+        switch k {
+        case .fireflies: return ["Drop fireflies into the jar, one each.", "First to get four in a row wins: across, down or on the slant.", whenever]
+        case .noughts: return ["Get three in a row. Best of five rounds.", "You’ve three marks each: put a fourth down and your oldest fades away.", whenever]
+        case .fence: return ["Take turns adding one bit of fence.", "Close a bed’s fourth side and it’s yours, and you go again.", "Most beds in bloom wins."]
+        case .lanterns: return ["Catch a line of their lanterns between two of yours, and it all turns your colour.", "Corners can’t be turned back. Get one if you can.", "Most lanterns at the end wins."]
+        case .boats: return ["Hide four paper boats on your pond. \(partner) hides theirs.", "Guess where theirs are. Find one and you go again.", "First to sink them all wins."]
+        case .ludo: return ["Race your tokens round the board and home.", "A six brings one out. Land on one of \(partner)’s to send it back.", "Quick is two tokens each, full is four."]
+        case .chess: return ["Proper chess, a move whenever you’re here.", "Start a game and you play white.", whenever]
+        case .carrom: return ["Flick the striker and sink your nine.", "The red queen has to be sunk, and covered, before your last one.", "Start, and you play white and break."]
+        default: return [k.info.tagline]
+        }
+    }
+
     /// the line on a flagship game's poster in the showcase
     static func poster(_ k: GameKind) -> String {
         switch k {

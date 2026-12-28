@@ -3,7 +3,7 @@ import type { Seat } from './types';
 /**
  * Paper Boats: battleship on a pond. Each of you hides four boats on an 8x8
  * pond (they never touch, not even at the corners), then you take turns
- * guessing where the other's are. One guess per turn.
+ * guessing where the other's are. Find a boat and you go again.
  */
 
 export const SIZE = 8;
@@ -25,9 +25,11 @@ export interface BoatsState {
   shots: Record<Seat, string>;
   /** the last guess, for the ripple */
   lastShot: { by: Seat; cell: number } | null;
+  /** find a boat and you go again (missing: a game an older app has made a move in, which takes turns) */
+  again?: boolean;
 }
 
-export const emptyBoats = (): BoatsState => ({ fleets: {}, shots: { a: '.'.repeat(CELLS), b: '.'.repeat(CELLS) }, lastShot: null });
+export const emptyBoats = (): BoatsState => ({ fleets: {}, shots: { a: '.'.repeat(CELLS), b: '.'.repeat(CELLS) }, lastShot: null, again: true });
 
 export const idx = (x: number, y: number) => y * SIZE + x;
 export const coordName = (i: number) => `${'ABCDEFGH'[i % SIZE]}${Math.floor(i / SIZE) + 1}`;

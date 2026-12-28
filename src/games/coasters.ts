@@ -65,6 +65,8 @@ export interface CoastersState {
   winner: Seat | null;
   /** a house rule, in a game an older iPhone app started (new games don't have them): 'big', 'turbo' or 'sudden' */
   rule?: string;
+  /** touches since the last serve: every one makes the cap a little livelier (missing: an older app's game) */
+  rally?: number;
 }
 
 /** how the cap behaves under a house rule: its size, its top speed, and how much it slows */
@@ -74,8 +76,12 @@ export interface Tune {
   glide: number;
 }
 const TUNE: Tune = { r: PUCK_R, max: MAX_PUCK, glide: GLIDE };
-export const tuneOf = (rule?: string | null): Tune =>
-  rule === 'big' ? { ...TUNE, r: 6 } : rule === 'turbo' ? { ...TUNE, max: 330, glide: 0.86 } : TUNE;
+export const tuneOf = (rule?: string | null, rally?: number): Tune => {
+  if (rule === 'big') return { ...TUNE, r: 6 };
+  if (rule === 'turbo') return { ...TUNE, max: 330, glide: 0.86 };
+  const k = Math.min(15, Math.max(0, rally ?? 0));
+  return { ...TUNE, max: TUNE.max + k * 6, glide: TUNE.glide + k * 0.008 };
+};
 /** goals to win */
 export const toWinOf = (s: CoastersState | null | undefined) => (s?.rule === 'sudden' ? 3 : TO_WIN);
 
@@ -213,10 +219,10 @@ function step(s: { puck: Body; mal: Record<Seat, Coaster> }, dt: number, puckLiv
  * Where the puck will look to be `dt` seconds after a state (for drawing between updates):
  * it slides on, bouncing off the rails, but never into a goal.
  */
-export function glide(p: Body, dt: number, rule?: string | null): Body {
+export function glide(p: Body, dt: number, rule?: string | null, rally?: number): Body {
   const q = { ...p };
   const s = { puck: q, mal: { a: { ...home('a'), x: -99, y: -99, tx: -99, ty: -99 }, b: { ...home('b'), x: -99, y: -99, tx: -99, ty: -99 } } };
-  const tune = tuneOf(rule);
+  const tune = tuneOf(rule, rally);
   step(s, Math.max(0, Math.min(0.15, dt)), true, tune);
   q.y = clamp(q.y, -tune.r, TABLE_H + tune.r);
   return q;
@@ -232,7 +238,7 @@ export const COASTERS: LiveDef<CoastersState, CoastersAct> = {
     hits: 0,
     lastGoal: null,
     winner: null,
-    ...(rule ? { rule } : {}),
+    ...(rule ? { rule } : { rally: 0 }),
   }),
   act: (s, seat, a) => {
     if (s.winner || !a || !Number.isFinite(a.x) || !Number.isFinite(a.y)) return s;
@@ -245,12 +251,13 @@ export const COASTERS: LiveDef<CoastersState, CoastersAct> = {
     if (s.winner) return s;
     const dt = Math.max(0, Math.min(0.05, (now - s.t) / 1000));
     const next = { puck: { ...s.puck }, mal: { a: { ...s.mal.a }, b: { ...s.mal.b } } };
-    const { touches, goal } = step(next, dt, now >= s.serveAt, tuneOf(s.rule));
+    const { touches, goal } = step(next, dt, now >= s.serveAt, tuneOf(s.rule, s.rally));
     const round = (b: Body) => ({ ...b, x: r2(b.x), y: r2(b.y), vx: r2(b.vx), vy: r2(b.vy) });
     const base = {
       ...s,
       t: now,
       hits: s.hits + touches,
+      ...(s.rally === undefined ? {} : { rally: goal ? 0 : s.rally + touches }),
       mal: { a: { ...round(next.mal.a), tx: next.mal.a.tx, ty: next.mal.a.ty }, b: { ...round(next.mal.b), tx: next.mal.b.tx, ty: next.mal.b.ty } },
       puck: round(next.puck),
     };
@@ -275,7 +282,7 @@ export const COASTERS: LiveDef<CoastersState, CoastersAct> = {
   // the demo room's partner: guards its goal, and goes for the puck when it's on their side
   bot: (s, seat, now) => {
     if (s.winner || now < s.serveAt - 300) return null;
-    const p = glide(s.puck, 0.08, s.rule);
+    const p = glide(s.puck, 0.08, s.rule, s.rally);
     const mine = seat === 'a' ? p.y > MID : p.y < MID;
     const back = seat === 'a' ? 1 : -1;
     const jitter = (Math.sin(now / 370) + Math.sin(now / 910)) * 3;

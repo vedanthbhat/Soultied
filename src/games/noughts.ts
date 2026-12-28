@@ -5,10 +5,18 @@ import { otherSeat } from './types';
  * Noughts & Hearts: three in a row on a 3x3 board, best of five. The board is
  * a 9-character string, top row first: '.' empty, 'a' / 'b' each person's mark.
  * Whoever went second in one round goes first in the next.
+ *
+ * You each have only three marks on the board: put a fourth down and your
+ * oldest fades away, so nobody can sit on a draw. (`fade`: a game an older app
+ * started, or has made a move in, plays the old way.)
  */
 
 export const ROUNDS_TO_WIN = 3;
 export const MAX_ROUNDS = 5;
+/** how many marks each of you can have on the board */
+export const MARKS = 3;
+/** a round that's gone on this many moves is a draw */
+export const LONGEST = 40;
 
 export interface NoughtsState {
   board: string;
@@ -23,7 +31,21 @@ export interface NoughtsState {
   line: number[] | null;
   /** how the last round's board ended, shown until the next round's first move */
   lastBoard: string | null;
+  /** your oldest mark fades when you put a fourth down */
+  fade?: boolean;
+  /** the marks on the board, oldest first, and how many moves this round's had (when they fade) */
+  order?: number[];
+  n?: number;
 }
+
+/** the mark that goes when this person puts their next one down (null: they've room) */
+export function fadingMark(st: NoughtsState, seat: Seat): number | null {
+  if (!st.fade) return null;
+  const mine = (st.order || []).filter((c) => st.board[c] === seat);
+  return mine.length >= MARKS ? mine[0] : null;
+}
+
+const swap = (b: string, i: number, c: string) => b.slice(0, i) + c + b.slice(i + 1);
 
 export const emptyNoughts = (opener: Seat): NoughtsState => ({
   board: '.........',
@@ -34,6 +56,9 @@ export const emptyNoughts = (opener: Seat): NoughtsState => ({
   lastCell: null,
   line: null,
   lastBoard: null,
+  fade: true,
+  order: [],
+  n: 0,
 });
 
 export const LINES = [
@@ -69,11 +94,13 @@ export interface NoughtsMove {
 }
 
 /** Put a mark down. Ends the round (and maybe the series) when someone gets three or the board fills. */
-export function placeMark(st: NoughtsState, seat: Seat, cell: number): NoughtsMove | null {
-  if (cell < 0 || cell > 8 || st.board[cell] !== '.') return null;
-  const board = st.board.slice(0, cell) + seat + st.board.slice(cell + 1);
+export function placeMark(before: NoughtsState, seat: Seat, cell: number): NoughtsMove | null {
+  if (cell < 0 || cell > 8 || before.board[cell] !== '.') return null;
+  const gone = fadingMark(before, seat);
+  const board = swap(gone === null ? before.board : swap(before.board, gone, '.'), cell, seat);
   const three = threeInRow(board);
-  const full = !board.includes('.');
+  const full = before.fade ? (before.n || 0) + 1 >= LONGEST : !board.includes('.');
+  const st: NoughtsState = before.fade ? { ...before, order: [...(before.order || []).filter((c) => c !== gone), cell], n: (before.n || 0) + 1 } : before;
   if (!three && !full) {
     return { state: { ...st, board, lastCell: cell, line: null, lastBoard: null }, next: otherSeat(seat), over: false, winner: null, line: `put a mark in ${placeName(cell)}` };
   }
@@ -95,12 +122,45 @@ export function placeMark(st: NoughtsState, seat: Seat, cell: number): NoughtsMo
   // next round: the other person opens
   const opener = otherSeat(st.opener);
   return {
-    state: { board: '.........', round: st.round + 1, opener, score, history, lastCell: null, line: three ? three.cells : null, lastBoard: board },
+    state: { board: '.........', round: st.round + 1, opener, score, history, lastCell: null, line: three ? three.cells : null, lastBoard: board, ...(st.fade ? { fade: true, order: [], n: 0 } : {}) },
     next: opener,
     over: false,
     winner: null,
-    line: roundWinner === 'draw' ? `filled the board, so round ${st.round} is a draw` : `got three in a row and took round ${st.round}`,
+    line: roundWinner === 'draw' ? `${st.fade ? 'went round in circles' : 'filled the board'}, so round ${st.round} is a draw` : `got three in a row and took round ${st.round}`,
   };
+}
+
+/** The demo room's partner. */
+export const noughtsBot = (st: NoughtsState, bot: Seat, rng = Math.random) => (st.fade ? botFade(st, bot, rng) : botCell(st.board, bot, rng));
+
+/** when marks fade: takes a win, doesn't leave you one, and likes a square that threatens to win next time whatever you do */
+function botFade(st: NoughtsState, me: Seat, rng: () => number): number {
+  const open = (b: string) => [...Array(9).keys()].filter((i) => b[i] === '.');
+  const put = (s: NoughtsState, who: Seat, c: number) => {
+    const gone = fadingMark(s, who);
+    const board = swap(gone === null ? s.board : swap(s.board, gone, '.'), c, who);
+    return { s: { ...s, board, order: [...(s.order || []).filter((x) => x !== gone), c] }, won: !!threeInRow(board) };
+  };
+  const cells = open(st.board);
+  if (rng() < 0.12) return cells[Math.floor(rng() * cells.length)];
+  const you = otherSeat(me);
+  let best = cells[0];
+  let bestV = -Infinity;
+  for (const c of cells) {
+    const a = put(st, me, c);
+    let v = rng() * 2 + (c === 4 ? 1.5 : 0);
+    if (a.won) v += 100;
+    else {
+      const replies = open(a.s.board).map((r) => put(a.s, you, r));
+      if (replies.some((r) => r.won)) v -= 50;
+      else v += (10 * replies.filter((r) => open(r.s.board).some((x) => put(r.s, me, x).won)).length) / replies.length;
+    }
+    if (v > bestV) {
+      bestV = v;
+      best = c;
+    }
+  }
+  return best;
 }
 
 /** Perfect play for the demo partner, with a little forgetfulness so it can be beaten. */

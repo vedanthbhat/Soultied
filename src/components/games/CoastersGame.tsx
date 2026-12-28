@@ -188,7 +188,7 @@ const Table: React.FC<{
       const fresh = s.t !== m.heard;
       m.heard = s.t;
       const age = Math.max(0, (now - clock(s.t)) / 1000);
-      const p: Body = now < clock(s.serveAt) ? s.puck : glide(s.puck, age, s.rule);
+      const p: Body = now < clock(s.serveAt) ? s.puck : glide(s.puck, age, s.rule, s.rally);
       const mine = s.mal[mySeat];
       // your own coaster goes where your finger takes it straight away (as it will on the host's screen)
       let m1 = towards(mine, mine.tx, mine.ty, age + 0.05);

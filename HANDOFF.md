@@ -8,6 +8,20 @@ next. Everything older is in `docs/history-2026.md` (how each game, look and fea
 - Claude pushes only to `main`, through Google AI Studio (Code › + › Upload Zip file, then the GitHub button). It
   carries text files only.
 
+## 28 Dec 2026: the games made over (2.3; 2.2 is with Apple without them)
+Vedanth: some games were made long ago; make them more fun (design, levels, difficulty). What changed, and where:
+- **Full-screen scenes** (`Pixel/GameStages.swift`, screens in `Soultied/ArcadeViews.swift`): Tug of War, Quick Draw, Paper Scissors Stone, Copy Me. `LiveFrame`'s `encore` lets the ending play before who won comes up, at the bottom. Coasters has a table of its own (`Pixel/CoasterStage.swift`).
+- **Boards** (`Pixel/BoardArt.swift`, shown by `BoardPicture` with `BoardSpot`s to tap): Fireflies, Noughts & Hearts, Fence, Lanterns, Paper Boats. The last move plays out as it arrives and when you open the game. A game you haven't started opens on its poster (`GameBlurbs.points`).
+- **Rules**, in Swift and TypeScript both (the fixtures compare them). Every one falls back when the other phone's app is older, by a field it doesn't know:
+  - Tug: three HEAVEs a game (first tap after the call pulls five). Only if both apps say `v: 2` (`up` in the state).
+  - Paper Scissors Stone: the same pick raises the next round's `stake` (to 3). Quick Draw: flickers from round two (`fakeAt`, as the old "fake" rule had).
+  - Copy Me: two spare hearts (`lives`), less time a tap as the chain grows, a note for each beat.
+  - Noughts: three marks each, the oldest fades (`fade`, `order`, `n`). Boats: a hit goes again (`again`). Coasters: the cap gets livelier with the `rally`.
+  - Meet Me Halfway: trains (lane kind `T`), levels 9 to 12 (two at night), stars (kept in meta/bests `halfway`), a level picker. `old` in the state when an app without trains is playing: it stops at eight.
+- Guess Which: ready-made questions, bigger cards. Midnight Snack: each house its own night, cookies you can just see. Moving In and Snack: the hint line is under the board. Doodle: 83 more words.
+- **Android**: a drawn border took every tap meant for what's under it (`Shapes.swift`, `ShapeNode.hit`), so Chess, Ludo and the boards couldn't be tapped. Fixed: only the line itself does.
+- The reels already made for these games are scrapped (Vedanth): new ones once this is out. See his recipe in the playbook: hook, build-up, payoff, several camera angles.
+
 ## 28 Dec 2026: a scene for every game (for the next version, not in 2.2)
 
 - The 18 games that only had an icon, and the escape rooms, have posters like Tied's: `GameScenes*.swift` in SoultiedCore's

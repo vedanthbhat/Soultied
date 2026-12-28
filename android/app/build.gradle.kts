@@ -21,7 +21,7 @@ android {
         targetSdk = 36
         // (every upload to Google Play needs a higher number: the GitHub run's)
         versionCode = System.getenv("SOULTIED_BUILD")?.toIntOrNull() ?: 1
-        versionName = "2.2"
+        versionName = "2.3"
         resValue("string", "fb_key", droid["apiKey"] ?: web["apiKey"]!!)
         resValue("string", "fb_project", web["projectId"]!!)
         resValue("string", "fb_app", droid["appId"] ?: web["appId"]!!)

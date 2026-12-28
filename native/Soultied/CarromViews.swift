@@ -126,7 +126,7 @@ struct CarromGameView: View {
                     Haptics.tap()
                     place.saveGame(Play.newCarrom(m.map { $0.status == .over ? $0.startedBy.other : me } ?? me, wins: m?.wins))
                 }
-                .buttonStyle(.px(.sage))
+                .buttonStyle(.px(.sage, wide: true))
             }
         }
     }

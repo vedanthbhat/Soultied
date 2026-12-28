@@ -101,7 +101,7 @@ export const QuickDrawGame: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       title="Quick Draw"
       onBack={onBack}
       game={game as unknown as LiveGame<unknown, unknown>}
-      howTo={<>When the lantern lights, tap (or press space). Quickest wins the round; tap while it’s dark and you lose it. First to {TO_WIN}.</>}
+      howTo={<>When the lantern lights, tap (or press space). Quickest wins the round; tap while it’s dark and you lose it. From round two it might flicker first. First to {TO_WIN}.</>}
       playing={
         s?.phase === 'show' && s.last ? (
           <>

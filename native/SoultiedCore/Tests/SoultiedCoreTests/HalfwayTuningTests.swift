@@ -115,9 +115,9 @@ final class HalfwayTuningTests: XCTestCase {
         XCTAssertGreaterThan(fallMedians[7], fallMedians[1] + 3, "and costs a few splashes")
     }
 
-    /// waiting at home while the demo partner comes to you: it gets there (it isn't up to the last level's river)
+    /// waiting at home while the demo partner comes to you: it gets there (it isn’t up to the eighth level’s river)
     func testWaitAtHome() {
-        for lvl in 0..<(Halfway.levelCount - 1) {
+        for lvl in 0..<Halfway.levelCount where lvl != Halfway.oldLevels - 1 {
             let r = Halfway(plus: true, start: lvl)
             var s = r.initial(seeded(1), now: 0)
             var now = s.levelAt

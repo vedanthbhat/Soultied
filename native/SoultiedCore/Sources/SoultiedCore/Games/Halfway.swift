@@ -4,8 +4,10 @@ import Foundation
  * Meet Me Halfway (Crossy Road / Frogger, for two): you start on opposite sides of a strip of roads and rivers,
  * nine squares across and thirteen rows deep, and hop toward each other. Cars on the roads; logs on the rivers (stand
  * on one and it carries you; miss and it's a splash). Get hit or fall in and you're back at your own side. Land on
- * the same square as your person and the level's done. Eight levels, faster and wetter as they go; the first three
- * are free.
+ * the same square as your person and the level's done. Twelve levels, faster and wetter as they go, with trains on the
+ * last four (since 28 Dec; an app from before then only knows the first eight, so with one of those on the other end
+ * the game stops there); the first three are free. A level's worth up to three stars: one for meeting, one for getting
+ * there in good time, one for hardly being sent back.
  *
  * Each of you sees your own side at the bottom (your person's screen is the same strip upside down). The cars and
  * logs go by the time since the level began (the host's clock), so both screens agree on them; each of you hops your
@@ -21,6 +23,10 @@ public struct Halfway: LiveRules {
     /// cars and logs are drawn this far off the left edge at the loop's start
     public static let off: Double = 2
     public static let freeLevels = 3
+    /// the levels an app from before the trains knows
+    public static let oldLevels = 8
+    /// how long the bells ring and the lights flash before a train
+    public static let bellSecs = 1.3
     /// after you meet, the next level starts after this long
     public static let clearMs: Double = 3500
     /// how long you're dizzy (and can't hop) after a fall
@@ -36,7 +42,7 @@ public struct Halfway: LiveRules {
 
     /* ---------- the levels ---------- */
 
-    public enum Kind: Character, Sendable { case grass = "G", road = "R", water = "W" }
+    public enum Kind: Character, Sendable { case grass = "G", road = "R", water = "W", rail = "T" }
 
     public struct Thing: Sendable, Equatable {
         /// where along the loop it starts, and how many squares long
@@ -52,11 +58,19 @@ public struct Halfway: LiveRules {
         public var speed: Double
         public var dir: Double
         public var things: [Thing]
+        /// how long the loop is (the railway's is much longer than the strip: a train now and then)
+        public var loop = Halfway.loop
+
+        /// a train's on its way: the bells are ringing
+        public func bells(_ t: Double) -> Bool {
+            guard kind == .rail else { return false }
+            return stride(from: 0, through: Halfway.bellSecs, by: 0.1).contains { k in [0.5, 4.5, 8.5].contains { on($0, t + k, slack: 0) != nil } }
+        }
 
         /// where a thing's left end is at `t` seconds (from -off to loop - off)
         public func x(_ th: Thing, _ t: Double) -> Double {
-            let p = (th.x0 + dir * speed * t).truncatingRemainder(dividingBy: Halfway.loop)
-            return (p < 0 ? p + Halfway.loop : p) - Halfway.off
+            let p = (th.x0 + dir * speed * t).truncatingRemainder(dividingBy: loop)
+            return (p < 0 ? p + loop : p) - Halfway.off
         }
 
         /// whether a spot (a column's middle) is on a thing at `t` (a log under you, or a car on you)
@@ -64,7 +78,7 @@ public struct Halfway: LiveRules {
             for th in things {
                 let x = self.x(th, t)
                 // (twice, for one that's partly round the loop)
-                for base in [x, x - Halfway.loop, x + Halfway.loop] where cx >= base + slack && cx <= base + th.len - slack { return th }
+                for base in [x, x - loop, x + loop] where cx >= base + slack && cx <= base + th.len - slack { return th }
             }
             return nil
         }
@@ -86,6 +100,10 @@ public struct Halfway: LiveRules {
         ("Islands", "WWGRRWRRGWW"),
         ("The wide river", "RRWWWGWWWRR"),
         ("All of it", "RWRWRGRWRWR"),
+        ("The level crossing", "GTGRRGRRGTG"),
+        ("Night train", "RTRWWGWWRTR"),
+        ("Rush hour, by the river", "WRTRWGWRTRW"),
+        ("The long way round", "TWRTWGWTRWT"),
     ]
     public static var levelCount: Int { layouts.count }
 
@@ -113,8 +131,9 @@ public struct Halfway: LiveRules {
         let cars = [3, 3, 3, 4, 4, 4, 4, 4]
         let speed = [1.2, 1.45, 1.6, 1.75, 1.85, 2.0, 2.15, 2.3]
         let vans = [0.1, 0.15, 0.2, 0.25, 0.3, 0.3, 0.35, 0.4]
-        let i = max(0, min(cars.count - 1, k))
-        let kk = Double(k)
+        let i = max(0, min(cars.count - 1, k < oldLevels ? k : k - 4))
+        // (the trains are hard enough: past the eighth, the roads and rivers ease off a little, then build again)
+        let kk = Double(k < oldLevels ? k : k - 4)
         return Tune(cars: cars[i], vans: vans[i], roadSpeed: speed[i],
                     logs: 3, longLogs: max(0.35, 0.85 - 0.07 * kk), riverSpeed: 0.55 + 0.07 * kk)
     }
@@ -143,6 +162,12 @@ public struct Halfway: LiveRules {
                     things.append(Thing(x0: gap * Double(c) + jiggle, len: len, look: Int(h(c + 11, row + k) * 5)))
                 }
                 lanes.append(Lane(kind: .road, speed: tn.roadSpeed * (0.85 + 0.35 * h(row, k + 5)), dir: dir, things: things))
+            case .rail:
+                // one long train, every few seconds
+                let speed = 13.0, every = 4.6 + 1.4 * h(k, row)
+                var lane = Lane(kind: .rail, speed: speed, dir: dir, things: [Thing(x0: h(row, k) * speed * every, len: 9, look: row)])
+                lane.loop = speed * every
+                lanes.append(lane)
             case .water:
                 // logs: long enough and close enough to cross on, if you pick your moment
                 let n = tn.logs
@@ -173,6 +198,7 @@ public struct Halfway: LiveRules {
         let cx = col + 0.5
         switch lane.kind {
         case .grass: return (.fine, 0)
+        case .rail: return (lane.on(cx, t, slack: 0) != nil ? .hit : .fine, 0)
         case .road: return (lane.on(cx, t, slack: 0.18) != nil ? .hit : .fine, 0)
         case .water:
             if lane.on(cx, t, slack: 0.05) != nil { return (.fine, lane.dir * lane.speed) }
@@ -205,6 +231,8 @@ public struct Halfway: LiveRules {
         public var falls: Int = 0
         /// facing: 1 right, -1 left
         public var f: Double = 1
+        /// 2: this app knows about the trains
+        public var v: Int? = 2
 
         public init(col: Double, row: Int, tries: Int, falls: Int = 0, f: Double = 1) {
             self.col = col
@@ -221,9 +249,14 @@ public struct Halfway: LiveRules {
             tries = d.int("t") ?? 0
             falls = d.int("x") ?? 0
             f = d.num("f") ?? 1
+            self.v = d.int("v")
         }
 
-        public var doc: Doc { ["c": (col * 100).rounded() / 100, "r": row, "t": tries, "x": falls, "f": f] }
+        public var doc: Doc {
+            var d: Doc = ["c": (col * 100).rounded() / 100, "r": row, "t": tries, "x": falls, "f": f]
+            if let v { d["v"] = v }
+            return d
+        }
     }
 
     public struct State: LiveValue, Equatable {
@@ -240,6 +273,8 @@ public struct Halfway: LiveRules {
         public var plus: Bool
         /// where you met (column, row)
         public var met: [Double]
+        /// someone's app is from before the trains: only the first eight levels
+        public var old = false
 
         public init?(_ d: Doc) {
             guard let level = d.int("level"), let phase = d.str("phase") else { return nil }
@@ -257,6 +292,7 @@ public struct Halfway: LiveRules {
             clears = d.int("clears") ?? 0
             plus = d.bool("plus")
             met = d.list("met").compactMap { ($0 as? NSNumber)?.doubleValue }
+            old = d.bool("old")
         }
 
         init(level: Int, plus: Bool, now: Double) {
@@ -274,8 +310,16 @@ public struct Halfway: LiveRules {
 
         public var doc: Doc {
             ["level": level, "from": from, "phase": phase, "phaseAt": phaseAt, "levelAt": levelAt, "tries": tries,
-             "at": ["a": at[.a]?.doc ?? NSNull(), "b": at[.b]?.doc ?? NSNull()] as Doc, "clears": clears, "plus": plus, "met": met]
+             "at": ["a": at[.a]?.doc ?? NSNull(), "b": at[.b]?.doc ?? NSNull()] as Doc, "clears": clears, "plus": plus, "met": met, "old": old]
         }
+
+        /// how many levels there are for the two of you
+        public var count: Int { old ? Halfway.oldLevels : Halfway.levelCount }
+        /// how long it took to meet, in seconds, and how many times you were sent back between you
+        public var secs: Double { max(0, (phaseAt - levelAt) / 1000) }
+        public var falls: Int { (at[.a]?.falls ?? 0) + (at[.b]?.falls ?? 0) }
+        /// the stars for the level you've just done: one for meeting, one for good time, one for hardly being sent back
+        public var stars: Int { phase == "play" ? 0 : 1 + (secs <= Halfway.par(level) ? 1 : 0) + (falls <= Halfway.allowed(level) ? 1 : 0) }
 
         public var reached: Int { min(Halfway.levelCount, level + (phase == "play" ? 0 : 1)) }
         public var line: String {
@@ -305,8 +349,15 @@ public struct Halfway: LiveRules {
         }
     }
 
+    /// good time for a level, in seconds, and how often you can be sent back and still have its third star
+    public static func par(_ k: Int) -> Double { [9, 11, 15, 16, 20, 24, 30, 34, 20, 28, 32, 34][max(0, min(levelCount - 1, k))] }
+    public static func allowed(_ k: Int) -> Int { k < 3 ? 0 : k < 6 ? 1 : 2 }
+
+    /// which level to start on, when it's asked for as the game begins (the picker on the poster)
+    public var from: (() -> Int)?
+
     public func initial(_ rng: @escaping Random, now: Double) -> State {
-        State(level: startLevel, plus: plus, now: now)
+        State(level: max(0, min(Self.levelCount - 1, from?() ?? startLevel)), plus: plus, now: now)
     }
 
     /// where someone is this try: where they last said, or their own side if they haven't hopped yet (so you can
@@ -333,6 +384,17 @@ public struct Halfway: LiveRules {
             // you were somewhere you weren't, and then meeting didn't count)
             guard s.phase == "play", p.tries == s.tries else { return nil }
             n.at[seat] = p
+            if p.v == nil && !s.old {
+                // (they can't see trains: back to the last level you both have, if you'd started further on)
+                n.old = true
+                if s.level >= Self.oldLevels {
+                    n.level = Self.oldLevels - 1
+                    n.levelAt = now + 600
+                    n.tries += 1
+                    n.at = [:]
+                    return n
+                }
+            }
             let a = Self.spot(n, .a), b = Self.spot(n, .b)
             let water = Self.level(s.level).lanes[max(0, min(Self.rows - 1, a.row))].kind == .water
             if now >= s.levelAt, Self.meeting(a, b, tries: s.tries, water: water) {
@@ -356,7 +418,7 @@ public struct Halfway: LiveRules {
         guard s.phase == "clear", now - s.phaseAt >= Self.clearMs else { return nil }
         var n = s
         let next = s.level + 1
-        if next >= Self.levelCount {
+        if next >= s.count {
             n.phase = "top"
         } else if next >= Self.freeLevels && !s.plus {
             n.phase = "locked"

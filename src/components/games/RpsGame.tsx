@@ -76,7 +76,7 @@ export const RpsGame: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     if (!mine && !theirs) line = <>Neither of you picked in time. Again!</>;
     else if (!mine) line = <>You didn’t pick in time, so {partner} takes it.</>;
     else if (!theirs) line = <>{partner} didn’t pick in time, so you take it.</>;
-    else if (mine === theirs) line = <>Both {NAME[mine].toLowerCase()}: nobody scores.</>;
+    else if (mine === theirs) line = <>Both {NAME[mine].toLowerCase()}! {s?.stake ? 'The next one’s worth more.' : 'Nobody scores.'}</>;
     else if (shown.winner === mySeat)
       line = (
         <>
@@ -96,13 +96,14 @@ export const RpsGame: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       title="Paper, Scissors, Stone"
       onBack={onBack}
       game={game as unknown as LiveGame<unknown, unknown>}
-      howTo={<>Each round you’ve {PICK_MS / 1000} seconds to pick. You’ll see theirs once you’ve both chosen. First to {TO_WIN}.</>}
+      howTo={<>Each round you’ve {PICK_MS / 1000} seconds to pick. You’ll see theirs once you’ve both chosen. Pick the same and the next round’s worth more. First to {TO_WIN}.</>}
       playing={
         shown ? (
           line
         ) : (
           <>
-            Round {s?.round}. {myPick ? (theyPicked ? 'Both picked!' : `Waiting for ${partner} to pick…`) : <strong>Pick one!</strong>}{' '}
+            Round {s?.round}
+            {(s?.stake || 1) > 1 ? `, worth ${s?.stake}` : ''}. {myPick ? (theyPicked ? 'Both picked!' : `Waiting for ${partner} to pick…`) : <strong>Pick one!</strong>}{' '}
             {theyPicked && !myPick ? `${partner} has picked.` : ''}
           </>
         )

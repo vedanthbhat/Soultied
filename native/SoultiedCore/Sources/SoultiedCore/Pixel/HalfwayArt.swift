@@ -45,8 +45,35 @@ public enum HalfwayArt {
             case .grass: grass(b, top, row, clock)
             case .road: roadRow(b, top, lane, t, flip: flip)
             case .water: waterRow(b, top, lane, t, clock)
+            case .rail: railRow(b, top, lane, t)
             }
         }
+        // (Night train, and the long way round: it's dark out, and the train's lamp lights the line)
+        let night = L.index == 9 || L.index == 11
+        if night {
+            let blue = RGB("#1a2350")
+            for i in stride(from: 0, to: b.data.count, by: 4) {
+                b.data[i] = UInt8((Double(b.data[i]) * 0.5 + Double(blue.r) * 0.5).rounded())
+                b.data[i + 1] = UInt8((Double(b.data[i + 1]) * 0.5 + Double(blue.g) * 0.5).rounded())
+                b.data[i + 2] = UInt8((Double(b.data[i + 2]) * 0.6 + Double(blue.b) * 0.4).rounded())
+            }
+            for row in 0..<Halfway.rows where L.lanes[row].kind == .road || L.lanes[row].kind == .rail {
+                // headlights
+                let lane = L.lanes[row], right = lane.dir > 0
+                for th in lane.things {
+                    let px = lane.x(th, t)
+                    for base in [px, px - lane.loop, px + lane.loop] {
+                        let front = Int(((right ? base + th.len : base) * Double(T)).rounded()), long = lane.kind == .rail ? 90 : 34
+                        if front < -long || front > width + long { continue }
+                        for d in 0..<long {
+                            let x = right ? front + d : front - d, h = 2 + d / 5
+                            if x >= 0 && x < width { b.rect(x, y(row) + 12 - h, 1, h * 2, RGB("#ffe9a0"), 120 * (1 - Double(d) / Double(long))) }
+                        }
+                    }
+                }
+            }
+        }
+        for row in 0..<Halfway.rows where L.lanes[row].kind == .rail { crossing(b, y(row), L.lanes[row], t) }
         // the two sides: a little white fence along each, so you know where you started
         for row in [0, Halfway.rows - 1] {
             let top = y(row)
@@ -96,6 +123,51 @@ public enum HalfwayArt {
                 let sx = Int((base * Double(T)).rounded())
                 if sx > width || sx + Int(th.len) * T < 0 { continue }
                 car(b, sx, top, th, faceRight: lane.dir > 0)
+            }
+        }
+    }
+
+    /// a railway line, the lights at each end of it (flashing when a train's coming), and the train
+    static func railRow(_ b: PixelBuffer, _ top: Int, _ lane: Halfway.Lane, _ t: Double) {
+        b.rect(0, top, width, T, RGB("#8f8578"))
+        for k in 0..<70 { b.rect(Int(hash(Double(k) * 3.7) * Double(width)), top + Int(hash(Double(k) * 9.1) * Double(T)), 2, 1, k % 2 == 0 ? RGB("#a89d8e") : RGB("#756c60")) }
+        for x in stride(from: 1, to: width, by: 9) { b.rect(x, top + 4, 4, T - 7, RGB("#5e3a1f")); b.rect(x, top + 4, 4, 1, RGB("#8a5a34")) }
+        for y in [6, T - 8] { b.rect(0, top + y, width, 3, RGB("#4a4650")); b.rect(0, top + y, width, 1, RGB("#d8d4de")) }
+        if lane.bells(t) { b.rect(0, top, width, T, RGB("#e0483a"), Int(t * 7) % 2 == 0 ? 60 : 24) }
+        let right = lane.dir > 0
+        for th in lane.things {
+            let px = lane.x(th, t)
+            for base in [px, px - lane.loop, px + lane.loop] {
+                let sx = Int((base * Double(T)).rounded()), w = Int(th.len) * T
+                if sx > width || sx + w < 0 { continue }
+                let y0 = top + 1
+                b.rect(sx, y0 + T - 5, w, 3, RGB(0, 0, 0), 80)
+                // three coaches and an engine at the front
+                for c in 0..<4 {
+                    let cw = w / 4 - 2, cx = sx + c * (w / 4) + 1, engine = right ? c == 3 : c == 0
+                    let body = engine ? RGB("#c0392f") : RGB("#2f6b8f")
+                    b.rect(cx, y0, cw, T - 5, RGB("#1d1b20"))
+                    b.rect(cx + 1, y0 + 1, cw - 2, T - 8, body)
+                    b.rect(cx + 1, y0 + 1, cw - 2, 2, mix(body, RGB(255, 255, 255), 0.35))
+                    b.rect(cx + 1, y0 + 14, cw - 2, 2, RGB("#f3d9a4"))
+                    for q in 0..<4 where !engine || (right ? q == 3 : q == 0) { b.rect(cx + 5 + q * 12, y0 + 5, 8, 6, RGB("#ffe9a0")); b.rect(cx + 5 + q * 12, y0 + 5, 8, 1, RGB(255, 255, 255)) }
+                    for q in 0..<4 { b.rect(cx + 4 + q * 13, y0 + T - 7, 5, 4, RGB("#1d1b20")); b.rect(cx + 5 + q * 13, y0 + T - 6, 2, 1, RGB("#8f8a96")) }
+                }
+                b.rect(right ? sx + w - 4 : sx + 1, y0 + 12, 3, 3, RGB("#fffbe0"))
+            }
+        }
+    }
+
+    /// the lights at each end of a line, one then the other when a train's coming
+    static func crossing(_ b: PixelBuffer, _ top: Int, _ lane: Halfway.Lane, _ t: Double) {
+        let on = lane.bells(t), flash = Int(t * 7) % 2 == 0
+        for x in [3, width - 13] {
+            b.rect(x + 4, top - 1, 2, 13, RGB("#2a1b18"))
+            b.rect(x - 1, top - 8, 12, 8, RGB("#2a1b18"))
+            for k in 0..<2 {
+                let lit = on && flash == (k == 0)
+                b.rect(x + k * 6, top - 7, 4, 6, lit ? RGB("#ff5a48") : RGB("#6a2a26"))
+                if lit { b.rect(x + k * 6 + 1, top - 6, 2, 2, RGB("#ffd0c0")); GameScenes.glow(b, x + k * 6 + 2, top - 4, 11, RGB("#ff5a48"), 150) }
             }
         }
     }

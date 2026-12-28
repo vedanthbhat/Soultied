@@ -99,6 +99,15 @@ export const WORDS = [
   'elephant', 'giraffe', 'snake', 'mouse', 'pig', 'cow', 'horse', 'bat', 'hammer', 'ladder', 'bucket', 'basket', 'broom', 'sock',
   'dress', 'backpack', 'map', 'compass', 'anchor', 'sailboat', 'bus', 'tractor', 'wheel', 'drum', 'piano', 'trophy', 'medal',
   'pyramid', 'tower', 'fence', 'swing', 'slide', 'bone', 'tooth', 'eye', 'hand', 'nose', 'ear', 'crayon', 'paint', 'magnet',
+  // (28 Dec: more to draw)
+  'fried egg', 'taxi', 'ferris wheel', 'roller coaster', 'jellyfish', 'shark', 'unicorn', 'mermaid', 'pirate', 'knight',
+  'wizard', 'astronaut', 'ninja', 'clown', 'chef', 'queen', 'baby', 'skeleton', 'zombie', 'alien', 'ufo', 'planet',
+  'telescope', 'fireworks', 'birthday', 'wedding', 'kiss', 'hug', 'sleep', 'shower', 'bath', 'haircut', 'headache', 'sneeze',
+  'dance', 'yoga', 'football', 'cricket', 'tennis', 'skateboard', 'surfing', 'fishing', 'camping', 'traffic light', 'passport',
+  'wallet', 'keyboard', 'mirror', 'fridge', 'microwave', 'toaster', 'fan', 'curtain', 'stairs', 'elevator', 'toilet', 'samosa',
+  'chai', 'ice cube', 'lemon', 'pineapple', 'avocado', 'corn', 'pepper', 'sushi', 'taco', 'fries', 'lollipop', 'peacock',
+  'parrot', 'flamingo', 'camel', 'kangaroo', 'koala', 'panda', 'monkey', 'tiger', 'dinosaur', 'hedgehog', 'squirrel', 'worm',
+  'ladybird', 'starfish',
 ];
 
 export function pickChoices(rng = Math.random, avoid: string[] = []): string[] {

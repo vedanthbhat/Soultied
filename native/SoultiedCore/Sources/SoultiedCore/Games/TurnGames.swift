@@ -130,7 +130,13 @@ public enum Fireflies {
 
 /* ---------- Noughts & Hearts: three in a row, best of five ---------- */
 
+/// Since 28 Dec you each have only three marks on the board: put a fourth down and your oldest fades away, so nobody
+/// can sit on a draw. (`fade`: a game an older app started, or has made a move in, plays the old way.)
 public enum Noughts {
+    /// how many marks each of you can have on the board
+    public static let marks = 3
+    /// a round that's gone on this many moves is a draw
+    public static let longest = 40
     public static let roundsToWin = 3
     public static let maxRounds = 5
 
@@ -147,8 +153,14 @@ public enum Noughts {
         public var line: [Int]?
         /// how the last round's board ended, shown until the next round's first move
         public var lastBoard: String?
+        /// your oldest mark fades when you put a fourth down
+        public var fade = false
+        /// the marks on the board, oldest first, and how many moves this round's had (when they fade)
+        public var order: [Int] = []
+        public var n = 0
 
-        public init(opener: Side) {
+        public init(opener: Side, fade: Bool = true) {
+            self.fade = fade
             board = "........."
             round = 1
             self.opener = opener
@@ -167,11 +179,27 @@ public enum Noughts {
             lastCell = d.int("lastCell")
             line = (d["line"] as? [Any]).map { $0.compactMap { Values.num($0).map { Int($0) } } }
             lastBoard = d.str("lastBoard")
+            order = d.list("order").compactMap { Values.num($0).map { Int($0) } }
+            n = d.int("n") ?? 0
+            fade = d.bool("fade")
         }
 
         public var doc: Doc {
-            ["board": board, "round": round, "opener": opener.rawValue, "score": ["a": score[.a] ?? 0, "b": score[.b] ?? 0], "history": history,
+            var d: Doc = ["board": board, "round": round, "opener": opener.rawValue, "score": ["a": score[.a] ?? 0, "b": score[.b] ?? 0], "history": history,
              "lastCell": lastCell as Any? ?? NSNull(), "line": line as Any? ?? NSNull(), "lastBoard": lastBoard as Any? ?? NSNull()]
+            if fade {
+                d["fade"] = true
+                d["order"] = order
+                d["n"] = n
+            }
+            return d
+        }
+
+        /// the mark that goes when this person puts their next one down (nil: they've room)
+        public func fading(_ seat: Side) -> Int? {
+            guard fade else { return nil }
+            let mine = order.filter { board.at($0) == seat.rawValue }
+            return mine.count >= Noughts.marks ? mine[0] : nil
         }
     }
 
@@ -199,9 +227,15 @@ public enum Noughts {
 
     public static func placeMark(_ st: State, _ seat: Side, _ cell: Int) -> Move? {
         if cell < 0 || cell > 8 || st.board.at(cell) != "." { return nil }
-        let board = st.board.setting(cell, seat.rawValue)
+        let gone = st.fading(seat)
+        let board = (gone.map { st.board.setting($0, ".") } ?? st.board).setting(cell, seat.rawValue)
         let three = threeInRow(board)
-        let full = !board.contains(".")
+        let full = st.fade ? st.n + 1 >= longest : !board.contains(".")
+        var st = st
+        if st.fade {
+            st.order = st.order.filter { $0 != gone } + [cell]
+            st.n += 1
+        }
         if three == nil && !full {
             var s = st
             s.board = board
@@ -229,14 +263,44 @@ public enum Noughts {
                         line: winner == "draw" ? "finished level at \(a)–\(b)" : "won the series \(max(a, b))–\(min(a, b))")
         }
         // next round: the other person opens
-        var s = State(opener: st.opener.other)
+        var s = State(opener: st.opener.other, fade: st.fade)
         s.round = st.round + 1
         s.score = score
         s.history = history
         s.line = three?.cells
         s.lastBoard = board
         return Move(state: s, next: s.opener, over: false, winner: nil,
-                    line: roundWinner == "draw" ? "filled the board, so round \(st.round) is a draw" : "got three in a row and took round \(st.round)")
+                    line: roundWinner == "draw" ? "\(st.fade ? "went round in circles" : "filled the board"), so round \(st.round) is a draw" : "got three in a row and took round \(st.round)")
+    }
+
+    /// the demo room's partner
+    public static func bot(_ st: State, _ seat: Side, _ rng: Random) -> Int { st.fade ? botFade(st, seat, rng) : botCell(st.board, seat, rng) }
+
+    /// when marks fade: takes a win, doesn't leave you one, and likes a square that threatens to win next time whatever you do
+    static func botFade(_ st: State, _ me: Side, _ rng: Random) -> Int {
+        func open(_ b: String) -> [Int] { (0..<9).filter { b.at($0) == "." } }
+        func put(_ s: State, _ who: Side, _ c: Int) -> (s: State, won: Bool) {
+            var n = s
+            let gone = s.fading(who)
+            n.board = (gone.map { s.board.setting($0, ".") } ?? s.board).setting(c, who.rawValue)
+            n.order = s.order.filter { $0 != gone } + [c]
+            return (n, threeInRow(n.board) != nil)
+        }
+        let cells = open(st.board)
+        if rng() < 0.12 { return cells[floorInt(rng() * Double(cells.count))] }
+        var best = cells[0], bestV = -Double.infinity
+        for c in cells {
+            let a = put(st, me, c)
+            var v = rng() * 2 + (c == 4 ? 1.5 : 0)
+            if a.won { v += 100 } else {
+                let replies = open(a.s.board).map { put(a.s, me.other, $0) }
+                if replies.contains(where: { $0.won }) { v -= 50 } else {
+                    v += 10 * Double(replies.filter { r in open(r.s.board).contains { put(r.s, me, $0).won } }.count) / Double(replies.count)
+                }
+            }
+            if v > bestV { bestV = v; best = c }
+        }
+        return best
     }
 
     /// perfect play, with a little forgetfulness so it can be beaten
@@ -578,6 +642,8 @@ public enum Boats {
         /// the guesses each person has made at the other's pond: '.' not tried, 'o' splash, 'x' hit
         public var shots: [Side: String]
         public var lastShot: (by: Side, cell: Int)?
+        /// find a boat and you go again (since 28 Dec; a game an older app has made a move in takes turns)
+        public var again = true
 
         public init() {
             fleets = [:]
@@ -590,18 +656,21 @@ public enum Boats {
                 if let f = d.map("fleets")[s.rawValue] as? [Any] { fleets[s] = f.compactMap { Boat($0) } }
                 if let row = d.map("shots").str(s.rawValue), row.utf8.count == Boats.cells { shots[s] = row }
             }
+            again = d.bool("again")
             if let l = d["lastShot"] as? Doc, let by = l.str("by").flatMap({ Side(rawValue: $0) }), let c = l.int("cell") { lastShot = (by, c) }
         }
 
         public var doc: Doc {
             var f: Doc = [:]
             for (s, boats) in fleets { f[s.rawValue] = boats.map(\.doc) }
-            return ["fleets": f, "shots": ["a": shots[.a] ?? "", "b": shots[.b] ?? ""],
-                    "lastShot": lastShot.map { ["by": $0.by.rawValue, "cell": $0.cell] as Doc } as Any? ?? NSNull()]
+            var d: Doc = ["fleets": f, "shots": ["a": shots[.a] ?? "", "b": shots[.b] ?? ""],
+                          "lastShot": lastShot.map { ["by": $0.by.rawValue, "cell": $0.cell] as Doc } as Any? ?? NSNull()]
+            if again { d["again"] = true }
+            return d
         }
 
         public static func == (l: State, r: State) -> Bool {
-            l.fleets == r.fleets && l.shots == r.shots && l.lastShot?.by == r.lastShot?.by && l.lastShot?.cell == r.lastShot?.cell
+            l.fleets == r.fleets && l.shots == r.shots && l.lastShot?.by == r.lastShot?.by && l.lastShot?.cell == r.lastShot?.cell && l.again == r.again
         }
     }
 
