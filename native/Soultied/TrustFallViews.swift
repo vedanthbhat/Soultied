@@ -143,7 +143,7 @@ private struct TrustBoard: View {
                   fullBleed: true) {
             GeometryReader { g in
                 let top = Swift.max(CallSize.screenTop, 44)
-                let bottom = Swift.max(g.safeAreaInsets.bottom, 12)
+                let bottom = Swift.max(CallSize.screenBottom, 12)
                 ZStack(alignment: .top) {
                     course(s, L, size: g.size, padBottom: bottom + 104)
                     hud(s, L, partner)

@@ -233,8 +233,8 @@ public final class DrawStage: GameStageBase {
         public init() {}
     }
 
-    /// the lantern's middle
-    public static func lantern(_ H: Int) -> Int { Int(Double(H) * 0.36) }
+    /// the lantern's middle (a little lower on a short screen, clear of the words)
+    public static func lantern(_ H: Int) -> Int { Int(Double(H) * 0.36) + max(0, (400 - H) / 5) }
 
     public func paint(_ s: Look, me: AvatarConfig, them: AvatarConfig, H: Int, clock: Double) -> PixelBuffer {
         let g = Int(Double(H) * 0.72), ly = Self.lantern(H)

@@ -144,12 +144,18 @@ struct DoodleGameView: View {
         } else {
             note = ""
         }
+        // while you draw, what they've just guessed: the list of guesses is under the tools, off the bottom of most phones
+        let said = session.drawing && session.iDraw && side != place.mySeat ? st?.guesses.last : nil
         let active = st.map { ($0.phase == "choosing" || $0.phase == "drawing") && $0.drawer == side } ?? false
         return HStack(spacing: 8) {
             if let l = place.seatLook(side) { HeadView(look: l, size: 32) } else { Color.paper2.frame(width: 32, height: 32) }
             VStack(alignment: .leading, spacing: 0) {
                 Text(side == place.mySeat ? "You" : place.seatName(side)).font(.px(14, 700)).foregroundStyle(Color.inkSoft).lineLimit(1).minimumScaleFactor(0.8)
-                Text(note.isEmpty ? " " : note).font(.pxTiny).foregroundStyle(Color.muted).lineLimit(1)
+                if let said {
+                    Text("“\(said.text)”?" + (said.close ? " So close!" : "")).font(.pxTiny).foregroundStyle(Color(hex: "#a8432f")).lineLimit(1).minimumScaleFactor(0.7)
+                } else {
+                    Text(note.isEmpty ? " " : note).font(.pxTiny).foregroundStyle(Color.muted).lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
             if active { GlyphView(glyph: Icons.pencil, scale: 2.5) }

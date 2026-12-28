@@ -178,7 +178,7 @@ private struct TiedBoard: View {
                   fullBleed: true, heat: memory.heat) {
             GeometryReader { g in
                 let top = Swift.max(CallSize.screenTop, 44)
-                let bottom = Swift.max(g.safeAreaInsets.bottom, 12)
+                let bottom = Swift.max(CallSize.screenBottom, 12)
                 ZStack(alignment: .top) {
                     tower(s, f, size: g.size, padBottom: bottom + 104)
                     hud(s, f, partner)

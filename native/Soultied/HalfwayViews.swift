@@ -87,7 +87,7 @@ private struct HalfwayBoard: View {
                   setup: AnyView(LevelPicker(word: "Level", count: Halfway.levelCount, on: start.level, stars: place.bests.halfway, name: { Halfway.level($0 - 1).name }, isOpen: { start.isOpen($0) }) { start.picked = $0 })) {
             GeometryReader { g in
                 let top = max(CallSize.screenTop, 44) + 52
-                let bottom = max(g.safeAreaInsets.bottom, 12) + 186
+                let bottom = max(CallSize.screenBottom, 12) + 186
                 let boardTop: CGFloat = call.map { max(top + 40, $0.maxY - g.frame(in: .global).minY + 40) } ?? top + 40
                 let scale = min(g.size.width / CGFloat(HalfwayArt.width), (g.size.height - boardTop - bottom) / CGFloat(HalfwayArt.height))
                 ZStack(alignment: .top) {
@@ -106,7 +106,7 @@ private struct HalfwayBoard: View {
                         .allowsHitTesting(false)
                     if let s, s.phase == "clear", now - memory.metAt > 700 { met(s).frame(maxHeight: .infinity) }
                     pads(live: session.stage(now: now) == .play && s?.phase == "play")
-                        .padding(.bottom, max(g.safeAreaInsets.bottom, 12) + 8)
+                        .padding(.bottom, max(CallSize.screenBottom, 12) + 8)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 }
                 .frame(width: g.size.width, height: g.size.height)

@@ -666,7 +666,8 @@ public final class KitchenStage {
         for (seat, x) in [(s.chop, 34), (s.cook, 146)] {
             let look = looks[seat] ?? (seat == .a ? Wardrobe.defaultA : Wardrobe.defaultB)
             let busy = seat == s.chop ? clock - chopAt < 0.12 : clock - stirAt < 0.15
-            b.blit(person(look, clock: clock, seed: seat == .a ? 0 : 0.9, chef: true), x - 12, y + (busy ? 1 : 0))
+            // (down to the bench and no further: on a short screen it's too thin to hide your legs, which hung over the pass)
+            Self.upTo(l.bench, b, person(look, clock: clock, seed: seat == .a ? 0 : 0.9, chef: true), x - 12, y + (busy ? 1 : 0))
             if seat == mine {
                 let my = max(l.hatch + 9, y - 3) + Int(clock * 2) % 2
                 b.sprite(["kkkkkkk", "kyyyyyk", ".kyyyk.", "..kyk..", "...k..."], ["k": A.ink, "y": A.gold], x - 3, my)

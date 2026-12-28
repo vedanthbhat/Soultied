@@ -26,7 +26,10 @@ MainActor.assumeIsolated {
     let d = Desk(out, here); PhoneFacts.shared.size = CGSize(width: z[0], height: z[1])
     try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
     Start.go(d, args: ["Soultied"] + opts)
-    let s = Stage.shared; s.resize(z[0], z[1], top: 32, leading: 0, bottom: 20, trailing: 0, keyboard: 0)
+    // LOOK_EDGES=62,34 is an iPhone with a Dynamic Island: what its screen keeps clear at the top and the bottom
+    let e = ProcessInfo.processInfo.environment["LOOK_EDGES"]?.split(separator: ",").compactMap { Double($0) } ?? [], edges = e.count == 2 ? e : [32, 20]
+    if e.count == 2 { PhoneFacts.shared.insets = UIEdgeInsets(top: e[0], left: 0, bottom: e[1], right: 0) }
+    let s = Stage.shared; s.resize(z[0], z[1], top: edges[0], leading: 0, bottom: edges[1], trailing: 0, keyboard: 0)
     var texts = Data(), n = 0
     @MainActor func keep() {   // new words and pictures, kept as they come
         for (i, t) in s.pen.texts { var x = i, u = Array(t.utf8), c = Int32(u.count); texts.append(Data(bytes: &x, count: 4)); texts.append(Data(bytes: &c, count: 4)); texts.append(Data(u)); u = [] }

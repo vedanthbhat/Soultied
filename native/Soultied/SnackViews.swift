@@ -62,9 +62,10 @@ private struct SnackBoard: View {
                   fullBleed: true) {
             GeometryReader { g in
                 let top = max(CallSize.screenTop, 44) + 52
-                let bottom = max(g.safeAreaInsets.bottom, 12) + 186
+                let bottom = max(CallSize.screenBottom, 12) + 186
                 let boardTop: CGFloat = call.map { max(top + 40, $0.maxY - g.frame(in: .global).minY + 40) } ?? top + 40
-                let scale = min(g.size.width / CGFloat(SnackArt.width), (g.size.height - boardTop - bottom) / CGFloat(SnackArt.height))
+                // (22 more under it for what's happening, which a short phone's pads covered)
+                let scale = min(g.size.width / CGFloat(SnackArt.width), (g.size.height - boardTop - bottom - 22) / CGFloat(SnackArt.height))
                 ZStack(alignment: .top) {
                     Color(hex: "#100e1a").ignoresSafeArea()
                         .contentShape(Rectangle())
@@ -87,7 +88,7 @@ private struct SnackBoard: View {
                         .allowsHitTesting(false)
                     if let s, s.phase == "clear", now - memory.clearAt > 600 { cleared(s).frame(maxHeight: .infinity) }
                     pads(live: session.stage(now: now) == .play && s?.phase == "play")
-                        .padding(.bottom, max(g.safeAreaInsets.bottom, 12) + 8)
+                        .padding(.bottom, max(CallSize.screenBottom, 12) + 8)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 }
                 .frame(width: g.size.width, height: g.size.height)

@@ -96,7 +96,7 @@ private struct TrapSwapBoard: View {
                   playing: playing(s, partner), now: now, fullBleed: true, heat: s?.phase == "race" ? 1 : 0) {
             GeometryReader { g in
                 let top = Swift.max(CallSize.screenTop, 44)
-                let bottom = Swift.max(g.safeAreaInsets.bottom, 12)
+                let bottom = Swift.max(CallSize.screenBottom, 12)
                 ZStack(alignment: .top) {
                     if let s {
                         course(s, size: g.size, padBottom: s.phase == "set" ? bottom + 118 : bottom + 104)

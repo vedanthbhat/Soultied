@@ -98,8 +98,9 @@ private struct CopyMeBoard: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
-            .background(Color(red: Double(c.r) / 255, green: Double(c.g) / 255, blue: Double(c.b) / 255))
-            .overlay(Color.white.opacity(on ? 0.6 : 0))
+            // (shapes, not colours: on an iPhone a colour touching the safe area runs on down to the edge of the screen)
+            .background(Rectangle().fill(Color(red: Double(c.r) / 255, green: Double(c.g) / 255, blue: Double(c.b) / 255)))
+            .overlay(Rectangle().fill(Color.white.opacity(on ? 0.6 : 0)))
             .overlay(alignment: .top) { Color.white.opacity(0.35).frame(height: 4).padding(3) }
             .overlay(alignment: .bottom) { Color.black.opacity(0.22).frame(height: 5).padding(3) }
             .overlay(Rectangle().strokeBorder(Color(hex: "#1b1411"), lineWidth: 3))

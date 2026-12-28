@@ -58,7 +58,7 @@ private struct MoveInBoard: View {
                   fullBleed: true) {
             GeometryReader { g in
                 let top = max(CallSize.screenTop, 44) + 52
-                let bottom = max(g.safeAreaInsets.bottom, 12) + 136
+                let bottom = max(CallSize.screenBottom, 12) + 136
                 let boardTop: CGFloat = call.map { max(top + 40, $0.maxY - g.frame(in: .global).minY + 40) } ?? top + 40
                 let scale = min(g.size.width / CGFloat(MoveInArt.width), (g.size.height - boardTop - bottom) / CGFloat(MoveInArt.height))
                 ZStack(alignment: .top) {
@@ -81,7 +81,7 @@ private struct MoveInBoard: View {
                         .padding(.trailing, call.map { $0.width + 8 } ?? 0)
                         .allowsHitTesting(false)
                     pads(live: session.stage(now: now) == .play && s?.phase == "play")
-                        .padding(.bottom, max(g.safeAreaInsets.bottom, 12) + 8)
+                        .padding(.bottom, max(CallSize.screenBottom, 12) + 8)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 }
                 .frame(width: g.size.width, height: g.size.height)

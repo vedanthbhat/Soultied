@@ -63,7 +63,7 @@ struct StageScreen<Top: View, Bottom: View>: View {
                     .padding(.trailing, call.map { $0.width + 4 } ?? 0)
                 bottom()
                     .padding(.horizontal, 14)
-                    .padding(.bottom, max(g.safeAreaInsets.bottom, 12) + 10)
+                    .padding(.bottom, max(CallSize.screenBottom, 12) + 10)
                     .frame(maxHeight: .infinity, alignment: .bottom)
             }
             .frame(width: g.size.width, height: g.size.height)
@@ -218,7 +218,8 @@ private struct TugBoard: View {
                     .font(.px(40, 700))
                     .foregroundStyle(Color.paperHi)
                     .frame(maxWidth: .infinity, minHeight: 104)
-                    .background(call?.what == "heave" ? Color(hex: "#d9475b") : Color.sage)
+                    // (a shape, not a colour: on an iPhone a colour touching the safe area runs on down to the edge of the screen)
+                    .background(Rectangle().fill(call?.what == "heave" ? Color(hex: "#d9475b") : Color.sage))
                     .overlay(alignment: .top) { Color.white.opacity(0.25).frame(height: 5).padding(4) }
                     .overlay(alignment: .bottom) { Color.black.opacity(0.25).frame(height: 7).padding(4) }
                     .overlay(Rectangle().strokeBorder(Color(hex: "#1b1411"), lineWidth: 4))

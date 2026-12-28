@@ -277,12 +277,30 @@ final class DemoPartner {
             let key = "\(kind.rawValue):\(m.id):\(m.seq)"
             if thinking.contains(key) { continue }
             thinking.insert(key)
-            DispatchQueue.main.asyncAfter(deadline: .now() + Play.botDelay(m)) { [weak self] in
-                self?.thinking.remove(key)
-                guard let p = self?.place, let cur = p.games[kind], cur.id == m.id, cur.seq == m.seq, let next = Play.botAct(cur, bot) else { return }
-                p.commitGame(next, by: bot)
-            }
+            think(key, kind, m)
         }
+    }
+
+    private func think(_ key: String, _ kind: GameKind, _ m: Match) {
+        // nothing on the page yet in Doodle Guess: nobody can guess that, so they wait for you to draw
+        let blank = kind == .doodle && place.map { blankPage($0, m) } == true
+        DispatchQueue.main.asyncAfter(deadline: .now() + (blank ? 1.5 : Play.botDelay(m))) { [weak self] in
+            guard let self else { return }
+            guard let p = self.place, let cur = p.games[kind], cur.id == m.id, cur.seq == m.seq else { self.thinking.remove(key); return }
+            if blank { return self.think(key, kind, m) }
+            self.thinking.remove(key)
+            guard let next = Play.botAct(cur, p.mySeat.other) else { return }
+            p.commitGame(next, by: p.mySeat.other)
+        }
+    }
+
+    /// whether you're drawing in Doodle Guess and haven't started
+    private func blankPage(_ p: PlaceModel, _ m: Match) -> Bool {
+        let st = DoodleGuess.State(m.state)
+        guard st.phase == "drawing", st.drawer == p.mySeat else { return false }
+        let d = (p.db as? MemoryBackend)?.snapshot("spaces/\(p.sid)/meta/doodle-canvas")
+        guard let d, d.str("mid") == m.id, d.int("r") == st.round else { return true }
+        return d.str("pixels").map { !$0.contains { $0 != "." } } ?? true
     }
 
     /// says something back, once, a few seconds after you do

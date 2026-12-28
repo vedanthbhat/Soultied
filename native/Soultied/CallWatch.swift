@@ -95,9 +95,13 @@ enum CallSize {
         return CGRect(x: screen.width - margin - s.width, y: top + margin, width: s.width, height: s.height)
     }
     /// how far down the screen's safe area starts (under the status bar or the Dynamic Island)
-    static var screenTop: CGFloat {
+    static var screenTop: CGFloat { edges?.top ?? 47 }
+    /// how far up its bottom edge ends (over the bar you swipe to go home). A game filling the screen has to ask here: inside
+    /// `ignoresSafeArea`, a GeometryReader says 0, and buttons end up on the bar.
+    static var screenBottom: CGFloat { edges?.bottom ?? 34 }
+    private static var edges: UIEdgeInsets? {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        return scene?.windows.first(where: \.isKeyWindow)?.safeAreaInsets.top ?? scene?.windows.first?.safeAreaInsets.top ?? 47
+        return (scene?.windows.first(where: \.isKeyWindow) ?? scene?.windows.first)?.safeAreaInsets
     }
 }
 

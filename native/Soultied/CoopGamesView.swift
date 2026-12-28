@@ -325,7 +325,7 @@ private struct KitchenBoard: View {
                   coop: { side in note(side, s, hostNow) }, fullBleed: true, setup: AnyView(ShiftPicker(start: start)), heat: heat(s, hostNow)) {
             GeometryReader { g in
                 // (edge to edge, the safe area reads as nothing here: ask the window)
-                let top = Swift.max(CallSize.screenTop, 44), bottom = Swift.max(g.safeAreaInsets.bottom, 10)
+                let top = Swift.max(CallSize.screenTop, 44), bottom = Swift.max(CallSize.screenBottom, 10)
                 let scale = g.size.width / CGFloat(KitchenArt.W)
                 let layout = KitchenArt.Layout(height: Int((g.size.height / scale).rounded(.up)), top: Int((top + 62) / scale), bottom: Int(bottom / scale))
                 ZStack(alignment: .topLeading) {

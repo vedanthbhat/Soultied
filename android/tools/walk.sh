@@ -11,7 +11,7 @@ revive() {
     [ "$(timeout 20 adb get-state 2>/dev/null)" = device ] && return 0
     deaths=$((deaths + 1)); echo "THE PHONE DIED at $1 (death $deaths)" | tee -a "$out/alive.txt"
     { echo "== death $deaths, at $1, $(date -u +%T)"; free -m; pgrep -a qemu | cut -c1-200; sudo dmesg | tail -25; ls -la /tmp/android-*/emu-crash* "$HOME"/.android/breakpad 2>/dev/null; tail -40 "$out/logcat.txt"; } >> "$out/deaths.txt" 2>&1
-    [ $deaths -gt 5 ] && { echo "too many deaths: stopping" >> "$out/alive.txt"; exit 1; }
+    [ $deaths -gt 7 ] && { echo "too many deaths: stopping" >> "$out/alive.txt"; exit 1; }
     command adb kill-server; pkill -9 qemu; sleep 3; avd=$("$ANDROID_HOME/emulator/emulator" -list-avds | grep -v INFO | head -1)
     nohup "$ANDROID_HOME/emulator/emulator" -avd "$avd" -no-window -no-snapshot -noaudio -no-boot-anim -camera-back none -gpu swiftshader_indirect -verbose > "$out/emulator-$deaths.txt" 2>&1 &
     timeout 60 adb start-server; timeout 200 adb wait-for-device
@@ -31,9 +31,7 @@ go 00-opening 2 -demo
 go 01-home 6 -demo -noIntro
 adb shell input tap 540 2290; sleep 2; adb exec-out screencap -p > "$out/02-tapped-watch.png"
 adb shell input swipe 540 1700 540 500 300; sleep 1; adb exec-out screencap -p > "$out/03-swiped.png"
-# (the Play tab on its own, then again: does it always do it?)
-go 1-play-first 8 -demo -noIntro -tab play; go 1-play-again 8 -demo -noIntro -tab play
-for t in letters watch play us; do go "1-$t" 4 -demo -noIntro -tab $t; done
+for t in letters watch us; do go "1-$t" 4 -demo -noIntro -tab $t; done
 for g in tied kitchen trapswap trustfall halfway snack movein tug coasters quickdraw rps copyme guesswho; do go "2-$g" 9 -demo -noIntro -game $g -invite; done
 for g in chess ludo carrom doodle fireflies noughts lanterns; do go "3-$g" 5 -demo -noIntro -game $g; done
 for s in chat wall music decor pet; do go "4-$s" 4 -demo -noIntro -open $s; done
@@ -59,8 +57,12 @@ for seed in 3 11 29 47; do go "m-$seed-from" 5 -demo -noIntro; adb shell cmd sta
 adb shell input keyevent HOME; adb shell cmd statusbar collapse; sleep 1
 adb shell settings put global sysui_demo_allowed 1; bar() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
 bar enter; bar clock -e hhmm 0941; bar battery -e level 100 -e plugged false; bar network -e wifi show -e level 4 -e fully true; bar network -e mobile hide; bar notifications -e visible false
-go p-home 26 -demo -noIntro; go p-watch 14 -demo -noIntro -tab watch; go p-letters 14 -demo -noIntro -tab letters; go p-play 14 -demo -noIntro -tab play; go p-us 14 -demo -noIntro -tab us
+go p-home 26 -demo -noIntro; go p-watch 14 -demo -noIntro -tab watch; go p-letters 14 -demo -noIntro -tab letters; go p-us 14 -demo -noIntro -tab us
 go p-tied 10 -demo -noIntro -game tied -invite -tiedShot; go p-wall 10 -demo -noIntro -open wall; go p-escape 8 -demo -noIntro -escape attic -escapeStep 1 -escapeOpen trunk; go p-decor 8 -demo -noIntro -open decor
+# the Play tab kills the pretend phone (its graphics driver crashes, four times out of four on 28 Dec): last, so the rest is
+# safe, first with everything and then with one kind of drawing left out at a time (Look.skip), to see which one it is
+go p-play 14 -demo -noIntro -tab play
+for k in 12 90 16 15 14 "12,90,16,15,14"; do go "q-play-$k" 8 -demo -noIntro -tab play -skip$k; done
 bar exit
 adb logcat -d | grep -E "soultied|AndroidRuntime|DEBUG|libc  |Swift|FATAL" | tail -4000 > "$out/log.txt"
 ls -la "$out"

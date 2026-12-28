@@ -26,6 +26,8 @@ object Look {
     private class Spare(val b: Bitmap, val from: Int)
     private val spares = ArrayDeque<Spare>()
     var frame = 0
+    /** kinds of drawing to leave out, from the launch option -skip12,16 (the walk's way to find what a phone chokes on; 90 is colour washes) */
+    var skip: Set<Int> = emptySet()
     fun keep(id: Int, w: Int, h: Int, rgba: ByteBuffer) {
         val k = spares.indexOfFirst { it.b.width == w && it.b.height == h && frame - it.from > 5 }
         val b = if (k >= 0) spares.removeAt(k).b else Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -146,7 +148,7 @@ object Look {
                     if (alone(p, end)) { val d = dim; dim *= a; part(c); dim = d } else { val s = c.saveLayerAlpha(r, (a * dim * 255).toInt()); val d = dim; dim = 1f; part(c); dim = d; c.restoreToCount(s) }
                 }
                 9 -> if (w[p + 4] == 0) { val r = rect(); p++; fill.style = Paint.Style.FILL; fill.pathEffect = null; fill.shader = null; fill.color = faint(u()); c.drawRect(r, fill) }
-                     else { val a = f(); val b = f(); val d = f(); val e = f(); val k = paint(); c.translate(ox, oy); c.drawRect(a, b, d, e, k); c.translate(-ox, -oy) }
+                     else { val a = f(); val b = f(); val d = f(); val e = f(); val k = paint(); if (90 !in skip) { c.translate(ox, oy); c.drawRect(a, b, d, e, k); c.translate(-ox, -oy) } }
                 10 -> { val e = u(); val q = path(e.toLong()); val k = paint(); c.translate(ox, oy); c.drawPath(q, k); c.translate(-ox, -oy) }
                 11 -> {
                     val wide = f(); val cap = u(); val join = u(); val k = u(); var d = FloatArray(k) { f() }; val ph = f(); val q = path(); val a = paint(); a.style = Paint.Style.STROKE; a.strokeWidth = wide
@@ -155,20 +157,20 @@ object Look {
                 }
                 12 -> {
                     val b = pictures.get(u()); val r = rect(); val smooth = u() == 1; val tint = u(); val a = f()
-                    pic.isFilterBitmap = smooth; pic.isAntiAlias = smooth; pic.alpha = (a.coerceIn(0f, 1f) * dim * 255).toInt(); pic.colorFilter = if (tint == 0) null else dye(tint); if (b != null) c.drawBitmap(b, null, r, pic)
+                    pic.isFilterBitmap = smooth; pic.isAntiAlias = smooth; pic.alpha = (a.coerceIn(0f, 1f) * dim * 255).toInt(); pic.colorFilter = if (tint == 0) null else dye(tint); if (b != null && 12 !in skip) c.drawBitmap(b, null, r, pic)
                 }
                 13 -> { val s = texts.get(u()) ?: ""; val x = f() + ox; val y = f() + oy; val z = f(); ink.typeface = face(u()); ink.color = faint(u()); ink.textSize = z; ink.letterSpacing = f() / z; ink.textSkewX = if (u() == 1) -.2f else 0f; c.drawText(s, x, y, ink) }
-                14 -> { val end = p + w[p]; p++; val r = f(); val b = rect(); if (r > .3f) soft(c, b, r, 0, end) else part(c) }
+                14 -> { val end = p + w[p]; p++; val r = f(); val b = rect(); if (r > .3f && 14 !in skip) soft(c, b, r, 0, end) else part(c) }
                 15 -> {
                     val end = p + w[p]; p++; val r = f(); val x = f(); val y = f(); val k = u(); val b = rect(); val from = p; b.offset(x, y)
-                    if (Color.alpha(k) > 0) {      // the same again underneath, all in the shadow's colour
+                    if (Color.alpha(k) > 0 && 15 !in skip) {      // the same again underneath, all in the shadow's colour
                         if (r > 1.5f) soft(c, b, r * .55f, k, end, x, y)
                         else { val a = ox; val d = oy; ox += x; oy += y; layer.reset(); layer.colorFilter = dye(k); val l = c.saveLayer(b, layer); part(c); c.restoreToCount(l); ox = a; oy = d }
                         p = from
                     }
                     part(c)
                 }
-                16 -> { val m = FloatArray(20) { f() }; for (i in 0..3) m[i * 5 + 4] *= 255f; val b = rect(); layer.reset(); layer.colorFilter = ColorMatrixColorFilter(m); val s = c.saveLayer(b, layer); part(c); c.restoreToCount(s) }
+                16 -> { val m = FloatArray(20) { f() }; for (i in 0..3) m[i * 5 + 4] *= 255f; val b = rect(); layer.reset(); layer.colorFilter = ColorMatrixColorFilter(m); if (16 in skip) part(c) else { val s = c.saveLayer(b, layer); part(c); c.restoreToCount(s) } }
                 17 -> { val s = c.saveLayer(rect(), null); part(c); c.restoreToCount(s) }
                 18 -> { val b = rect(); layer.reset(); layer.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN); val s = c.saveLayer(b, layer); part(c); c.restoreToCount(s) }
                 19 -> { holes = true; c.drawRect(rect(), clear) }
