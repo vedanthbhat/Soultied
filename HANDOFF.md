@@ -8,6 +8,15 @@ next. Everything older is in `docs/history-2026.md` (how each game, look and fea
 - Claude pushes only to `main`, through Google AI Studio (Code › + › Upload Zip file, then the GitHub button). It
   carries text files only.
 
+## 28 Dec 2026: a scene for every game (for the next version, not in 2.2)
+
+- The 18 games that only had an icon, and the escape rooms, have posters like Tied's: `GameScenes*.swift` in SoultiedCore's
+  `Pixel` folder (shapes and people in the first, the scenes in `Turns` and `Live`). What never moves is painted once
+  for each pair of looks; the rest goes by `clock`. `GamePosters.moment` picks the instant the still tiles show.
+- They're on the tiles, the "Your move" card, Home's game card and every live game's start screen (`GamePosterArt`,
+  `GamePosterCard`), whose title now sits under the picture instead of over the two of you.
+- `GameScenesTests`: no holes in any scene, and no moment or outfit that falls over. The website still has its own.
+
 ## 28 Dec 2026: Trap Swap closed the app
 
 - Every Trap Swap race closed the iPhone app about halfway up: a lollipop's stick just under the screen made a range that

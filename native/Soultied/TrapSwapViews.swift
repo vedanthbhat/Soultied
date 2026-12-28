@@ -94,8 +94,6 @@ private struct TrapSwapBoard: View {
         LiveFrame(place: place, session: session, title: "Trap Swap",
                   points: ["Hide 3 traps on \(place.theirName)’s course.", "Race to the door while the melted chocolate rises behind you.", "Whoever it catches loses the round. Best of three."],
                   playing: playing(s, partner), now: now, fullBleed: true, heat: s?.phase == "race" ? 1 : 0) {
-            GamePosterArt(kind: .trapswap, place: place)
-        } content: {
             GeometryReader { g in
                 let top = Swift.max(CallSize.screenTop, 44)
                 let bottom = Swift.max(g.safeAreaInsets.bottom, 12)

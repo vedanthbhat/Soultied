@@ -34,17 +34,6 @@ private struct GuessWhichBoard: View {
         LiveFrame(place: place, session: session, title: "Guess Which",
                   points: ["Pick one card in secret. Your person picks one too.", "Take turns asking yes-or-no questions, and flip down the cards it rules out.", "Guess theirs first. First to two rounds; best on FaceTime."],
                   playing: status(s, partner), now: now, scrolls: true) {
-            HStack(spacing: 8) {
-                ForEach(0..<4, id: \.self) { i in
-                    BustView(look: Wardrobe.random(seeded(i * 31 + 5)), size: 46)
-                        .padding(4)
-                        .background(Color.paper)
-                        .overlay(Rectangle().stroke(Color.ink, lineWidth: 2))
-                        .rotationEffect(.degrees(Double(i % 2 == 0 ? -4 : 3)))
-                }
-            }
-            .padding(.vertical, 24)
-        } content: {
             if let s {
                 VStack(spacing: 12) {
                     score(s, partner)

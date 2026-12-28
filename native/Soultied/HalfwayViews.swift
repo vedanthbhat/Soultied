@@ -50,8 +50,6 @@ private struct HalfwayBoard: View {
                   outcome: { r in outcome(r, s) },
                   coop: { side in note(side, s) },
                   fullBleed: true) {
-            poster
-        } content: {
             GeometryReader { g in
                 let top = max(CallSize.screenTop, 44) + 52
                 let bottom = max(g.safeAreaInsets.bottom, 12) + 186
@@ -80,14 +78,6 @@ private struct HalfwayBoard: View {
             }
         }
         .onChange(of: now) { _, t in advance(t) }
-    }
-
-    private var poster: some View {
-        let L = Halfway.level(1)
-        let a = HalfwayArt.Who(look: place.myLook, pos: Halfway.Pos(col: 3, row: 4, tries: 0))
-        let b = HalfwayArt.Who(look: place.theirLook ?? Wardrobe.defaultB, pos: Halfway.Pos(col: 5, row: 8, tries: 0, f: -1))
-        let img = Pixels.image(HalfwayArt.paint(L, t: 2.2, me: a, them: b, flip: false, clock: 1, painter: memory.painter))
-        return PixelImage(image: img, scale: 1).frame(height: 160).clipped()
     }
 
     /* ---------- the strip ---------- */

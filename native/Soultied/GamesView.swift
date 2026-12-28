@@ -1118,8 +1118,10 @@ struct GameCard: View {
             Button {
                 open(k)
             } label: {
-                HStack(alignment: .top, spacing: 14) {
-                    GlyphView(glyph: GameArt.icon(k), scale: 4).frame(width: 40)
+                HStack(alignment: .center, spacing: 14) {
+                    GamePosterArt(kind: k, place: place, animated: false)
+                        .frame(width: 116)
+                        .overlay(Rectangle().strokeBorder(Color.ink, lineWidth: 2))
                     VStack(alignment: .leading, spacing: 6) {
                         Text(k.info.name).font(.px(14, 600)).foregroundStyle(Color.muted)
                         Text(Play.note(m, who: place.theirName, me: place.mySeat)).font(.pxBodyBold).foregroundStyle(Color.inkSoft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)

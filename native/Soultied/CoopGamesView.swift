@@ -184,8 +184,6 @@ private struct CoastersBoard: View {
                   playing: say(("You \(s?.score[me] ?? 0) · \(s?.score[them] ?? 0) \(partner)", true), (serving ? " · next serve in a moment…" : "", false)), now: now,
                   // (someone's one goal away)
                   heat: s.map { max($0.score[.a] ?? 0, $0.score[.b] ?? 0) >= $0.toWin - 1 } == true ? 1 : 0) {
-            table(nil, live: false).frame(height: 180).frame(maxWidth: .infinity)
-        } content: {
             VStack(spacing: 10) {
                 HStack {
                     HStack(spacing: 8) { Text(partner).lineLimit(1).fixedSize(); Pips(won: s?.score[them] ?? 0, of: s?.toWin ?? Coasters.toWin) }
@@ -372,8 +370,6 @@ private struct KitchenBoard: View {
                   playing: say(("Shift \(s?.shift ?? start.shift)", true)), now: now,
                   outcome: { r in outcome(r, s) },
                   coop: { side in note(side, s, hostNow) }, fullBleed: true, setup: AnyView(ShiftPicker(start: start)), heat: heat(s, hostNow)) {
-            GamePosterArt(kind: .kitchen, place: place)
-        } content: {
             GeometryReader { g in
                 // (edge to edge, the safe area reads as nothing here: ask the window)
                 let top = Swift.max(CallSize.screenTop, 44), bottom = Swift.max(g.safeAreaInsets.bottom, 10)

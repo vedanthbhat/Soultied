@@ -141,8 +141,6 @@ private struct TrustBoard: View {
                   outcome: { r in outcome(r, s) },
                   coop: { side in note(side, s, L) },
                   fullBleed: true) {
-            GamePosterArt(kind: .trustfall, place: place)
-        } content: {
             GeometryReader { g in
                 let top = Swift.max(CallSize.screenTop, 44)
                 let bottom = Swift.max(g.safeAreaInsets.bottom, 12)

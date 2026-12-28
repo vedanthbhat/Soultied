@@ -57,9 +57,7 @@ struct DoodleGameView: View {
                 }
                 // before a game: its poster (the picture, the name, the three things to know)
                 if session.match == nil {
-                    GamePosterCard(kind: .doodle, title: "Doodle Guess", points: ["One of you draws a word on a little pixel page.", "The other guesses it, as quick as you can.", "Six drawings, taking turns, scored together."]) {
-                        GlyphView(glyph: GameArt.icon(.doodle), scale: 10)
-                    }
+                    GamePosterCard(kind: .doodle, place: place, title: "Doodle Guess", points: ["One of you draws a word on a little pixel page.", "The other guesses it, as quick as you can.", "Six drawings, taking turns, scored together."])
                 }
                 HStack(spacing: 14) {
                     chip(place.mySeat, st)

@@ -9,7 +9,7 @@ import SoultiedCore
 
 /* ---------- keeping a live game going while its screen is open ---------- */
 
-struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
+struct LiveFrame<R: LiveRules, Content: View>: View {
     let place: PlaceModel
     let session: LiveSession<R>
     let title: String
@@ -32,7 +32,6 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
     /// how tense the game is (0 to 1), and a moment to be quiet for: the music follows (GameMusic.swift)
     var heat = 0.0
     var hush = false
-    @ViewBuilder var poster: () -> Poster
     @ViewBuilder var content: () -> Content
     @Environment(\.dismiss) private var dismiss
     /// on FaceTime: the bar stops short of its window, and your person's name goes under it (CallWatch.swift)
@@ -215,7 +214,7 @@ struct LiveFrame<R: LiveRules, Content: View, Poster: View>: View {
                     MusicToggle()
                 }
                 Spacer(minLength: 0)
-                GamePosterCard(kind: session.kind, title: title, points: points) { poster() }
+                GamePosterCard(kind: session.kind, place: place, title: title, points: points)
                     // (only as tall as it needs: its shading would stretch to fill a tall screen)
                     .fixedSize(horizontal: false, vertical: true)
                 if let setup, stage == .idle || stage == .over || !session.ready { setup }
@@ -457,8 +456,6 @@ private struct TugBoard: View {
         LiveFrame(place: place, session: session, title: "Tug of War",
                   points: ["Tap the big pad as fast as you can.", "Pull the ribbon over to your side.", "Twenty seconds. No mercy."],
                   playing: say(("Tap, tap, tap!", true), (" \(secs)s left.", false)), now: now, heat: secs <= 7 ? 1 : 0) {
-            TugField(pos: 0, me: place.seatLook(me), you: place.seatLook(me.other)).frame(height: 170)
-        } content: {
             VStack(spacing: 14) {
                 TugField(pos: pos, me: place.seatLook(me), you: place.seatLook(me.other))
                 HStack {
@@ -580,8 +577,6 @@ private struct RpsBoard: View {
         LiveFrame(place: place, session: session, title: "Paper, Scissors, Stone",
                   points: ["Pick paper, scissors or stone: \(Int(Rps.pickMs / 1000)) seconds a round.", "You both see the picks at once.", "First to \(Rps.toWin) rounds wins."],
                   playing: playing(s, shown, myPick, theyPicked, partner), now: now) {
-            HStack(spacing: 22) { ForEach(Rps.hands, id: \.self) { GlyphView(glyph: HandArt.glyph($0), scale: 8) } }.padding(.vertical, 20)
-        } content: {
             VStack(spacing: 14) {
                 HStack {
                     HStack(spacing: 8) { Text("You"); Pips(won: s?.score[me] ?? 0, of: Rps.toWin) }
@@ -714,8 +709,6 @@ private struct QuickDrawBoard: View {
         LiveFrame(place: place, session: session, title: "Quick Draw",
                   points: ["Wait for the lantern to light.", "Then tap, fast: the quickest wins the round.", "Tap while it’s dark and you lose it."],
                   playing: playing(s, partner), now: now, hush: playingRound && !lit) {
-            GlyphView(glyph: LanternArt.dark, scale: 14).padding(.vertical, 20)
-        } content: {
             VStack(spacing: 14) {
                 HStack {
                     HStack(spacing: 8) { Text("You"); Pips(won: s?.score[me] ?? 0, of: s?.toWin ?? QuickDraw.toWin) }

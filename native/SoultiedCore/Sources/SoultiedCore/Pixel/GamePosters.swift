@@ -33,9 +33,26 @@ public enum GamePosters {
         case .trapswap: return trapSwap(me, them, clock)
         case .trustfall: return trustFall(me, them, clock)
         case .kitchen: return KitchenArt.poster(me, them, clock)
-        default: return nil
+        default: return GameScenes.paint(kind, me, them, clock)
         }
     }
+
+    /// the best moment for a still one: the lantern lit, the die in the air, the last strokes of the cat
+    public static func moment(_ kind: GameKind) -> Double {
+        switch kind {
+        case .doodle: return 3.3
+        case .quickdraw: return 1.75
+        case .rps: return 1.7
+        case .ludo, .carrom, .chess: return 0.35
+        case .guesswho: return 2.4
+        case .halfway: return 3.7
+        case .boats, .coasters, .copyme, .lanterns: return 1.1
+        default: return 0.6
+        }
+    }
+
+    /// the escape rooms' poster: the dark door, ajar
+    public static func escape(me: AvatarConfig, them: AvatarConfig, clock: Double = 0.6) -> PixelBuffer { GameScenes.escapeRooms(me, them, clock) }
 
     private static func level(_ name: String, _ rows: [String]) -> Platform.Level {
         Platform.Level(name: "poster-\(name)", line: "", rows: rows, movers: [])

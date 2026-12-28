@@ -56,8 +56,6 @@ private struct MoveInBoard: View {
                   outcome: { r in outcome(r, s) },
                   coop: { side in note(side, s) },
                   fullBleed: true) {
-            poster
-        } content: {
             GeometryReader { g in
                 let top = max(CallSize.screenTop, 44) + 52
                 let bottom = max(g.safeAreaInsets.bottom, 12) + 136
@@ -86,18 +84,6 @@ private struct MoveInBoard: View {
             if n > memory.lines { Haptics.success() }
             memory.lines = n
         }
-    }
-
-    private var poster: some View {
-        var board = [Int](repeating: 0, count: MoveIn.cols * MoveIn.rows)
-        let kinds: [Int] = [1, 1, 2, 2, 3, 0, 4, 4, 5, 6, 6, 7]
-        for r in (MoveIn.rows - 4)..<MoveIn.rows {
-            for c in 0..<MoveIn.cols where (c * 7 + r * 3) % 11 != 0 { board[r * MoveIn.cols + c] = kinds[(c + r) % kinds.count] == 0 ? 3 : kinds[(c + r) % kinds.count] }
-        }
-        let a = MoveInArt.Moving(piece: MoveIn.Piece(kind: .sofa, x: 2, y: 9, n: 0), color: RGB("#ffc94a"), ghost: 14)
-        let b = MoveInArt.Moving(piece: MoveIn.Piece(kind: .bed, rot: 0, x: 8, y: 6, n: 0), color: RGB("#7ee0c3"))
-        let img = Pixels.image(MoveInArt.paint(board: board, pieces: [a, b], piano: nil, floors: 3, clock: 1))
-        return PixelImage(image: img, scale: 0.7).frame(height: 174).clipped()
     }
 
     /* ---------- the well ---------- */

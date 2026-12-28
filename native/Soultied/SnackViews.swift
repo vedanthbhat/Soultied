@@ -60,8 +60,6 @@ private struct SnackBoard: View {
                   outcome: { r in outcome(r, s) },
                   coop: { side in note(side, s) },
                   fullBleed: true) {
-            poster
-        } content: {
             GeometryReader { g in
                 let top = max(CallSize.screenTop, 44) + 52
                 let bottom = max(g.safeAreaInsets.bottom, 12) + 186
@@ -88,17 +86,6 @@ private struct SnackBoard: View {
             }
         }
         .onChange(of: now) { _, t in advance(t) }
-    }
-
-    private var poster: some View {
-        let H = Snack.house(0)
-        var a = Snack.spawn(H, .a)
-        a.x = 3.5; a.y = 11.5; a.face = 0
-        var b = Snack.spawn(H, .b)
-        b.x = 11.5; b.y = 3.5; b.face = 2
-        let ch = [Snack.Chaser(x: 7.5, y: 11.5, d: 2, still: true), Snack.Chaser(x: 7.5, y: 7.5, d: 1, still: false)]
-        let img = Pixels.image(SnackArt.paint(H, eaten: Set(0..<30), chasers: ch, people: [SnackArt.Who(look: place.myLook, b: a), SnackArt.Who(look: place.theirLook ?? Wardrobe.defaultB, b: b, f: -1)], flare: false, clock: 1, painter: memory.painter))
-        return PixelImage(image: img, scale: 0.75).frame(height: 170).clipped()
     }
 
     /* ---------- the house ---------- */

@@ -34,11 +34,6 @@ private struct CopyMeBoard: View {
                   playing: status(s, partner), now: now,
                   outcome: { r in outcome(r, s, partner) },
                   coop: { side in note(side, s) }) {
-            HStack(spacing: 14) {
-                ForEach(Array(TOUCHES.prefix(4)), id: \.id) { t in GlyphView(glyph: t.glyph, scale: 6) }
-            }
-            .padding(.vertical, 24)
-        } content: {
             VStack(spacing: 14) {
                 stageView(s, partner)
                 timer(s)

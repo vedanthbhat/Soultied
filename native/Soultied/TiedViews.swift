@@ -176,8 +176,6 @@ private struct TiedBoard: View {
                   outcome: { r in outcome(r, s) },
                   coop: { side in note(side, s, f) },
                   fullBleed: true, heat: memory.heat) {
-            GamePosterArt(kind: .tied, place: place)
-        } content: {
             GeometryReader { g in
                 let top = Swift.max(CallSize.screenTop, 44)
                 let bottom = Swift.max(g.safeAreaInsets.bottom, 12)

@@ -4,7 +4,7 @@ import SoultiedCore
 /*
  * Play: the flagship games' posters along the top, one after another on their own (GameShowcase), the game that
  * needs you under them (your move, or your person waiting to play live, or a pick for tonight), and every game as a
- * tile: a big picture and a few words on what it is (the flagship games show their posters). The ones you take
+ * tile: its scene, with the two of you in it, and a few words on what it is. The ones you take
  * turns at (and the escape rooms), then the live ones. Decorating the room lives with the room now (the stitches
  * on Home, and Us).
  */
@@ -87,23 +87,12 @@ enum GameColors {
         }
     }
     static let escape = Color(hex: "#2a1d18")
-    /// the glow behind a game's picture
-    static func glow(_ k: GameKind) -> Color {
-        switch k {
-        case .fireflies, .lanterns, .quickdraw, .rps, .snack: return Color.butter
-        case .noughts, .tug, .kitchen, .tied: return Color(hex: "#f39a5a")
-        case .trapswap: return Color(hex: "#ffd0e6")
-        case .trustfall: return Color(hex: "#ffb24a")
-        default: return Color(hex: "#c4dcef")
-        }
-    }
 }
 
 /// the one game that's up next: your move, your person waiting to play, or a pick for tonight
 struct UpNextCard: View {
     let place: PlaceModel
     var open: (GameKind) -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var ready: Bool { place.partnerHere || place.isDemo }
 
@@ -139,34 +128,39 @@ struct UpNextCard: View {
             Button {
                 open(p.kind)
             } label: {
-                HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(p.kicker).font(.px(11, 700)).kerning(1.4).foregroundStyle(Color.butter).lineLimit(1).minimumScaleFactor(0.7)
-                        Text(p.kind.info.name).font(.px(24, 700)).foregroundStyle(Color.paper).lineLimit(1).minimumScaleFactor(0.7)
-                        Text(p.text).font(.px(13, 500)).foregroundStyle(Color.paper.opacity(0.8)).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-                        Text(p.button)
-                            .font(.px(15, 700))
-                            .foregroundStyle(Color.cream)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(Color.terracotta)
-                            .overlay(Rectangle().stroke(Color.ink, lineWidth: PX))
-                            .padding(.top, 4)
-                    }
-                    Spacer(minLength: 0)
-                    TimelineView(.animation(minimumInterval: 1.0 / 12, paused: reduceMotion)) { ctx in
-                        let g = reduceMotion ? 0.6 : 0.5 + 0.5 * sin(ctx.date.timeIntervalSinceReferenceDate * 2)
-                        GlyphView(glyph: GameArt.icon(p.kind), scale: 9)
-                            .background {
-                                Circle().fill(GameColors.glow(p.kind).opacity(0.25 + 0.25 * g)).frame(width: 110, height: 110).blur(radius: 24)
-                            }
-                    }
-                    .frame(width: 104, height: 104)
-                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(p.kicker).font(.px(11, 700)).kerning(1.4).foregroundStyle(Color.butter).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(p.kind.info.name).font(.px(24, 700)).foregroundStyle(Color.paper).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(p.text).font(.px(13, 500)).foregroundStyle(Color.paper.opacity(0.9)).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                    Text(p.button)
+                        .font(.px(15, 700))
+                        .foregroundStyle(Color.cream)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.terracotta)
+                        .overlay(Rectangle().stroke(Color.ink, lineWidth: PX))
+                        .padding(.top, 4)
                 }
+                .multilineTextAlignment(.leading)
                 .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(card(GameColors.of(p.kind)))
+                // (the words keep to the left; the scene has the rest, and fades out under them)
+                .padding(.trailing, 168)
+                .frame(maxWidth: .infinity, minHeight: 164, alignment: .leading)
+                .background {
+                    let c = GameColors.of(p.kind)
+                    ZStack {
+                        c
+                        Color.black.opacity(0.3)
+                        GamePosterArt(kind: p.kind, place: place)
+                            .overlay {
+                                LinearGradient(stops: [.init(color: c, location: 0), .init(color: c, location: 0.3), .init(color: c.opacity(0), location: 0.64)], startPoint: .leading, endPoint: .trailing)
+                                LinearGradient(stops: [.init(color: .black.opacity(0.3), location: 0), .init(color: .black.opacity(0.3), location: 0.3), .init(color: .black.opacity(0), location: 0.64)], startPoint: .leading, endPoint: .trailing)
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    }
+                    .clipped()
+                    .overlay(Rectangle().strokeBorder(Color.ink, lineWidth: PX))
+                }
             }
             .buttonStyle(.press)
             .accessibilityLabel("\(p.kicker.capitalized): \(p.kind.info.name). \(p.text)")
@@ -218,7 +212,7 @@ struct GameGrid: View {
             .padding(.top, first ? 0 : 4)
         LazyVGrid(columns: columns, spacing: 10) {
             ForEach(TURN_GAMES) { k in tile(k) }
-            GameTile(title: "Escape rooms", glyph: Icons.door, color: GameColors.escape, blurb: "Four rooms to get out of", tag: nil, action: escape)
+            GameTile(title: "Escape rooms", color: GameColors.escape, blurb: "Four rooms to get out of", kind: nil, place: place, tag: nil, action: escape)
         }
     }
 
@@ -245,7 +239,7 @@ struct GameGrid: View {
         let at = Double(GameKind.allCases.firstIndex(of: k) ?? 0)
         // (Doodle Guess needs someone to guess)
         let open = ready || (LIVE_GAMES.contains(k) && k != .doodle)
-        return GameTile(title: k.info.name, glyph: GameArt.icon(k), color: GameColors.of(k), blurb: GameBlurbs.of(k), poster: GamePosterArt.has(k) ? (kind: k, place: place) : nil, tag: tag, plus: !place.hasPlus && !PlusRules.freeGames.contains(k) && !PlusRules.partlyFree.contains(k), phase: at * 0.13) { self.open(k) }
+        return GameTile(title: k.info.name, color: GameColors.of(k), blurb: GameBlurbs.of(k), kind: k, place: place, tag: tag, plus: !place.hasPlus && !PlusRules.freeGames.contains(k) && !PlusRules.partlyFree.contains(k)) { self.open(k) }
             // (a game that's waiting on you wiggles now and then)
             .nudge(tag != nil, every: 4.5, phase: at * 0.21, angle: 3)
             .disabled(!open)
@@ -254,39 +248,25 @@ struct GameGrid: View {
     }
 }
 
-/// a game's tile: a big picture (a flagship game's poster, or its own little picture on its colour), its name and a
-/// few words on what it is, and a tag when it's waiting on you
+/// a game's tile: its scene, its name and a few words on what it is, and a tag when it's waiting on you
 struct GameTile: View {
     let title: String
-    let glyph: Glyph
     let color: Color
     var blurb: String? = nil
-    /// a flagship game: its poster, with the two of you in it
-    var poster: (kind: GameKind, place: PlaceModel)? = nil
+    /// its poster, with the two of you in it (nil: the escape rooms')
+    let kind: GameKind?
+    let place: PlaceModel
     var tag: String?
     /// in Soultied Plus (a small tag in the corner)
     var plus = false
-    /// when its picture bobs (so the tiles don't all bob as one)
-    var phase: Double = 0
     var action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
-                ZStack {
-                    Rectangle().fill(color)
-                    if let p = poster {
-                        GamePosterArt(kind: p.kind, place: p.place, animated: false)
-                    } else {
-                        Circle().fill(Color.white.opacity(0.1)).frame(width: 74, height: 74).blur(radius: 14)
-                        GlyphView(glyph: glyph, scale: 6).frame(height: 56)
-                            .sway(lift: 2, tilt: 0, period: 3, phase: phase)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: 92)
-                .clipped()
+                GamePosterArt(kind: kind, place: place, animated: false)
+                    .frame(maxWidth: .infinity)
                 .overlay(alignment: .bottom) { Rectangle().fill(Color.ink).frame(height: 2) }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)

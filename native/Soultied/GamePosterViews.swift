@@ -5,7 +5,8 @@ import SoultiedCore
  * The games as posters (Vedanth, 4 Dec: the games page's icons were too small to say what a game is, and a game's
  * start screen was a box of text and a screenshot). Three pieces:
  *
- *   GamePosterArt   a flagship game's scene (SoultiedCore's GamePosters), with the two of you in it, gently alive
+ *   GamePosterArt   a game's scene (SoultiedCore's GamePosters and GameScenes), with the two of you in it, gently
+ *                   alive. (Only the flagship games had one until 28 Dec; now they all do, and the escape rooms.)
  *   GamePosterCard  a game's start screen: its picture, its name, and the two or three things to know, numbered
  *   GameShowcase    the games page's top: the flagship games' posters, one after another on their own
  *
@@ -53,14 +54,18 @@ enum GameBlurbs {
     }
 }
 
-/// a flagship game's scene with the two of you in it, moving a little (still on the tiles, and with Reduce Motion)
+/// a game's scene with the two of you in it, moving a little (still on the tiles, and with Reduce Motion)
 struct GamePosterArt: View {
-    let kind: GameKind
+    /// which game (nil: the escape rooms)
+    let kind: GameKind?
     let place: PlaceModel
     var animated = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static func has(_ k: GameKind) -> Bool { GamePosters.kinds.contains(k) }
+    private func draw(_ me: AvatarConfig, _ them: AvatarConfig, _ clock: Double) -> CGImage? {
+        guard let kind else { return Pixels.image(GamePosters.escape(me: me, them: them, clock: clock)) }
+        return GamePosters.art(kind, me: me, them: them, clock: clock).flatMap { Pixels.image($0) }
+    }
 
     /// the still ones, drawn once for each pair of looks
     private static var stills: [String: CGImage] = [:]
@@ -72,7 +77,7 @@ struct GamePosterArt: View {
             if animated && !reduceMotion {
                 TimelineView(.animation(minimumInterval: 1.0 / 10)) { ctx in
                     let clock = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600)
-                    picture(GamePosters.art(kind, me: me, them: them, clock: clock).flatMap { Pixels.image($0) })
+                    picture(draw(me, them, clock))
                 }
             } else {
                 picture(still(me, them))
@@ -83,17 +88,17 @@ struct GamePosterArt: View {
     }
 
     private func still(_ me: AvatarConfig, _ them: AvatarConfig) -> CGImage? {
-        let key = "\(kind.rawValue)|\(me.hashValue)|\(them.hashValue)"
+        let key = "\(kind?.rawValue ?? "escape")|\(me.hashValue)|\(them.hashValue)"
         if let c = Self.stills[key] { return c }
-        let c = GamePosters.art(kind, me: me, them: them).flatMap { Pixels.image($0) }
-        if Self.stills.count > 24 { Self.stills.removeAll() }
+        let c = draw(me, them, kind.map(GamePosters.moment) ?? 0.6)
+        if Self.stills.count > 60 { Self.stills.removeAll() }
         Self.stills[key] = c
         return c
     }
 
     @ViewBuilder
     private func picture(_ image: CGImage?) -> some View {
-        if let image { Image(decorative: image, scale: 1).resizable().interpolation(.none) } else { GameColors.of(kind) }
+        if let image { Image(decorative: image, scale: 1).resizable().interpolation(.none) } else { kind.map(GameColors.of) ?? GameColors.escape }
     }
 }
 
@@ -112,48 +117,38 @@ private struct PointBadge: View {
     }
 }
 
-/// a game's start screen: its picture (a scene for the flagship games; its own little picture for the rest), its name,
-/// and the two or three things to know
-struct GamePosterCard<Art: View>: View {
+/// a game's start screen: its scene, its name, and the two or three things to know
+struct GamePosterCard: View {
     let kind: GameKind
+    let place: PlaceModel
     let title: String
     let points: [String]
-    @ViewBuilder var art: () -> Art
 
     var body: some View {
         let color = GameColors.of(kind)
         VStack(spacing: 0) {
-            ZStack(alignment: .bottomLeading) {
-                Group {
-                    if GamePosterArt.has(kind) {
-                        art()
-                    } else {
-                        // (a game without a scene: its own picture on its colour, in a soft glow)
-                        ZStack {
-                            LinearGradient(colors: [color, color.opacity(0.7)], startPoint: .top, endPoint: .bottom)
-                            Circle().fill(GameColors.glow(kind).opacity(0.35)).frame(width: 200, height: 200).blur(radius: 40)
-                            art().padding(.bottom, 40).padding(.horizontal, 12)
-                        }
-                        .frame(height: 230)
-                    }
-                }
+            GamePosterArt(kind: kind, place: place)
                 .frame(maxWidth: .infinity)
                 .clipped()
-                LinearGradient(colors: [.black.opacity(0), .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
-                    .allowsHitTesting(false)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(kind.info.style.uppercased())
-                        .font(.px(11, 700)).kerning(1.4)
-                        .foregroundStyle(Color.butter)
-                    Text(title)
-                        .font(.px(32, 700))
-                        .foregroundStyle(Color.cream)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .shadow(color: .black.opacity(0.5), radius: 0, x: 0, y: 3)
-                }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 10)
+            // (its name on a strip of its colour, under the picture: it used to sit over the two of you)
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(title)
+                    .font(.px(26, 700))
+                    .foregroundStyle(Color.cream)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .shadow(color: .black.opacity(0.35), radius: 0, x: 0, y: 2)
+                Spacer(minLength: 0)
+                Text(kind.info.style.uppercased())
+                    .font(.px(11, 700)).kerning(1.2)
+                    .foregroundStyle(Color.butter)
+                    .lineLimit(1)
+                    .fixedSize()
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(color)
+            .overlay(alignment: .top) { Rectangle().fill(Color.ink).frame(height: 2) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Color.ink).frame(height: 2) }
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(points.prefix(3).enumerated()), id: \.offset) { i, p in
                     HStack(alignment: .center, spacing: 12) {
