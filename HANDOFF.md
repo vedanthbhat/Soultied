@@ -8,6 +8,14 @@ next. Everything older is in `docs/history-2026.md` (how each game, look and fea
 - Claude pushes only to `main`, through Google AI Studio (Code › + › Upload Zip file, then the GitHub button). It
   carries text files only.
 
+## 28 Dec 2026: Trap Swap closed the app
+
+- Every Trap Swap race closed the iPhone app about halfway up: a lollipop's stick just under the screen made a range that
+  ran backwards (`PlatformArt.candyBackdrop`). It had been there since 7 Dec, so it's in 2.1. Build 1117 of 2.2 had it too
+  and was swapped for a fixed build on 28 Dec. Found by tapping the Android build at random.
+- `PaintEverywhereTests` now paints every climbing game from every height. Drawing code that depends on the camera
+  needs both ends of a range clamped, never one.
+
 ## Now (23 Dec 2026): 2.2, the first week
 
 2.1 is on the App Store. A review of the whole app found that most of what loses a couple happens before there are two

@@ -37,11 +37,9 @@ def texts(native):
             'This is the iPhone app, made for the iPhone, with Sign in with Apple.'
         )
         WHATS_NEW = (
-            'Fixed: the run and jump buttons in Tied, Trap Swap and Trust Fall. They answer the moment you press, with two '
-            'thumbs, and never stick. There are seven widgets now instead of ten. Please try these on a real phone: 1) play '
-            'Tied and tell us how the buttons feel. 2) Add "Their voice" to your home screen, play a voice note from it, and '
-            'record one back from it. 3) Add "Their words" and tap a quick reply. 4) Press and hold a message notification '
-            'and type a reply. The last three should not open the app. Tell us anything that feels off.'
+            'Fixed: Trap Swap closed the app about halfway up a race. Please play a whole Trap Swap race, from the bottom to '
+            'the door, all three rounds if you can. Also new since the last build: long words in answers no longer break in '
+            'the middle, and the wall and letters fit small iPhones better. Tell us anything that feels off.'
         )
         NOTES = (
             'Soultied has no usernames or passwords: people sign in with Sign in with Apple (or Google), so any Apple '
