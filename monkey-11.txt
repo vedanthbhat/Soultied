@@ -1,0 +1,51 @@
+  bash arg: -p
+  bash arg: app.soultied.android
+  bash arg: -s
+  bash arg: 11
+  bash arg: --pct-syskeys
+  bash arg: 0
+  bash arg: --pct-appswitch
+  bash arg: 0
+  bash arg: --pct-majornav
+  bash arg: 0
+  bash arg: --pct-nav
+  bash arg: 0
+  bash arg: --throttle
+  bash arg: 60
+  bash arg: 1000
+args: [-p, app.soultied.android, -s, 11, --pct-syskeys, 0, --pct-appswitch, 0, --pct-majornav, 0, --pct-nav, 0, --throttle, 60, 1000]
+ arg: "-p"
+ arg: "app.soultied.android"
+ arg: "-s"
+ arg: "11"
+ arg: "--pct-syskeys"
+ arg: "0"
+ arg: "--pct-appswitch"
+ arg: "0"
+ arg: "--pct-majornav"
+ arg: "0"
+ arg: "--pct-nav"
+ arg: "0"
+ arg: "--throttle"
+ arg: "60"
+ arg: "1000"
+data="app.soultied.android"
+data="11"
+arg="--pct-syskeys" mCurArgData="null" mNextArg=5 argwas="--pct-syskeys" nextarg="0"
+data="0"
+arg="--pct-appswitch" mCurArgData="null" mNextArg=7 argwas="--pct-appswitch" nextarg="0"
+data="0"
+arg="--pct-majornav" mCurArgData="null" mNextArg=9 argwas="--pct-majornav" nextarg="0"
+data="0"
+arg="--pct-nav" mCurArgData="null" mNextArg=11 argwas="--pct-nav" nextarg="0"
+data="0"
+arg="--throttle" mCurArgData="null" mNextArg=13 argwas="--throttle" nextarg="60"
+data="60"
+Got IOException performing flipjava.io.FileNotFoundException: /dev/input/event0: open failed: EACCES (Permission denied)
+    // Injection Failed
+Got IOException performing flipjava.io.FileNotFoundException: /dev/input/event0: open failed: EACCES (Permission denied)
+    // Injection Failed
+Got IOException performing flipjava.io.FileNotFoundException: /dev/input/event0: open failed: EACCES (Permission denied)
+    // Injection Failed
+Events injected: 1000
+## Network stats: elapsed time=26845ms (0ms mobile, 0ms wifi, 26845ms not connected)
