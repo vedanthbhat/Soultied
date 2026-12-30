@@ -25,9 +25,9 @@ final class TrapSwapTests: XCTestCase {
         let fx = try fixtures()
         XCTAssertEqual(fx.int("rounds"), TrapSwap.rounds)
         let courses = fx["courses"] as! [Doc]
-        XCTAssertEqual(courses.count, TrapSwap.courseCount)
+        XCTAssertEqual(courses.count, TrapSwap.count(1))
         for (i, w) in courses.enumerated() {
-            let L = TrapSwap.course(i)
+            let L = TrapSwap.course(i, levels: 1)
             XCTAssertEqual(L.name, w.str("name"))
             XCTAssertEqual(L.cols, w.int("cols"), "course \(i + 1) cols")
             XCTAssertEqual(L.height, w.int("height"), "course \(i + 1) height")
@@ -83,7 +83,7 @@ final class TrapSwapTests: XCTestCase {
         XCTAssertGreaterThan(runs.count, 30)
         var compared = 0
         for (n, run) in runs.enumerated() {
-            let L = TrapSwap.course(run.int("course")!)
+            let L = TrapSwap.course(run.int("course")!, levels: 1)
             let theirs = traps(run["theirs"])
             let base: TrapSwap.Other? = (run["other"] as? Doc).map { TrapSwap.Other(x: $0.num("x")!, y: $0.num("y")!, g: $0.bool("g")) }
             let otherVx = run.num("otherVx") ?? 0
@@ -126,7 +126,7 @@ final class TrapSwapTests: XCTestCase {
         let fx = try fixtures()
         let bots = fx["bots"] as! [[Doc]]
         for (i, samples) in bots.enumerated() {
-            let L = TrapSwap.course(i)
+            let L = TrapSwap.course(i, levels: 1)
             for s in samples {
                 let t = s.num("t")!
                 for (key, theirs, sprung) in [("free", [TrapSwap.Trap](), [Int]()), ("trapped", L.botTraps, [L.botTraps.first?.key ?? -1])] {
@@ -151,7 +151,7 @@ final class TrapSwapTests: XCTestCase {
         let rules = TrapSwap()
         for (n, g) in games.enumerated() {
             let ops = g["ops"] as! [Doc]
-            var s = rules.initial(seeded(g.int("seed")!), now: ops[0].num("t")!)
+            var s = rules.initial(seeded(g.int("seed")!), now: ops[0].num("t")!, levels: 1)
             XCTAssertEqual(json(s.doc), json(ops[0]["s"]!), "game \(n) init")
             for (i, op) in ops.enumerated().dropFirst() {
                 let t = op.num("t")!

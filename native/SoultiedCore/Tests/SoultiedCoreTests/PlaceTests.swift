@@ -250,11 +250,14 @@ final class PlaceTests: XCTestCase {
         XCTAssertEqual(p.games[.fireflies]?.seq, 3)
         XCTAssertEqual(p.games[.fireflies]?.updatedBy, .b)
 
-        // the 5 you rolled at Ludo lands on one of Rohan's: back to his yard, and you roll again
-        let l = try XCTUnwrap(Play.ludoMove(try XCTUnwrap(p.games[.ludo]), .a, token: 0))
+        // the 5 you rolled at Ludo lands on one of Rohan's: a kick sends him back home, and you roll again
+        let met = try XCTUnwrap(Play.ludoMove(try XCTUnwrap(p.games[.ludo]), .a, token: 0))
+        XCTAssertEqual(Ludo.State(met.state).phase, "meet")
+        XCTAssertEqual(met.turn, .a)
+        let l = try XCTUnwrap(Play.ludoDecide(met, .a, kiss: false))
         XCTAssertEqual(Ludo.State(l.state).sent, [0])
         XCTAssertEqual(l.turn, .a)
-        XCTAssertEqual(l.last, "sent one of yours back to the start")
+        XCTAssertEqual(l.last, "kicked you back home")
     }
 
 }

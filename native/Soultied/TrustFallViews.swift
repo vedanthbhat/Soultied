@@ -33,24 +33,29 @@ struct TrustFallGameView: View {
 }
 
 /// how far the two of you have got: the last climb's level, or (if it was cut short) this phone's best
+@Observable
 final class TrustStart {
     let place: PlaceModel
     init(place: PlaceModel) { self.place = place }
 
-    private var key: String { "soultied_trust_best_\(place.sid)" }
+    // (the ten rooms are new in 2.3: how far you got in the old levels doesn't count towards them)
+    private var key: String { "soultied_trust_rooms_\(place.sid)" }
+    var picked: Int?
 
-    var best: Int {
-        let last = place.games[.trustfall].flatMap { $0.status == .over ? Play.liveResult($0)?.score?[place.mySeat] : nil } ?? 0
-        return Swift.max(last, UserDefaults.standard.integer(forKey: key))
-    }
+    var best: Int { Swift.max(place.bests.trust, UserDefaults.standard.integer(forKey: key)) }
+
+    func isOpen(_ n: Int) -> Bool { n <= best + 1 && (n <= TrustFall.freeLevels || place.allOf(.trustfall)) }
 
     func reached(_ n: Int) {
+        picked = nil
+        place.noteTrust(n)
         if n > UserDefaults.standard.integer(forKey: key) { UserDefaults.standard.set(n, forKey: key) }
     }
 
     /// the level to start on (-trustLevel 2 starts on the second, for the screenshots)
     func level() -> Int {
         if let n = Launch.trustLevel { return Swift.max(0, n - 1) }
+        if let p = picked, isOpen(p) { return p - 1 }
         return TrustFall.nextFrom(best, plus: place.allOf(.trustfall))
     }
 }
@@ -75,6 +80,7 @@ private final class TrustMemory {
     var waiting = false
     var hurtAt: Double = -100_000
     var hurtWhy = ""
+    var heard = Set<Int>()
     /// your person got hurt (the level started again without you falling)
     var theirFallAt: Double = -100_000
     var cam: Double = .nan
@@ -132,15 +138,15 @@ private struct TrustBoard: View {
     var body: some View {
         let s = session.state
         let partner = place.theirName
-        let L = TrustFall.level(s?.level ?? start.level())
+        let L = s?.here ?? TrustFall.level(start.level())
         LiveFrame(place: place, session: session, title: "Trust Fall",
                   points: [TrustFall.seerOf(L.index) == me ? "You see the traps first (in pink). \(partner) can’t: talk them up." : "\(partner) sees the traps first. You can’t: listen!",
                            "The seer taps a tile to warn the other. You swap each level.",
-                           L.index == 0 ? "Anyone gets hurt, you both start the level again." : "Carrying on from level \(L.index + 1) of \(TrustFall.levelCount): \(L.name)."],
+                           "Ten rooms, and one of you is blind in every one. Best on a call."],
                   playing: playing(s, L, partner), now: now,
                   outcome: { r in outcome(r, s) },
                   coop: { side in note(side, s, L) },
-                  fullBleed: true) {
+                  fullBleed: true, setup: AnyView(VStack(spacing: 10) { RoomPicker(start: start); RunPicker() })) {
             GeometryReader { g in
                 let top = Swift.max(CallSize.screenTop, 44)
                 let bottom = Swift.max(CallSize.screenBottom, 12)
@@ -325,7 +331,7 @@ private struct TrustBoard: View {
 
     private func controls(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 14) {
-            RunPads(chrome: .temple, dim: !live) { memory.dir = $0 }
+            RunControl(chrome: .temple, dim: !live) { memory.dir = $0 }
             Spacer(minLength: 8)
             GamePad(glyph: GamePad.up, label: "Jump", size: 88, chrome: .temple, dim: !live) { down in if down { memory.jump = true } }
                 .padding(.bottom, 10)
@@ -352,7 +358,7 @@ private struct TrustBoard: View {
         mem.at = t
         guard let s = session.state else { return }
         Probe.climber(x: mem.me.x, y: mem.me.y, dir: mem.dir, live: session.stage(now: t) == .play && s.phase == "climb", floor: s.level)
-        let TL = TrustFall.level(s.level)
+        let TL = s.here
         let L = TL.level
         let ck = t / 1000
         // seconds into this try, by the host's clock (the moving ledges go by it)
@@ -461,7 +467,7 @@ private struct TrustBoard: View {
                 mem.waiting = true
                 mem.hurtAt = t
                 let door = TrustFall.inFakeDoor(TL, o.c.x, o.c.y)
-                mem.hurtWhy = door ? "Not that door! Back to the start, both of you." : "Ouch! Back to the start, both of you."
+                mem.hurtWhy = o.under ? "Too slow for the lava! Back to the start, both of you." : TL.level.hazards.contains { $0.at(mem.simT) != nil } && o.c.g ? "Thwip! Back to the start, both of you." : door ? "Not that door! Back to the start, both of you." : "Ouch! Back to the start, both of you."
                 mem.pop(.puff, x: o.c.x + Platform.cw / 2, y: o.c.y + Platform.ch / 2, at: ck)
                 Chiptune.shared.game(door ? .nope : .ouch)
                 mem.me = TrustFall.spawn(TL, me)
@@ -471,6 +477,11 @@ private struct TrustBoard: View {
             }
         }
         if mem.acc > Platform.step * 4 { mem.acc = 0 }
+        // (the click before a dart is only for the seer; you both hear it fly)
+        for (i, z) in L.hazards.enumerated() where abs(z.y0 - mem.me.y) < 80 {
+            if z.warning(mem.simT) != nil { if s.seer == me, mem.heard.insert(i * 2).inserted { Chiptune.shared.game(.warn) } } else { mem.heard.remove(i * 2) }
+            if z.at(mem.simT) != nil { if mem.heard.insert(i * 2 + 1).inserted { Chiptune.shared.game(.shing) } } else { mem.heard.remove(i * 2 + 1) }
+        }
         if t - mem.sent >= 66 {
             mem.sent = t
             session.act(.pos(TrustFall.Pos(mem.me, tries: s.tries)), fast: true)
@@ -618,6 +629,9 @@ private struct TrustBoard: View {
         fr.revealed = Set(s?.revealed ?? []).union(mem.sentReveals)
         fr.seer = seer(s, TL) == me
         fr.pings = mem.pingAt
+        if TL.rise > 0 { fr.rising = TL.lava(t) }
+        // (in the dark, only the seer has a light)
+        if TL.dark && !clearing { fr.lit = fr.seer ? 1 : 0 }
         fr.coinsTaken = mem.coins
         // the door: open while you go in, shut behind you; standing open while one of you waits in it
         if clearing {
@@ -637,5 +651,40 @@ private struct TrustBoard: View {
         mem.pops.removeAll { ck - $0.at > $0.life + 0.1 }
         fr.pops = mem.pops
         return Pixels.image(mem.painter.paint(fr))
+    }
+}
+
+/// which of Trust Fall's rooms to start in: any you've been to
+private struct RoomPicker: View {
+    let start: TrustStart
+    var body: some View {
+        let on = start.level() + 1, best = start.best
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Room \(on): \(TrustFall.level(on - 1).name)").font(.px(16, 700)).foregroundStyle(Color.inkSoft).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer()
+                Text("\(Swift.min(best, 10)) of 10 cleared").font(.px(13, 700)).foregroundStyle(Color.muted)
+            }
+            HStack(spacing: 4) {
+                ForEach(1...TrustFall.levelCount, id: \.self) { n in
+                    let open = start.isOpen(n)
+                    Button {
+                        Haptics.select()
+                        start.picked = n
+                    } label: {
+                        Text("\(n)").font(.px(14, 700)).foregroundStyle(open ? Color.inkSoft : Color.muted.opacity(0.6))
+                            .frame(maxWidth: .infinity).frame(height: 32)
+                            .background(n <= best ? Color(hex: "#dbe6c4") : open ? Color.paperHi : Color.paper2)
+                            .overlay(Rectangle().strokeBorder(n == on ? Color.terracotta : Color.ink.opacity(open ? 0.8 : 0.3), lineWidth: n == on ? 3 : 2))
+                    }
+                    .buttonStyle(.press)
+                    .disabled(!open)
+                    .accessibilityLabel("Room \(n), \(TrustFall.level(n - 1).name). \(open ? "" : "Locked")")
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .pxBox()
     }
 }

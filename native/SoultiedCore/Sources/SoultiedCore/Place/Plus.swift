@@ -36,6 +36,8 @@ public enum PlusRules {
     }
     /// the escape room anyone can play
     public static let freeRooms: Set<RoomId> = [.attic]
+    /// and of the new ones
+    public static let freeQuests: Set<QuestId> = [.train]
     /// Netflix / Prime Video nights a month without Plus
     public static let freeNights = 3
     /// stitches a place with Plus gets each month
@@ -50,7 +52,7 @@ public enum PlusRules {
         PlusPerk("Every movie night", "Netflix and Prime Video together as often as you like (three nights a month are free)."),
         PlusPerk("See and hear each other", "Cameras, voice and karaoke night, on the website and the extension."),
         PlusPerk("Every game and escape room", "Coasters, Kitchen Rush, Paper Boats and the rest, and all four rooms behind the dark door."),
-        PlusPerk("After dark, hot", "The bolder After dark cards, for when you’ve both picked Hot."),
+        PlusPerk("After dark, hot", "A second deck every night, three spicy cards, for when you’ve both picked Hot."),
         PlusPerk("Stitches every month", "\(bonusStitches) bonus stitches to decorate with, on the first visit each month."),
     ]
 }

@@ -43,6 +43,14 @@ public struct TrustFall: LiveRules {
         public let line: String
         public let movers: [Platform.MoverDef]
         public let rows: [String]
+        public var zones: [Platform.Zone] = []
+        public var hazards: [Platform.Hazard] = []
+        public var gravity: Double = 1
+        /// only the seer can see anything at all
+        public var dark = false
+        /// the lava: it waits this long, then rises this many units a second (0: there isn't any)
+        public var wait: Double = 0
+        public var rise: Double = 0
     }
 
     public enum Kind: String, Sendable, CaseIterable {
@@ -60,12 +68,17 @@ public struct TrustFall: LiveRules {
         public let index: Int
         public let level: Platform.Level
         public let traps: [Trap]
+        public let dark: Bool
+        public let wait: Double, rise: Double
         /// the fake door, in units (all zero if there isn't one)
         public let fakeDoor: (x0: Double, y0: Double, x1: Double, y1: Double)
 
         init(_ index: Int, _ def: LevelDef) {
             self.index = index
-            level = Platform.Level(name: def.name, line: def.line, rows: def.rows, movers: def.movers)
+            level = Platform.Level(name: def.name, line: def.line, rows: def.rows, movers: def.movers, zones: def.zones, hazards: def.hazards, gravity: def.gravity)
+            dark = def.dark
+            wait = def.wait
+            rise = def.rise
             var traps: [Trap] = []
             var fx0 = Double.infinity, fy0 = Double.infinity, fx1 = -Double.infinity, fy1 = -Double.infinity
             let rows = def.rows.map { Array($0.utf8) }
@@ -95,6 +108,8 @@ public struct TrustFall: LiveRules {
         public var height: Int { level.height }
         public var door: (x0: Double, y0: Double, x1: Double, y1: Double) { level.door }
         public func at(_ c: Int, _ r: Int) -> UInt8 { level.at(c, r) }
+        /// where the lava's got to, t seconds into the try (it stops under the door)
+        public func lava(_ t: Double) -> Double { rise <= 0 ? .infinity : Swift.max(door.y1 + 6, Double(height) * Platform.tile + 12 - Swift.max(0, t - wait) * rise) }
         public func trap(_ key: Int) -> Trap? { traps.first { $0.key == key } }
     }
 
@@ -109,9 +124,15 @@ public struct TrustFall: LiveRules {
         }
     }
 
-    public static let allLevels: [Level] = levelDefs.enumerated().map { Level($0.offset, $0.element) }
+    public static let allLevels: [Level] = roomDefs.enumerated().map { Level($0.offset, $0.element) }
+    /// the levels from before 2.3, for climbing with a phone that hasn't updated (`levels` 1)
+    static let oldLevels: [Level] = levelDefs.enumerated().map { Level($0.offset, $0.element) }
+    public static func count(_ levels: Int) -> Int { levels < 2 ? oldLevels.count : allLevels.count }
     public static var levelCount: Int { allLevels.count }
-    public static func level(_ index: Int) -> Level { allLevels[Swift.max(0, Swift.min(allLevels.count - 1, index))] }
+    public static func level(_ index: Int, levels: Int = 2) -> Level {
+        let all = levels < 2 ? oldLevels : allLevels
+        return all[Swift.max(0, Swift.min(all.count - 1, index))]
+    }
 
     /// who can see the traps on a level: you take turns
     public static func seerOf(_ level: Int) -> Side { level % 2 == 0 ? .a : .b }
@@ -188,7 +209,7 @@ public struct TrustFall: LiveRules {
 
     /// one step of your own runner (your person to stand on)
     public static func step(_ L: Level, _ me: Runner, _ input: Input, _ other: Other?, t: Double, touched: [Int: Double], revealed: [Int]) -> StepOut {
-        let env = Env(t: t, gone: dropped(touched, t), stomped: [], over: over(L, revealed), bottom: .infinity)
+        let env = Env(t: t, gone: dropped(touched, t), stomped: [], over: over(L, revealed), bottom: L.lava(t))
         return Platform.stepBody(L.level, me, input, other, open: true, env: env, rules: rules)
     }
 
@@ -245,6 +266,8 @@ public struct TrustFall: LiveRules {
     static func ints(_ v: Any?) -> [Int] { ((v as? [Any]) ?? []).compactMap { ($0 as? NSNumber)?.intValue } }
 
     public struct State: LiveValue, Equatable {
+        /// which levels these are: 2 the ten rooms, 1 the ones from before
+        public var levels = 2
         public var level: Int
         public var from: Int
         public var tries: Int
@@ -266,6 +289,7 @@ public struct TrustFall: LiveRules {
 
         public init?(_ d: Doc) {
             guard let level = d.int("level"), let phase = d.str("phase") else { return nil }
+            levels = d.int("levels") ?? 1
             self.level = level
             from = d.int("from") ?? level
             tries = d.int("tries") ?? 0
@@ -292,7 +316,8 @@ public struct TrustFall: LiveRules {
             }
         }
 
-        init(level: Int, plus: Bool, now: Double) {
+        init(level: Int, plus: Bool, levels: Int, now: Double) {
+            self.levels = levels
             self.level = level
             from = level
             tries = 0
@@ -312,16 +337,21 @@ public struct TrustFall: LiveRules {
         static func pos(_ p: Pos?) -> Any { p.map { $0.doc as Any } ?? NSNull() }
 
         public var doc: Doc {
-            ["level": level, "from": from, "tries": tries, "tryAt": tryAt, "falls": falls, "totalFalls": totalFalls, "clears": clears,
+            var d: Doc = ["level": level, "from": from, "tries": tries, "tryAt": tryAt, "falls": falls, "totalFalls": totalFalls, "clears": clears,
              "at": ["a": State.pos(at[.a]), "b": State.pos(at[.b])] as Doc,
              "phase": phase, "phaseAt": phaseAt, "plus": plus, "revealed": revealed,
              "pings": pings.map { ["key": $0.key, "at": $0.at] as Doc },
              "trail": trail.map { ["s": $0.s.rawValue, "p": $0.p.doc] as Doc }]
+            if levels > 1 { d["levels"] = levels }
+            return d
         }
 
+        /// the level you're on
+        public var here: Level { TrustFall.level(level, levels: levels) }
+        public var count: Int { TrustFall.count(levels) }
         public var climbing: Bool { phase == "climb" }
         /// the highest level a climb reached (1 for the first)
-        public var reached: Int { Swift.min(TrustFall.levelCount, level + (phase == "climb" ? 0 : 1)) }
+        public var reached: Int { Swift.min(count, level + (phase == "climb" ? 0 : 1)) }
         public var seer: Side { TrustFall.seerOf(level) }
         public var line: String {
             let where_ = phase == "top" ? "cleared every level together" : "got to level \(reached) together"
@@ -399,13 +429,17 @@ public struct TrustFall: LiveRules {
     }
 
     public func initial(_ rng: @escaping Random, now: Double) -> State {
-        State(level: Swift.max(0, Swift.min(TrustFall.levelCount - 1, from())), plus: plus, now: now)
+        initial(rng, now: now, levels: 2)
+    }
+
+    public func initial(_ rng: @escaping Random, now: Double, levels: Int) -> State {
+        State(level: Swift.max(0, Swift.min(TrustFall.count(levels) - 1, from())), plus: plus, levels: levels, now: now)
     }
 
     func advance(_ s: State, now: Double) -> State {
         var n = s
         let next = s.level + 1
-        if next >= TrustFall.levelCount {
+        if next >= s.count {
             n.phase = "top"
             n.phaseAt = now
             return n
@@ -429,7 +463,7 @@ public struct TrustFall: LiveRules {
     }
 
     public func act(_ s: State, _ seat: Side, _ a: Act, now: Double) -> State? {
-        let L = TrustFall.level(s.level)
+        let L = s.here
         switch a {
         case .pos(let p):
             guard s.phase == "climb", p.tries == s.tries else { return nil }
@@ -474,11 +508,11 @@ public struct TrustFall: LiveRules {
 
     public func tick(_ s: State, now: Double) -> State? {
         if s.phase == "climb" {
-            let L = TrustFall.level(s.level)
+            let L = s.here
             guard let a = s.at[.a], let b = s.at[.b], a.tries == s.tries, b.tries == s.tries, TrustFall.inDoor(L, a), TrustFall.inDoor(L, b) else { return nil }
             var n = s
             n.clears += 1
-            n.phase = s.level + 1 >= TrustFall.levelCount ? "top" : "clear"
+            n.phase = s.level + 1 >= s.count ? "top" : "clear"
             n.phaseAt = now
             return n
         }
@@ -496,7 +530,7 @@ public struct TrustFall: LiveRules {
     /// trap above you that hasn't gone off
     public func bot(_ s: State, _ seat: Side, now: Double) -> Act? {
         guard s.phase == "climb" else { return nil }
-        let L = TrustFall.level(s.level)
+        let L = s.here
         let yours = s.trail.filter { $0.s != seat }
         if TrustFall.seerOf(s.level) == seat, let me = yours.last?.p {
             let last = s.pings.last?.at ?? 0

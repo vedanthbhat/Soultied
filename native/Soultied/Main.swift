@@ -60,8 +60,12 @@ struct MainView: View {
     @State private var lettersStart: LettersTab = .today
     @State private var game: GameKind? = Launch.game.flatMap { GameKind(rawValue: $0) }
     @State private var escape = Launch.escape
+    /// what the last update brought, once (WhatsNew.swift)
+    @State private var whatsNew = false
     @State private var tour = Tour.shared
     @State private var covers = Covers.shared
+    /// your person's at a game, and you've said you'll join them (GameCalls.swift)
+    @State private var calls = GameCalls.shared
     @State private var widgetLink = WidgetLink.shared
     /// a tapped notification, to open where it's about (Push.swift)
     @State private var push = Push.shared
@@ -107,6 +111,8 @@ struct MainView: View {
                 .overlay(alignment: .top) { if !sideways { ClockShade() } }
                 // on a call: FaceTime's window gets a frame of its own on every tab (CallWatch.swift)
                 .callAware(place)
+                // your person's gone to play something: here, and on everything that opens over this
+                .gameCalls(place)
                 // Soultied Plus, when something under the tabs asks for it (Plus.swift)
                 .plusSheet(place)
                 if !tvSideways { TabBar(tab: $tab, place: place) }
@@ -122,12 +128,16 @@ struct MainView: View {
                 .padding(.bottom, roomSideways || tvSideways ? 12 : 84)
             // a card floating over everything, with the screen blurred behind it (the Us tiles: FloatingCard.swift)
             FloatingCardHost()
+            if whatsNew { WhatsNewCard(place: place) { WhatsNew.seen(); withAnimation(.easeOut(duration: 0.2)) { whatsNew = false } } }
+            // (the screenshots: the end of a game)
+            if let p = Launch.podium { PodiumDemo(place: place, show: p) }
         }
         .onChange(of: tab) { _, _ in FloatingCard.shared.close() }
-        .fullScreenCover(isPresented: $escape) { EscapeScreen(place: place).callAware(place, style: .game) }
+        .fullScreenCover(isPresented: $escape) { EscapeScreen(place: place).callAware(place, style: .game).gameCalls(place) }
         // a page (letters, the wall, games, Us, watch) opens as a sheet; a menu floats up as a card
         .sheet(item: Binding(get: { sheet.flatMap { $0.isMenu ? nil : $0 } }, set: { sheet = $0 })) { s in
             sheetView(s)
+                .gameCalls(place)
                 // (a menu opened from a page floats up over the page)
                 .overlay { FloatingCardHost() }
                 .presentationDragIndicator(.visible)
@@ -138,7 +148,7 @@ struct MainView: View {
             // (opened straight away, for the screenshots)
             if let s = sheet, s.isMenu { DispatchQueue.main.async { showMenu(s) } }
         }
-        .fullScreenCover(item: $game) { k in GameScreen(place: place, kind: k).callAware(place, style: .game) }
+        .fullScreenCover(item: $game) { k in GameScreen(place: place, kind: k).callAware(place, style: .game).gameCalls(place) }
         // the record player: its sound follows the place's record, whichever tab you're on
         .onAppear {
             RecordDeck.shared.attach(place)
@@ -162,6 +172,7 @@ struct MainView: View {
         .modifier(RoomMusicPlayback(place: place))
         .onChange(of: place.turntable) { _, _ in RecordDeck.shared.sync() }
         .onChange(of: push.open) { _, _ in openFromPush() }
+        .onChange(of: calls.go) { _, k in goPlay(k) }
         // an invite, while you're in a place of your own (JoinInstead.swift)
         .onAppear { openInvite() }
         .onChange(of: app.pendingJoin) { _, _ in openInvite() }
@@ -189,6 +200,12 @@ struct MainView: View {
             }
         }
         .onAppear { tour.offer(place: place) }
+        .task {
+            // (a moment to arrive first, and never over the tour or a game you've been called to)
+            try? await Task.sleep(for: .seconds(Launch.whatsNew ? 0.1 : 1.4))
+            guard place.ready || Launch.whatsNew, !tour.active, game == nil, !escape, sheet == nil, WhatsNew.due(age: (Values.nowMs() - (place.space?.createdMs ?? Values.nowMs())) / 86_400_000) else { return }
+            withAnimation(.easeOut(duration: 0.25)) { whatsNew = true }
+        }
         .onChange(of: place.ready) { _, _ in tour.offer(place: place) }
         // the home-screen widgets: keep them up to date, and open what a tap on one asks for (WidgetBridge.swift)
         .modifier(WidgetSync(place: place, link: widgetLink, open: openFromWidget))
@@ -198,6 +215,30 @@ struct MainView: View {
         .modifier(AboutRule(place: place, tourActive: tour.active))
         .onChange(of: tour.active) { _, on in
             if on { tab = .home }
+        }
+    }
+
+    /// to the game your person's at, from wherever you are
+    private func goPlay(_ k: GameKind?) {
+        guard let k else { return }
+        calls.go = nil
+        guard place.canPlay(k) else {
+            calls.joining = nil
+            PlusGate.shared.show(.game(k.info.name))
+            return
+        }
+        // (already on its screen: LiveHost takes it from here)
+        if place.myGame == k { return }
+        let busy = game != nil || escape || sheet != nil || covers.up > 0 || card.content != nil
+        game = nil
+        escape = false
+        sheet = nil
+        card.close()
+        calls.clear()
+        // (one full-screen thing has to be gone before the next will open)
+        Task { @MainActor in
+            if busy { try? await Task.sleep(for: .seconds(0.75)) }
+            game = k
         }
     }
 

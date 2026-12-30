@@ -38,6 +38,11 @@ private final class TrapMemory {
     var simT: Double = 0
     /// dizzy for this many seconds more (no running or jumping)
     var dizzy: Double = 0
+    /// how long you're stuck in jam for, and how long left is right (seconds)
+    var jammed: Double = 0
+    /// what a trap just did to you, and when (the painter's clock)
+    var said: (text: String, at: Double) = ("", -100)
+    var mirrored: Double = 0
     /// the host's last "landed on" time for you that's been felt
     var seenBonk: Double = 0
     /// caught, or through the door: your runner stops, and it's been said
@@ -92,8 +97,8 @@ private struct TrapSwapBoard: View {
         let s = session.state
         let partner = place.theirName
         LiveFrame(place: place, session: session, title: "Trap Swap",
-                  points: ["Hide 3 traps on \(place.theirName)’s course.", "Race to the door while the melted chocolate rises behind you.", "Whoever it catches loses the round. Best of three."],
-                  playing: playing(s, partner), now: now, fullBleed: true, heat: s?.phase == "race" ? 1 : 0) {
+                  points: ["Hide 3 traps on \(place.theirName)’s course: spikes, a boxing glove, jam, a mirror…", "Race to the door while the melted chocolate rises behind you.", "Whoever it catches loses the round. Best of three."],
+                  playing: playing(s, partner), now: now, fullBleed: true, setup: AnyView(RunPicker()), heat: s?.phase == "race" ? 1 : 0) {
             GeometryReader { g in
                 let top = Swift.max(CallSize.screenTop, 44)
                 let bottom = Swift.max(CallSize.screenBottom, 12)
@@ -153,6 +158,8 @@ private struct TrapSwapBoard: View {
         } else if s.phase == "race" {
             let t = (hostNow - s.raceAt) / 1000
             if memory.out { hint = nil }
+            else if clock - memory.said.at < 1.6, t >= 0 { hint = memory.said.text }
+            else if memory.mirrored > 0 { hint = "Left is right for \(Int(memory.mirrored.rounded(.up)))…" }
             else if memory.dizzy > 0 { hint = "Dizzy!" }
             else if t >= 0 && t < 4 { hint = L.line }
             else if t >= 0 && TrapSwap.edgeAt(L, memory.simT) - (memory.me.y + Platform.ch) < 30 { hint = "The chocolate’s right behind you!" }
@@ -195,6 +202,9 @@ private struct TrapSwapBoard: View {
         case .spikes: return "spike"
         case .drop: return "trapdoor"
         case .block: return "block"
+        case .glove: return "boxing glove"
+        case .jam: return "puddle of jam"
+        case .mirror: return "mirror"
         }
     }
 
@@ -204,31 +214,56 @@ private struct TrapSwapBoard: View {
     static let dropGlyph = Glyph(["kkkkkkkk", "b......b", ".b....b.", ".b....b.", "..b..b..", "........"], ["k": "#8c5a2c", "b": "#c98a4b"])
     static let blockGlyph = Glyph(["kkkkkkk", "kbbkbbk", "kkkkkkk", "kbkbbbk", "kkkkkkk"], ["k": "#5e2a1c", "b": "#cf6a3f"])
 
-    /// the three kinds of trap, how many are left, and ready
+    static let gloveGlyph = Glyph(["..kkkk.", ".krrrwk", "krrrrrk", "krkrrrk", ".kkrrrk", "..kwwk.", "..kkkk."], ["k": "#5e1a2c", "r": "#f04058", "w": "#ffffff"])
+    static let jamGlyph = Glyph(["..kkk....", ".kpwpkkk.", "kppppppwk", "kpppppppk", ".kkkkkkk."], ["k": "#7a1840", "p": "#e83878", "w": "#ffc0d8"])
+    static let mirrorGlyph = Glyph([".kkkkk.", "kybwbyk", "kywbbyk", "kybbbyk", ".kkkkk.", "...k...", "..kkk.."], ["k": "#8c5a10", "y": "#ffd058", "b": "#90d8f0", "w": "#ffffff"])
+
+    private func glyph(_ k: TrapSwap.TrapKind) -> Glyph {
+        switch k {
+        case .spikes: return Self.spikeGlyph
+        case .drop: return Self.dropGlyph
+        case .block: return Self.blockGlyph
+        case .glove: return Self.gloveGlyph
+        case .jam: return Self.jamGlyph
+        case .mirror: return Self.mirrorGlyph
+        }
+    }
+
+    private func title(_ k: TrapSwap.TrapKind) -> String {
+        switch k {
+        case .spikes: return "Spikes"
+        case .drop: return "Trapdoor"
+        case .block: return "Block"
+        case .glove: return "Glove"
+        case .jam: return "Jam"
+        case .mirror: return "Mirror"
+        }
+    }
+
+    /// the kinds of trap, how many are left, and ready
     private func tray(_ s: TrapSwap.State, _ partner: String) -> some View {
         let mine = s.trapsOf(me).count
         let ready = s.ready[me] ?? false
         let open = session.hostTime(now) >= s.phaseAt && !ready
         return VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                ForEach(TrapSwap.TrapKind.allCases, id: \.self) { k in
+            HStack(spacing: 6) {
+                ForEach(TrapSwap.TrapKind.allCases.filter { s.levels > 1 || [.spikes, .drop, .block].contains($0) }, id: \.self) { k in
                     Button {
                         memory.kind = k
                         Haptics.select()
                     } label: {
                         VStack(spacing: 4) {
-                            GlyphView(glyph: k == .spikes ? Self.spikeGlyph : k == .drop ? Self.dropGlyph : Self.blockGlyph, scale: 3)
-                                .frame(height: 24)
-                            Text(k == .spikes ? "Spikes" : k == .drop ? "Trapdoor" : "Block").font(.px(12, 700))
+                            GlyphView(glyph: glyph(k), scale: 2.6).frame(height: 22)
+                            Text(title(k)).font(.px(11, 700)).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         .foregroundStyle(GameChrome.candy.text)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 58)
+                        .frame(height: 56)
                         .background(RoundedRectangle(cornerRadius: 12).fill(memory.kind == k ? Color(hex: "#ffd6e8") : GameChrome.candy.fill))
                         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(GameChrome.candy.stroke.opacity(memory.kind == k ? 1 : 0.4), lineWidth: memory.kind == k ? 2.5 : 1))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(k == .spikes ? "Spikes" : k == .drop ? "Trapdoor" : "Block")\(memory.kind == k ? ", picked" : "")")
+                    .accessibilityLabel("\(title(k))\(memory.kind == k ? ", picked" : "")")
                 }
             }
             HStack(spacing: 10) {
@@ -282,7 +317,7 @@ private struct TrapSwapBoard: View {
 
     private func controls(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 14) {
-            RunPads(chrome: .candy, dim: !live) { memory.dir = $0 }
+            RunControl(chrome: .candy, dim: !live) { memory.dir = $0 }
             Spacer(minLength: 8)
             GamePad(glyph: GamePad.up, label: "Jump", size: 88, chrome: .candy, dim: !live) { down in if down { memory.jump = true } }
                 .padding(.bottom, 10)
@@ -341,6 +376,8 @@ private struct TrapSwapBoard: View {
             mem.acc = 0
             mem.simT = 0
             mem.dizzy = 0
+            mem.jammed = 0
+            mem.mirrored = 0
             mem.seenBonk = s.bonked[me] ?? 0
             mem.out = false
             mem.touched = [:]
@@ -429,10 +466,19 @@ private struct TrapSwapBoard: View {
             let before = mem.me
             let env = TrapSwap.env(L, mem.simT, theirs: theirs, gone: Platform.crumbled(mem.touched, mem.simT), stomped: mem.stomped)
             let dizzy = mem.dizzy > 0
-            let input = TrapSwap.Input(dir: dizzy ? 0 : mem.dir, jump: dizzy ? false : mem.jump)
-            let o = TrapSwap.step(L, mem.me, input, them?.other, env: env)
+            let input = TrapSwap.Input(dir: dizzy ? 0 : mem.mirrored > 0 ? -mem.dir : mem.dir, jump: dizzy ? false : mem.jump)
+            var o = TrapSwap.step(L, mem.me, input, them?.other, env: env)
+            mem.jammed = Swift.max(0, mem.jammed - Platform.step)
+            mem.mirrored = Swift.max(0, mem.mirrored - Platform.step)
+            // (stuck in jam: slow, and jumps come off short)
+            if mem.jammed > 0 {
+                let most = Platform.run * TrapSwap.jamSlow
+                o.c.vx = Swift.max(-most, Swift.min(most, o.c.vx))
+                if o.jumped { o.c.vy *= 0.9 }
+            }
             if !dizzy { mem.jump = false }
             mem.me = o.c
+            stepOn(theirs, s, L, ck)
             mem.acc -= Platform.step
             mem.dizzy = Swift.max(0, mem.dizzy - Platform.step)
             steps += 1
@@ -487,6 +533,43 @@ private struct TrapSwapBoard: View {
         }
     }
 
+    /// the traps that wait for a foot: a glove knocks you flying, jam sticks to you, a mirror turns you round
+    private func stepOn(_ theirs: [TrapSwap.Trap], _ s: TrapSwap.State, _ L: TrapSwap.Course, _ ck: Double) {
+        let mem = memory, c = mem.me
+        guard c.g else { return }
+        for tr in theirs where [.glove, .jam, .mirror].contains(tr.kind) && !s.sprung.contains(tr.key) && !mem.sentSprung.contains(tr.key) {
+            let x0 = Double(tr.c) * Platform.tile, foot = Double(tr.r + 1) * Platform.tile, mid = c.x + Platform.cw / 2
+            guard abs(c.y + Platform.ch - foot) < 2, mid > x0 - 1, mid < x0 + Platform.tile + 1 else { continue }
+            mem.sentSprung.insert(tr.key)
+            session.act(.sprung(tr.key, round: s.round))
+            mem.pop(.puff, x: x0 + 4, y: foot - 4, at: ck)
+            Haptics.success()
+            switch tr.kind {
+            case .glove:
+                // (off the edge that's nearer)
+                let way: Double = c.f == 0 ? 1 : -c.f
+                mem.me.vx = way * TrapSwap.punch.x
+                mem.me.vy = -TrapSwap.punch.y
+                mem.me.fly = 0.45
+                mem.me.g = false
+                mem.dizzy = 0.45
+                mem.said = ("POW!", ck)
+                Chiptune.shared.game(.stomp)
+                Chiptune.shared.game(.boing)
+            case .jam:
+                mem.jammed = TrapSwap.jamFor
+                mem.said = ("Stuck in jam!", ck)
+                Chiptune.shared.game(.plop)
+                Chiptune.shared.game(.whoosh)
+            default:
+                mem.mirrored = TrapSwap.mirrorFor
+                mem.said = ("Mirrored! Left is right.", ck)
+                Chiptune.shared.game(.glint)
+                Chiptune.shared.game(.dizzy)
+            }
+        }
+    }
+
     /// your person's traps going off under you: tell the host, so you both see it
     private func sprung(_ o: TrapSwap.StepOut, before: TrapSwap.Runner, theirs: [TrapSwap.Trap], s: TrapSwap.State, L: TrapSwap.Course, ck: Double) {
         let mem = memory
@@ -496,6 +579,7 @@ private struct TrapSwapBoard: View {
             let across = c.x + Platform.cw > x0 && c.x < x0 + Platform.tile
             var hit = false
             switch tr.kind {
+            case .glove, .jam, .mirror: break
             case .spikes:
                 hit = o.hurt && across && c.y + Platform.ch > y0 && c.y < y0 + Platform.tile
             case .drop:

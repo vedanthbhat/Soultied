@@ -133,7 +133,13 @@ struct WatchView: View {
         }
         .fullScreenCover(item: $streaming) { o in
             StreamView(place: place, site: o.site, start: o.url)
+                .gameCalls(place)
                 .coversTabs()
+        }
+        // (off to join your person at a game)
+        .onChange(of: GameCalls.shared.makeWay) { _, _ in
+            streaming = nil
+            browsing = false
         }
         .sheet(isPresented: $browsing) {
             YouTubeBrowser { picked, title in

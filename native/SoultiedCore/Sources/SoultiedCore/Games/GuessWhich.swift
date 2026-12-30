@@ -283,6 +283,8 @@ public struct GuessWhich: LiveRules {
     }
 
     public var botMs: Double { 900 }
+    /// thinking takes as long as it takes, and most people pop out to a call to ask
+    public var patienceMs: Double { 20 * 60_000 }
     public func phase(_ s: State) -> String { "\(s.phase):\(s.round):\(s.turn.rawValue)" }
 
     /* ---------- the pixel people ---------- */

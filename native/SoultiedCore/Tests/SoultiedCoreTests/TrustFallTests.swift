@@ -20,9 +20,9 @@ final class TrustFallTests: XCTestCase {
         let fx = try fixtures()
         XCTAssertEqual(fx.int("free"), TrustFall.freeLevels)
         let levels = fx["levels"] as! [Doc]
-        XCTAssertEqual(levels.count, TrustFall.levelCount)
+        XCTAssertEqual(levels.count, TrustFall.count(1))
         for (i, w) in levels.enumerated() {
-            let L = TrustFall.level(i)
+            let L = TrustFall.level(i, levels: 1)
             XCTAssertEqual(L.name, w.str("name"))
             XCTAssertEqual(L.line, w.str("line"))
             XCTAssertEqual(L.cols, w.int("cols"), "level \(i + 1) cols")
@@ -71,7 +71,7 @@ final class TrustFallTests: XCTestCase {
         var compared = 0
         var sprung = 0
         for (n, run) in runs.enumerated() {
-            let L = TrustFall.level(run.int("level")!)
+            let L = TrustFall.level(run.int("level")!, levels: 1)
             let other: TrustFall.Other? = (run["other"] as? Doc).map { TrustFall.Other(x: $0.num("x")!, y: $0.num("y")!, g: $0.bool("g")) }
             var c = runner(run["start"])
             var touched: [Int: Double] = [:]
@@ -123,7 +123,7 @@ final class TrustFallTests: XCTestCase {
             let o = g.map("opts")
             let rules = TrustFall(plus: o.bool("plus"), from: o.int("from")!, demo: o.bool("demo"))
             let ops = g["ops"] as! [Doc]
-            var s = rules.initial(seeded(1), now: ops[0].num("t")!)
+            var s = rules.initial(seeded(1), now: ops[0].num("t")!, levels: 1)
             XCTAssertEqual(json(s.doc), json(ops[0]["s"]!), "game \(n) init")
             for (i, op) in ops.enumerated().dropFirst() {
                 let t = op.num("t")!

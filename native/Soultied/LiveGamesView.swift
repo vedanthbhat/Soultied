@@ -32,9 +32,11 @@ struct LiveFrame<R: LiveRules, Content: View>: View {
     /// how tense the game is (0 to 1), and a moment to be quiet for: the music follows (GameMusic.swift)
     var heat = 0.0
     var hush = false
-    /// the scene has an ending worth watching: this long (ms) before who won comes up, and it comes up at the bottom,
-    /// under the scene, rather than over the middle of it
+    /// the scene has an ending worth watching: this long (ms) before the podium comes up over it
     var encore = 0.0
+    /// how many of three stars it was worth (Kitchen Rush), and whether it's an ending nobody would show off
+    var stars: Int? = nil
+    var hollow = false
     @ViewBuilder var content: () -> Content
     @Environment(\.dismiss) private var dismiss
     /// on FaceTime: the bar stops short of its window, and your person's name goes under it (CallWatch.swift)
@@ -188,33 +190,48 @@ struct LiveFrame<R: LiveRules, Content: View>: View {
         .transition(.scale(scale: 0.8).combined(with: .opacity))
     }
 
-    /// who won (or how the shift went), and what next
+    /// who won (or how the shift went) on the podium, and what next
     private func result(_ stage: LiveStage, _ partner: String) -> some View {
-        ZStack {
-            Color.black.opacity(encore > 0 ? 0 : 0.45).ignoresSafeArea()
-            VStack(spacing: 14) {
-                status(stage, partner)
-                    .font(.px(19))
-                    .foregroundStyle(Color.inkSoft)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                actions(stage, partner)
-                Button("All games") { dismiss() }.buttonStyle(.px(.paper, wide: true))
+        Group {
+            if let r = session.result {
+                VictoryView(v: Victory(place: place, kind: session.kind, winner: r.winner, together: coop != nil, line: r.line,
+                                       seed: session.raw?.id ?? r.line, practising: session.practising, stars: stars, flop: hollow),
+                            words: detail(r), canShare: !session.practising && !hollow, leave: { dismiss() }) { actions(stage, partner) }
+                    .ignoresSafeArea(.keyboard)
+            } else {
+                ZStack {
+                    Color.black.opacity(0.45).ignoresSafeArea()
+                    VStack(spacing: 14) {
+                        status(stage, partner)
+                            .font(.px(19))
+                            .foregroundStyle(Color.inkSoft)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        actions(stage, partner)
+                        Button("All games") { dismiss() }.buttonStyle(.px(.paper, wide: true))
+                    }
+                    .padding(18)
+                    .pxBox(.paper, shadow: true)
+                    .padding(.horizontal, 24)
+                }
             }
-            .padding(18)
-            .pxBox(.paper, shadow: true)
-            .padding(.horizontal, 24)
-            .padding(.bottom, encore > 0 ? 24 : 0)
-            .frame(maxHeight: .infinity, alignment: encore > 0 ? .bottom : .center)
         }
         .transition(.opacity)
+    }
+
+    /// how it went, under "You win!"
+    private func detail(_ r: LiveResult) -> Text {
+        if let outcome { return outcome(r) }
+        if r.winner == "draw" { return Text("You \(r.line).") }
+        if r.winner == place.mySeat.rawValue { return Text("You \(r.line).") }
+        return Text(session.practising ? "It \(r.line)." : "They \(r.line).")
     }
 
     /// before the game: its poster (the picture, the name, the two or three things to know), the two of you, where
     /// the invitation's got to, and the button
     /// (on a tall screen the card sits in the middle and the button at the bottom, where your thumb is)
     private func before(_ stage: LiveStage, _ partner: String) -> some View {
-        GeometryReader { geo in ScrollView {
+        VStack(spacing: 0) { GeometryReader { geo in ScrollView {
             VStack(spacing: 14) {
                 HStack(spacing: 8) {
                     Button("← All games") { dismiss() }.buttonStyle(.px(.paper, small: true))
@@ -237,7 +254,7 @@ struct LiveFrame<R: LiveRules, Content: View>: View {
                 }
                 .padding(.horizontal, 4)
                 // (only when there's something to say: the poster says how to play)
-                if stage != .idle || !session.ready {
+                if stage != .idle || !session.ready || place.theirGame == session.kind {
                     status(stage, partner)
                         .foregroundStyle(Color.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
@@ -250,12 +267,18 @@ struct LiveFrame<R: LiveRules, Content: View>: View {
                     Text(session.mode.words).font(.pxTiny).foregroundStyle(Color.paper.opacity(0.7)).frame(maxWidth: .infinity).padding(.top, -8)
                 }
                 Spacer(minLength: 0)
-                actions(stage, partner)
             }
             .padding(16)
             .frame(minHeight: geo.size.height)
         }
         .scrollBounceBehavior(.basedOnSize) }
+            // (always in reach: with floors and thumbs to pick, the rest can be taller than the screen)
+            VStack(spacing: 10) { actions(stage, partner) }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(Color.black.opacity(0.28).ignoresSafeArea(edges: .bottom))
+        }
     }
 
     /// a game against the computer: nothing of it's saved or sent (LiveSession.practise)
@@ -270,7 +293,7 @@ struct LiveFrame<R: LiveRules, Content: View>: View {
     private func status(_ stage: LiveStage, _ partner: String) -> Text {
         if !session.ready { return say(("Best with two, and \(partner) hasn’t moved in yet. ", false), ("Try it against the computer meanwhile", true), (": it’s quick, and it doesn’t count.", false)) }
         switch stage {
-        case .idle: return say(("Ready when you are.", false))
+        case .idle: return place.theirGame == session.kind ? say(("\(partner)’s here too. ", true), ("Start whenever you like.", false)) : say(("Ready when you are.", false))
         case .inviting: return say(("Waiting for ", false), (partner, true), (" to join. They’ll see your invitation in the room (or here, if they’re already looking).", false))
         case .invited: return say(("\(partner) wants to play \(title) with you, right now.", true))
         case .waiting: return session.partnerHere ? say(("Getting the game ready…", false)) : say(("Waiting for ", false), (partner, true), (" to open \(title)…", false))
@@ -309,7 +332,7 @@ struct LiveFrame<R: LiveRules, Content: View>: View {
         } else {
             switch stage {
             case .idle, .over:
-                Button(stage == .over && session.result != nil ? "Play again" : "Invite \(partner) to play") {
+                Button(stage == .over && session.result != nil ? "Play again" : place.theirGame == session.kind ? "Start with \(partner)" : "Invite \(partner) to play") {
                     Haptics.tap()
                     session.invite()
                 }
@@ -378,6 +401,7 @@ struct LiveHost<R: LiveRules, Screen: View>: View {
     @State private var session: LiveSession<R>
     @State private var now = Values.nowMs()
     let content: (LiveSession<R>, Double) -> Screen
+    @State private var calls = GameCalls.shared
 
     init(place: PlaceModel, kind: GameKind, rules: R, @ViewBuilder content: @escaping (LiveSession<R>, Double) -> Screen) {
         self.place = place
@@ -391,6 +415,7 @@ struct LiveHost<R: LiveRules, Screen: View>: View {
                 UIApplication.shared.isIdleTimerDisabled = true
                 session.sync()
                 if Launch.invite, session.demo, session.stage() == .idle { session.invite() }
+                meet()
             }
             .onDisappear {
                 UIApplication.shared.isIdleTimerDisabled = false
@@ -405,7 +430,26 @@ struct LiveHost<R: LiveRules, Screen: View>: View {
                 }
             }
             .onChange(of: place.games[session.kind]?.seq) { _, _ in session.sync() }
-            .onChange(of: place.games[session.kind]?.id) { _, _ in session.sync() }
+            .onChange(of: place.games[session.kind]?.id) { _, _ in
+                session.sync()
+                // they've asked while you're standing right here: no need to say yes to that
+                if session.stage() == .invited { session.join() }
+            }
+            .onChange(of: calls.joining) { _, _ in meet() }
+    }
+
+    /// you tapped Join on the card that said they were here: join them, or, if they've only just walked in, ask them
+    /// (they're on this screen too, so the game starts)
+    private func meet() {
+        guard calls.joining == session.kind else { return }
+        calls.joining = nil
+        guard !place.isDemo else { return }
+        session.stopPractising()
+        switch session.stage() {
+        case .invited: session.join()
+        case .idle, .over: if place.theirGame == session.kind { session.invite() }
+        default: break
+        }
     }
 }
 

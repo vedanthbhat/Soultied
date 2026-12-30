@@ -10,6 +10,8 @@ import SoultiedCore
 struct EscapeScreen: View {
     let place: PlaceModel
     @State private var session: EscapeSession
+    /// one of the new rooms (QuestViews.swift), being played
+    @State private var quest: QuestId? = Launch.quest
     /// a room that's in Plus, tapped without it
     @State private var plusReason: PlusReason?
     @Environment(\.dismiss) private var dismiss
@@ -23,7 +25,9 @@ struct EscapeScreen: View {
         ZStack {
             RadialGradient(colors: [Color(hex: "#2a1f2a"), Color(hex: "#140e11")], center: .top, startRadius: 10, endRadius: 760)
                 .ignoresSafeArea()
-            if session.rooms.isEmpty {
+            if let quest {
+                QuestView(place: place, quest: Quest.of(quest)) { withAnimation(.easeOut(duration: 0.2)) { self.quest = nil } }
+            } else if session.rooms.isEmpty {
                 VStack(spacing: 14) {
                     Text("The rooms didn’t come with this version of the app.").font(.pxBody).foregroundStyle(Color.paper)
                     Button("← Back") { dismiss() }.buttonStyle(.px(.paper, small: true))
@@ -32,7 +36,9 @@ struct EscapeScreen: View {
             } else {
                 switch session.screen {
                 case .corridor:
-                    EscapeCorridor(session: session, onExit: { dismiss() }, locked: { !place.canEscape($0.id) }, plus: !place.hasPlus) { r in
+                    EscapeCorridor(session: session, place: place, onQuest: { id in
+                        if place.canQuest(id) { if place.quests[id] == nil || place.quests[id]!.done { place.beginQuest(id) }; withAnimation(.easeOut(duration: 0.2)) { quest = id } } else { plusReason = .room(Quest.of(id).title) }
+                    }, onExit: { dismiss() }, locked: { !place.canEscape($0.id) }, plus: !place.hasPlus) { r in
                         plusReason = .room(r.title)
                     }
                 case .door: EscapeDoor(session: session, place: place)
@@ -83,8 +89,61 @@ private struct PresenceChip: View {
     }
 }
 
+/// a new room on the corridor: its own scene, with the two of you about to go in
+private struct QuestPoster: View {
+    let place: PlaceModel
+    let quest: Quest
+    let locked: Bool
+
+    private static var stills: [String: CGImage] = [:]
+    private func picture() -> CGImage? {
+        let me = place.seatLook(place.mySeat) ?? Wardrobe.defaultA, them = place.seatLook(place.mySeat.other) ?? Wardrobe.defaultB, key = "\(quest.id.rawValue)|\(me.hashValue)|\(them.hashValue)"
+        if let i = Self.stills[key] { return i }
+        // (as it looks part way through, both halves side by side)
+        var st = QuestState(run: "p", startedAt: 0)
+        for f in ["paid", "beam", "power", "clock", "planted", "books", "wound"] { st.flags[f] = 1 }
+        let H = 230, b = PixelBuffer(256, 150)
+        for (n, s) in [Side.a, .b].enumerated() {
+            let p = QuestArt.paint(quest.id, s, st, H: H, me: QuestArt.Who(look: (s == place.mySeat) == (s == .a) && s == place.mySeat ? me : s == place.mySeat ? me : them, x: s == .a ? 56 : 92, left: s == .b), them: nil, clock: 2.2)
+            for y in 0..<150 { for x in 0..<127 { let i = ((y + 24) * 128 + x) * 4; b.set(n * 129 + x, y, RGB(p.data[i], p.data[i + 1], p.data[i + 2])) } }
+        }
+        for y in 0..<150 { b.rect(127, y, 2, 1, RGB("#1c1420")); if y / 3 % 2 == 0 { b.rect(127, y, 2, 1, RGB("#e03c44")) } }
+        let i = Pixels.image(b)
+        Self.stills[key] = i
+        return i
+    }
+
+    var body: some View {
+        let st = place.quests[quest.id], far = st.map { QuestRules.far(quest, $0) } ?? 0
+        VStack(alignment: .leading, spacing: 0) {
+            if let i = picture() { Image(decorative: i, scale: 1).resizable().interpolation(.none).aspectRatio(256 / 150, contentMode: .fit) }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(quest.kind.uppercased()).font(.px(11, 700)).kerning(1.2).foregroundStyle(Color(hex: "#a8432f"))
+                HStack {
+                    Text(quest.title).font(.px(24, 700)).foregroundStyle(Color.inkSoft)
+                    Spacer(minLength: 0)
+                    if locked { Text("PLUS").font(.px(11, 700)).kerning(0.6).foregroundStyle(Color.butter).padding(.horizontal, 6).padding(.vertical, 2).background(Color.ink) }
+                }
+                Text(quest.blurb).font(.px(15, 600)).foregroundStyle(Color.inkSoft).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                if let st, !st.done {
+                    GeometryReader { g in ZStack(alignment: .leading) { Rectangle().fill(Color.paper2); Rectangle().fill(Color.butter).frame(width: max(6, g.size.width * far)) } }.frame(height: 10)
+                    Text(st.lastBy == place.mySeat.other.rawValue ? "\(place.theirName) was the last one in here. Carry on?" : "Carry on where you left off").font(.px(13, 700)).foregroundStyle(Color(hex: "#5c7a34"))
+                } else {
+                    Text(st?.done == true ? "You got out! Play it again" : quest.minutes).font(.px(13, 700)).foregroundStyle(Color.muted)
+                }
+            }
+            .padding(14)
+        }
+        .pxBox(.paper, shadow: true)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct EscapeCorridor: View {
+    private static let phone = Glyph([".kkkk...", "kggggk..", "kgkkkk..", "kgk.....", "kgk..kk.", "kggkkggk", ".kggggk.", "..kkkk.."], ["k": "#2c1c20", "g": "#70b868"])
     let session: EscapeSession
+    let place: PlaceModel
+    let onQuest: (QuestId) -> Void
     let onExit: () -> Void
     /// a room that needs Soultied Plus (and the place doesn't have it)
     var locked: (EscapeRoom) -> Bool = { _ in false }
@@ -102,9 +161,27 @@ struct EscapeCorridor: View {
                 if session.canPlayOnline { PresenceChip(here: session.partnerHere, name: session.partnerName) }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("The dark door").font(.px(34, 700)).foregroundStyle(Color.paper)
-                    Text("Four rooms, two of you. Inside, each of you gets half of the room and half of the clues, so you’ll need to tell each other what you see. No timers chasing you, and hints whenever you’re stuck.")
+                    Text("Half a story each. Walk about, find things, send them across, and get each other out.")
                         .font(.pxBody).foregroundStyle(Color.paper.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
                 }
+                ForEach(QuestId.allCases) { id in
+                    Button { Haptics.tap(); onQuest(id) } label: { QuestPoster(place: place, quest: Quest.of(id), locked: !place.canQuest(id)) }
+                        .buttonStyle(.press)
+                }
+                HStack(alignment: .top, spacing: 10) {
+                    GlyphView(glyph: Self.phone, scale: 2.6)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Best on a call").font(.px(16, 700)).foregroundStyle(Color.inkSoft)
+                        Text("Not free at the same time? Play a bit whenever you like. Everything’s saved, and you can show each other what you’ve found with one tap.").font(.pxSmall).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(12)
+                .pxBox()
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("The first four rooms").font(.px(22, 700)).foregroundStyle(Color.paper)
+                    Text("Puzzle rooms, half each. You’ll want to be talking for these.").font(.pxSmall).foregroundStyle(Color.paper.opacity(0.75))
+                }
+                .padding(.top, 8)
                 if let r = session.partnerReady, session.partnerHere, let room = EscapeRoom.byId(r) {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("\(session.partnerName) is waiting at the door of \(room.title).").font(.pxBody).foregroundStyle(Color.inkSoft)

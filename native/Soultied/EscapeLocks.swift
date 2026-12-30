@@ -273,6 +273,10 @@ struct FlowRow: Layout {
 
 /* ---------- the locks ---------- */
 
+/// whatever plays a lock's clicks and notes: the old rooms' session, or a new room's
+protocol LockSounds { func sound(_ s: EscapeSound) }
+extension EscapeSession: LockSounds {}
+
 /// The lock for one puzzle. Most locks open by themselves the moment they're right.
 struct LockPanel: View {
     let puzzle: Puzzle
@@ -325,7 +329,7 @@ private struct ArrowButton: View {
 struct WheelsLock: View {
     let length: Int
     let alphabet: [Character]
-    let session: EscapeSession
+    let session: any LockSounds
     let check: (String) -> Bool
     @State private var vals: [Int] = []
     @State private var dragged: [Int: CGFloat] = [:]
@@ -380,7 +384,7 @@ struct WheelsLock: View {
 struct GlyphLock: View {
     let slots: Int
     let set: [EscapeGlyph]
-    let session: EscapeSession
+    let session: any LockSounds
     let check: (String) -> Bool
     @State private var vals: [Int] = []
 
@@ -420,7 +424,7 @@ struct SequenceLock: View {
     let length: Int
     let colors: [EscapeColor]
     let noun: String
-    let session: EscapeSession
+    let session: any LockSounds
     let check: (String) -> Bool
     @State private var seq: [EscapeColor] = []
     @State private var bad = false
@@ -471,7 +475,7 @@ struct SequenceLock: View {
 
 struct SwitchesLock: View {
     let count: Int
-    let session: EscapeSession
+    let session: any LockSounds
     let check: (String) -> Bool
     @State private var vals: [Bool] = []
 
@@ -509,7 +513,7 @@ struct SwitchesLock: View {
 
 struct ClockLock: View {
     let step: Int
-    let session: EscapeSession
+    let session: any LockSounds
     let check: (String) -> Bool
     @State private var h = 12
     @State private var m = 0
@@ -544,7 +548,7 @@ struct ClockLock: View {
 /// tiles to light up
 struct GridLock: View {
     let size: Int
-    let session: EscapeSession
+    let session: any LockSounds
     let check: (String) -> Bool
     @State private var cells: [Bool] = []
 
@@ -583,7 +587,7 @@ struct GridLock: View {
 /// pick the one that fits
 struct ChoiceLock: View {
     let options: [Lock.ChoiceOption]
-    let session: EscapeSession
+    let session: any LockSounds
     let check: (String) -> Bool
     @State private var wrong: String?
 
@@ -619,7 +623,7 @@ struct MapLock: View {
     let cols: Int
     let cells: [String]
     let start: Int
-    let session: EscapeSession
+    let session: any LockSounds
     let check: (String) -> Bool
     @State private var wrong: Int?
 

@@ -59,6 +59,8 @@ export class GameLink {
   private sid = Math.random().toString(36).slice(2, 10);
   private partnerSid: string | null = null;
   private lastHeard = 0;
+  /** when we last sent anything over the channel */
+  private lastSaid = 0;
   private pc: RTCPeerConnection | null = null;
   private rel: RTCDataChannel | null = null;
   private fast: RTCDataChannel | null = null;
@@ -93,7 +95,10 @@ export class GameLink {
         if (this.closed) return;
         if (this.mode === 'direct') this.dcSend(this.rel, { t: 'ping' });
         const quiet = Date.now() - this.lastHeard;
-        if (this.mode !== 'direct' && (this.local ? quiet > 1500 : quiet > 3500)) this.hello();
+        // by when we last said anything, not when we last heard: it went by that once, so whichever screen was being
+        // greeted never greeted back, and a quiet game (someone thinking) looked like a screen that had gone
+        const silent = Date.now() - this.lastSaid;
+        if (this.mode !== 'direct' && (this.local ? silent > 1500 : silent > 3500)) this.hello();
         const gone = this.mode === 'direct' ? GONE_DIRECT_MS : GONE_RELAY_MS;
         if (this.partnerHere && quiet > gone) {
           this.partnerHere = false;
@@ -110,6 +115,7 @@ export class GameLink {
 
   private wire(e: Omit<PlayWire, 'by' | 'at' | 'mid' | 'sid'> & Record<string, unknown>) {
     if (this.closed) return;
+    this.lastSaid = Date.now();
     // Firestore won't store `undefined`, so anything left undefined is dropped on the way
     const out = JSON.parse(JSON.stringify({ ...e, by: this.o.me, at: Date.now(), mid: this.o.mid, sid: this.sid })) as PlayWire;
     this.o.chan.send(out);

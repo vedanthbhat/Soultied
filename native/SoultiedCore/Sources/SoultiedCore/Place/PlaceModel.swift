@@ -41,6 +41,8 @@ public final class PlaceModel {
     public internal(set) var ranksDoc = RanksDoc()
     /// your best games together, for the board (meta/bests)
     public internal(set) var bests = BestsDoc()
+    /// how far you've got in the new escape rooms (Quests.swift)
+    public internal(set) var quests: [QuestId: QuestState] = [:]
     /// the pet you both raise: who looked after it when (meta/pet)
     public internal(set) var petDoc = PetDoc()
     /// what you've watched together and where you left off, on YouTube, Netflix and Prime Video (meta/stream)
@@ -77,6 +79,10 @@ public final class PlaceModel {
     public internal(set) var games: [GameKind: Match] = [:]
     /// the record player (nil until anyone's put a record on, ever)
     public internal(set) var turntable: TurntableState?
+    /// which game your person has open, since when, and when we last heard (GameCall.swift)
+    public internal(set) var theirSeat: GameSeat?
+    /// the game open on this phone
+    public internal(set) var myGame: GameKind?
     /// Soultied Plus's counters: the Netflix / Prime Video nights you've had
     public internal(set) var plusDoc = PlusDoc()
     /// which documents have arrived at least once
@@ -105,12 +111,12 @@ public final class PlaceModel {
     /* ---------- listening ---------- */
 
     private func path(_ rest: String) -> String { "spaces/\(sid)/\(rest)" }
-    private func meta(_ name: String) -> String { path("meta/\(name)") }
+    func meta(_ name: String) -> String { path("meta/\(name)") }
 
     public func start() {
         stop()
         let since = Day.add(today, -60)
-        listeners = [
+        listeners = listenQuests() + [
             db.listen("spaces/\(sid)") { [weak self] d in
                 guard let self else { return }
                 self.space = SpaceDoc(d, millis: self.db.millis)
@@ -267,6 +273,7 @@ public final class PlaceModel {
                 self?.activities = rows.map { Activity(row: $0) }
                 self?.loaded.insert("activities")
             },
+            db.listen(meta("playing")) { [weak self] d in self?.heardPlaying(d) },
             db.listen(meta("turntable")) { [weak self] d in
                 self?.turntable = TurntableState(d)
                 self?.loaded.insert("turntable")
@@ -325,7 +332,7 @@ public final class PlaceModel {
 
     /* ---------- writing ---------- */
 
-    private func save(_ p: String, _ data: Doc, _ what: String) {
+    func save(_ p: String, _ data: Doc, _ what: String) {
         let db = self.db
         Task {
             do { try await db.merge(p, data) } catch { self.failed(what, error) }
@@ -405,6 +412,8 @@ public final class PlaceModel {
 
     /// After dark's heat: Hot needs Soultied Plus (without it, the cards stay flirty)
     public var heat: Int { min(letters.heat([hostId, guestId].compactMap { $0 }), plusOpen ? 2 : 1) }
+    /// tonight's Hot deck is open (both of you picked Hot, with Plus)
+    public var hotOpen: Bool { afterDarkOpen && heat >= 2 }
     public var afterDarkOpen: Bool { letters.afterDarkOpen(me, them) }
     public var afterDarkMine: Bool { letters.afterDarkOn[me] == true }
     public var startKey: String { space?.startKey ?? today }
@@ -413,7 +422,7 @@ public final class PlaceModel {
     public func letter(_ kind: LetterKind, _ key: String? = nil) -> LetterDay {
         let k = key ?? today
         if let d = letters[kind][k] { return d }
-        return LetterDay(dateKey: k, cardIds: Shuffle.cardsFor(kind, coupleId: sid, dateKey: k, startKey: startKey, heat: kind == .afterDark ? heat : 1))
+        return LetterDay(dateKey: k, cardIds: Shuffle.cardsFor(kind, coupleId: sid, dateKey: k, startKey: startKey))
     }
 
     public func answer(_ kind: LetterKind, _ key: String, card: String, _ a: CardAnswer) {
@@ -427,7 +436,7 @@ public final class PlaceModel {
         day.by[me] = mine
         l[kind][key] = day
         letters = l
-        save(path("letters/\(LetterDay.docId(kind, key))"), ["kind": kind.rawValue, "dateKey": key, "cardIds": d.cardIds, "by": [me: ["cards": [card: a.doc]]]], "answer")
+        save(path("letters/\(LetterDay.docId(kind, key))"), kind.fields.merging(["dateKey": key, "cardIds": d.cardIds, "by": [me: ["cards": [card: a.doc]]]] as Doc, uniquingKeysWith: { a, _ in a }), "answer")
     }
 
     /// every card answered (and guessed, where there's a guess)
@@ -444,7 +453,7 @@ public final class PlaceModel {
         let both = them.map { d.sealed($0) } ?? false
         var m: Doc = ["sealedAt": at]
         if both { m["seenAt"] = at }
-        var doc: Doc = ["kind": kind.rawValue, "dateKey": key, "cardIds": d.cardIds, "by": [me: m]]
+        var doc: Doc = kind.fields.merging(["dateKey": key, "cardIds": d.cardIds, "by": [me: m]] as Doc, uniquingKeysWith: { a, _ in a })
         if both { doc["revealedAt"] = at }
         var l = letters
         var day = d
@@ -476,7 +485,7 @@ public final class PlaceModel {
                 let k = "\(kind.rawValue)|\(d.dateKey)"
                 if opening.contains(k) { continue }
                 opening.insert(k)
-                save(path("letters/\(LetterDay.docId(kind, d.dateKey))"), ["kind": kind.rawValue, "dateKey": d.dateKey, "cardIds": d.cardIds, "revealedAt": Values.isoNow()], "open letter")
+                save(path("letters/\(LetterDay.docId(kind, d.dateKey))"), kind.fields.merging(["dateKey": d.dateKey, "cardIds": d.cardIds, "revealedAt": Values.isoNow()] as Doc, uniquingKeysWith: { a, _ in a }), "open letter")
             }
         }
     }
@@ -485,7 +494,7 @@ public final class PlaceModel {
         let d = letter(kind, key)
         guard d.opened, let mine = d.by[me], mine.seenAt == nil, !opening.contains("seen|\(kind)|\(key)") else { return }
         opening.insert("seen|\(kind)|\(key)")
-        save(path("letters/\(LetterDay.docId(kind, key))"), ["kind": kind.rawValue, "dateKey": key, "cardIds": d.cardIds, "by": [me: ["seenAt": Values.isoNow()]]], "seen")
+        save(path("letters/\(LetterDay.docId(kind, key))"), kind.fields.merging(["dateKey": key, "cardIds": d.cardIds, "by": [me: ["seenAt": Values.isoNow()]]] as Doc, uniquingKeysWith: { a, _ in a }), "seen")
     }
 
     public func setAfterDark(_ on: Bool) { save(meta("letters"), ["afterDarkOn": [me: on]], "after dark") }
@@ -520,8 +529,16 @@ public final class PlaceModel {
 
     /// older letters than the live copy keeps (newest first)
     public func olderLetters(before key: String, _ n: Int = 30) async -> [LetterDay] {
-        let rows = (try? await db.query(QuerySpec(path("letters"), filters: [Filter("dateKey", .less, key)], orderBy: "dateKey", descending: true, limit: n))) ?? []
-        return rows.compactMap { LetterDay.parse($0.data) }.filter { $0.0 == .daily }.map(\.1)
+        // (After dark's letters are in the same place: keep going until there are enough of the daily ones, or no more)
+        var found: [LetterDay] = [], before = key
+        while found.count < n {
+            let rows = (try? await db.query(QuerySpec(path("letters"), filters: [Filter("dateKey", .less, before)], orderBy: "dateKey", descending: true, limit: n * 3))) ?? []
+            let days = rows.compactMap { LetterDay.parse($0.data) }
+            found += days.filter { $0.0 == .daily }.map(\.1)
+            guard rows.count == n * 3, let last = days.last?.1.dateKey, last < before else { break }
+            before = last
+        }
+        return found
     }
 
     /* ---------- moods and touches ---------- */
@@ -721,6 +738,20 @@ public final class PlaceModel {
         guard loaded.contains("bests"), stars > (bests.halfway[n] ?? 0) else { return }
         bests.halfway[n] = stars
         save(meta("bests"), ["halfway": ["\(n)": stars] as Doc], "your stars")
+    }
+
+    /// how high you've climbed in Tied, the same way
+    public func noteTied(_ floors: Int) {
+        guard loaded.contains("bests"), floors > bests.tied else { return }
+        bests.tied = floors
+        save(meta("bests"), ["tied": floors], "your keepsakes")
+    }
+
+    /// how far you've got in Trust Fall, the same way
+    public func noteTrust(_ rooms: Int) {
+        guard loaded.contains("bests"), rooms > bests.trust else { return }
+        bests.trust = rooms
+        save(meta("bests"), ["trust": rooms], "your rooms")
     }
 
     /// a way out of an escape room (kept if it's your fastest)

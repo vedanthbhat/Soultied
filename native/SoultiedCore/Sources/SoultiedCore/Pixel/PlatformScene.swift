@@ -107,6 +107,10 @@ public extension PlatformArt {
         /// a thread between the first two runners, this long (level units)
         public var rope: Double? = nil
         public var runners: [Runner] = []
+        /// a rocket's fuse (0 to 1), what's over the door, and how far the lights are up (nil: they've not gone out)
+        public var fuse: Double = 0
+        public var keepsake: Tied.Keepsake = .none
+        public var lit: Double? = nil
         public var pops: [Pop] = []
         /// blocks only one of you can see (tileKey → tile): drawn faint, the way a trap you've set looks to you
         public var ghosts: [Int: UInt8] = [:]
@@ -159,9 +163,14 @@ public extension PlatformArt {
             case .paper:
                 PlatformArt.paperBackdrop(b, th, camY: camY, levelH: L.height * T, clock: fr.clock)
                 PlatformArt.paperShadows(b, L, th, camY: camY, over: fr.over)
+            case .classic where th.place != .tower:
+                PlatformArt.placeBackdrop(b, th, camY: camY, levelH: L.height * T, clock: fr.clock)
+                PlatformArt.placeRigs(b, L, th, camY: camY, t: fr.t)
             case .classic: PlatformArt.backdrop(b, th, camY: camY, levelH: L.height * T, clock: fr.clock)
             case .temple: PlatformArt.templeBackdrop(b, th, camY: camY, levelH: L.height * T, clock: fr.clock)
-            case .candy: PlatformArt.candyBackdrop(b, th, camY: camY, levelH: L.height * T, clock: fr.clock)
+            case .candy:
+                PlatformArt.candyBackdrop(b, th, camY: camY, levelH: L.height * T, clock: fr.clock)
+                PlatformArt.placeRigs(b, L, th, camY: camY, t: fr.t)
             }
             // the level's fixed tiles (and, in neon, the glow round them)
             let tl = tiles(L, th)
@@ -224,6 +233,7 @@ public extension PlatformArt {
                                 default: PlatformArt.brick(b, x, y, th, top: true)
                                 }
                             }
+                        case Platform.glove, Platform.jam, Platform.mirror: PlatformArt.layTrap(b, x, y, t)
                         case Platform.hidden where fr.seer:
                             PlatformArt.ghost(b, x, y, Platform.bricks, th, clock: fr.clock, outline: nil)
                             PlatformArt.seerMark(b, x, y, T, T, clock: fr.clock)
@@ -294,8 +304,10 @@ public extension PlatformArt {
             for m in L.movers {
                 let p = Platform.moverAt(m, fr.t)
                 let y = Int((p.y * Double(S)).rounded()) - camY
+                if th.place != .tower || m.kind != .slide { if y > -40 && y < H + 40 { PlatformArt.placeMover(b, m, Int((p.x * Double(S)).rounded()), y, Int(m.w) * S, th, t: fr.clock) } } else
                 if y > -16 && y < H + 16 { PlatformArt.mover(b, Int((p.x * Double(S)).rounded()), y, Int(m.w) * S, th, t: fr.clock) }
             }
+            if !L.rockets.isEmpty { PlatformArt.placeRockets(b, L, th, camY: camY, t: fr.clock, fuse: fr.fuse) }
             // the loose coins and stars
             for (i, it) in L.coins.enumerated() where it.block < 0 && !fr.coinsTaken.contains(i) {
                 let y = it.r * T + 8 - camY
@@ -326,6 +338,16 @@ public extension PlatformArt {
             }
             // you two: the second one drawn behind the first
             for r in fr.runners.reversed() where !r.hidden { runner(b, r, camY: camY, clock: fr.clock) }
+            // the wind and the steam, and whatever's coming through
+            // (in Trust Fall only the seer sees the wind, or a dart before it flies)
+            let sees = fr.trust == nil || fr.seer
+            if !L.zones.isEmpty, sees { PlatformArt.placeZones(b, L, th, camY: camY, t: fr.t) }
+            if !L.hazards.isEmpty { PlatformArt.placeHazards(b, L, th, camY: camY, t: fr.t, warned: sees) }
+            // what's waiting over the door
+            if fr.keepsake != .none, fr.door < 1 {
+                let k = PlatformArt.keepsake(fr.keepsake), kx = (dx + Int((d.x1 * Double(S)).rounded())) / 2 - (k.rows.first?.count ?? 0) / 2, ky = dy - 20 + Int((2 * PlatformArt.cosLite(fr.clock * 2.4)).rounded())
+                if ky > -20 && ky < H { KitchenArt.ellipse(b, kx + 5, ky + 5, 11, 11, RGB("#fff4b0"), 80); b.sprite(k.rows, k.pal, kx, ky) }
+            }
             // the seer's warnings, over everything on the level
             for (k, at) in fr.pings { PlatformArt.ping(b, (k % 64) * T, (k / 64) * T - camY, age: fr.clock - at) }
             // the bursts
@@ -334,10 +356,18 @@ public extension PlatformArt {
             if let rise = fr.rising {
                 let edge = Int((rise * Double(S)).rounded()) - camY
                 // (in the candy factory, it's melted chocolate)
-                if th.style == .candy { PlatformArt.chocolate(b, edge: edge, clock: fr.clock) } else { PlatformArt.closing(b, edge: edge, clock: fr.clock) }
+                if th.style == .temple { PlatformArt.lava(b, surface: edge, t: fr.clock) } else if th.style == .candy { PlatformArt.chocolate(b, edge: edge, clock: fr.clock) } else { PlatformArt.closing(b, edge: edge, clock: fr.clock) }
             }
             if let w = fr.water { PlatformArt.water(b, surface: Int((w * Double(S)).rounded()) - camY, t: fr.clock, th) }
             if th.snow { PlatformArt.snowfall(b, camY: camY, clock: fr.clock) }
+            if let lit = fr.lit {
+                var lights: [(x: Double, y: Double, r: Double)] = fr.runners.filter { !$0.hidden }.map { (($0.x + 3) * Double(S), ($0.y + 5) * Double(S) - Double(camY), 44) }
+                if lights.count == 2 { lights.append(((lights[0].x + lights[1].x) / 2, (lights[0].y + lights[1].y) / 2, 30)) }
+                lights.append((Double(dx) + 16, Double(dy) + 14, 40))
+                for m in L.movers { let p = Platform.moverAt(m, fr.t); lights.append(((p.x + m.w / 2) * Double(S), (p.y + 5) * Double(S) - Double(camY), 32)) }
+                for (i, p) in L.plates.enumerated() { lights.append((Double(p.c * T + 8), Double(p.r * T + 12 - camY), fr.plates.contains(i) ? 40 : 16)) }
+                PlatformArt.placeDark(b, lights.filter { $0.y > -60 && $0.y < Double(H) + 60 }, on: lit)
+            }
             // each look's finish: the arcade's scanlines, the page's darker edges
             if th.style == .neon { PlatformArt.scanlines(b) }
             if th.style == .paper { PlatformArt.paperVignette(b, th) }
@@ -963,6 +993,7 @@ public extension PlatformArt {
         case Platform.spikes: spikes(tmp, 0, 0, th)
         case Platform.ledge: ledge(tmp, 0, 0, th, left: true, right: true, crumbly: false)
         case Platform.air: trapdoor(tmp, 0, 0, th)
+        case Platform.glove, Platform.jam, Platform.mirror: layTrap(tmp, 0, 0, t)
         default: brick(tmp, 0, 0, th, top: true)
         }
         let a = 0.35 + 0.15 * cosLite(clock * 4)

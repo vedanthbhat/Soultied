@@ -41,10 +41,21 @@ public enum Ludo {
         public var moved: Moved?
         /// which of the other side's tokens that move sent back to the yard
         public var sent: [Int]?
+        /// the town (LudoTown.swift), or plain Ludo
+        public var town = false
+        /// in the town: where they stepped before something took them on (or back), what it was ("train", "puddle",
+        /// "post:3", "kiss", "kick"), who's been bumped into, and who's been kissed
+        public var via: Int?
+        public var event: String?
+        public var meet: [Int]?
+        public var kissed: [Int]?
 
-        public init(count: Int = 4) {
+        public init(count: Int = 4, town: Bool = false) {
             let n = counts.contains(count) ? count : 4
-            tokens = [.a: Array(repeating: -1, count: n), .b: Array(repeating: -1, count: n)]
+            // (in the town, one of you's already out of the door)
+            let out = town ? [0] + Array(repeating: -1, count: n - 1) : Array(repeating: -1, count: n)
+            tokens = [.a: out, .b: out]
+            self.town = town
             phase = "roll"
             sixes = 0
         }
@@ -61,7 +72,13 @@ public enum Ludo {
                 b = a
             }
             tokens = [.a: a, .b: b]
-            phase = d.str("phase") == "move" ? "move" : "roll"
+            town = d.bool("town")
+            via = d.int("via")
+            event = d.str("event")
+            func some(_ k: String) -> [Int]? { (d[k] as? [Any]).map { $0.compactMap { Values.num($0).map { Int($0) } } } }
+            meet = some("meet")
+            kissed = some("kissed")
+            phase = d.str("phase") == "move" ? "move" : town && meet != nil && d.str("phase") == "meet" ? "meet" : "roll"
             dice = d.int("dice").flatMap { (1...6).contains($0) ? $0 : nil }
             sixes = d.int("sixes") ?? 0
             let mv = d.map("moved")
@@ -72,8 +89,15 @@ public enum Ludo {
         }
 
         public var doc: Doc {
-            ["tokens": ["a": tokens[.a] ?? [], "b": tokens[.b] ?? []], "phase": phase, "dice": dice as Any? ?? NSNull(), "sixes": sixes,
+            var d: Doc = ["tokens": ["a": tokens[.a] ?? [], "b": tokens[.b] ?? []], "phase": phase, "dice": dice as Any? ?? NSNull(), "sixes": sixes,
              "moved": moved?.doc as Any? ?? NSNull(), "sent": sent as Any? ?? NSNull()]
+            guard town else { return d }
+            d["town"] = true
+            d["via"] = via as Any? ?? NSNull()
+            d["event"] = event as Any? ?? NSNull()
+            d["meet"] = meet as Any? ?? NSNull()
+            d["kissed"] = kissed as Any? ?? NSNull()
+            return d
         }
 
         public var count: Int { tokens[.a]?.count ?? 4 }
@@ -85,15 +109,15 @@ public enum Ludo {
         pos >= 0 && pos <= last ? (pos + start(seat)) % track : nil
     }
 
-    public static func canMove(_ pos: Int, _ dice: Int) -> Bool {
+    public static func canMove(_ pos: Int, _ dice: Int, town: Bool = false) -> Bool {
         if pos == home { return false }
-        if pos == -1 { return dice == 6 }
+        if pos == -1 { return dice == 6 || (town && dice == 1) }
         return pos + dice <= home
     }
 
     /// the tokens you could move with this roll
     public static func movable(_ st: State, _ seat: Side, _ dice: Int) -> [Int] {
-        st.of(seat).indices.filter { canMove(st.of(seat)[$0], dice) }
+        st.of(seat).indices.filter { canMove(st.of(seat)[$0], dice, town: st.town) }
     }
 
     /// where a token ends up with this roll
@@ -119,6 +143,9 @@ public enum Ludo {
             s.sixes = 0
             s.moved = nil
             s.sent = nil
+            s.via = nil
+            s.event = nil
+            s.kissed = nil
             return Step(state: s, next: seat.other, over: false, winner: nil, line: line)
         }
         if sixes >= 3 { return pass("rolled three sixes in a row, so the turn passed") }
@@ -129,6 +156,9 @@ public enum Ludo {
         s.sixes = sixes
         s.moved = nil
         s.sent = nil
+        s.via = nil
+        s.event = nil
+        s.kissed = nil
         return Step(state: s, next: seat, over: false, winner: nil, line: "rolled a \(dice)")
     }
 

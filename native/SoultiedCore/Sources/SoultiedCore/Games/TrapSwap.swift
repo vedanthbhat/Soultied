@@ -49,8 +49,14 @@ public struct TrapSwap: LiveRules {
     }
 
     public enum TrapKind: String, Sendable, CaseIterable {
-        case spikes, drop, block
+        case spikes, drop, block, glove, jam, mirror
+        /// the ones a phone from before 2.3 knows
+        static let old: [TrapKind] = [.spikes, .drop, .block]
     }
+    /// a glove knocks you this hard, off to the side and up; jam slows you to this much for this long; a mirror swaps
+    /// left and right for this long
+    public static let punch: (x: Double, y: Double) = (190, 150)
+    public static let jamSlow = 0.42, jamFor: Double = 2.6, mirrorFor: Double = 4
 
     public struct Trap: Equatable, Sendable {
         public var key: Int
@@ -77,6 +83,9 @@ public struct TrapSwap: LiveRules {
         public let rows: [String]
         public let traps: [Trap]
         public let path: [Double]
+        public var zones: [Platform.Zone] = []
+        public var hazards: [Platform.Hazard] = []
+        public var gravity: Double = 1
     }
 
     public struct Course: Sendable {
@@ -89,7 +98,7 @@ public struct TrapSwap: LiveRules {
 
         init(_ index: Int, _ def: CourseDef) {
             self.index = index
-            level = Platform.Level(name: def.name, line: def.line, rows: def.rows, movers: def.movers)
+            level = Platform.Level(name: def.name, line: def.line, rows: def.rows, movers: def.movers, zones: def.zones, hazards: def.hazards, gravity: def.gravity)
             closing = def.closing
             path = def.path
             botTraps = def.traps
@@ -103,10 +112,16 @@ public struct TrapSwap: LiveRules {
         public func at(_ c: Int, _ r: Int) -> UInt8 { level.at(c, r) }
     }
 
-    public static let allCourses: [Course] = courseDefs.enumerated().map { Course($0.offset, $0.element) }
+    public static let allCourses: [Course] = machineDefs.enumerated().map { Course($0.offset, $0.element) }
     public static var courseCount: Int { allCourses.count }
+    /// the courses from before 2.3, for racing a phone that hasn't updated (`levels` 1)
+    static let oldCourses: [Course] = courseDefs.enumerated().map { Course($0.offset, $0.element) }
+    public static func count(_ levels: Int) -> Int { levels < 2 ? oldCourses.count : allCourses.count }
 
-    public static func course(_ index: Int) -> Course { allCourses[Swift.max(0, Swift.min(allCourses.count - 1, index))] }
+    public static func course(_ index: Int, levels: Int = 2) -> Course {
+        let all = levels < 2 ? oldCourses : allCourses
+        return all[Swift.max(0, Swift.min(all.count - 1, index))]
+    }
 
     /* ---------- traps ---------- */
 
@@ -116,6 +131,9 @@ public struct TrapSwap: LiveRules {
         case .spikes: return Platform.spikes
         case .drop: return Platform.air
         case .block: return Platform.bricks
+        case .glove: return Platform.glove
+        case .jam: return Platform.jam
+        case .mirror: return Platform.mirror
         }
     }
 
@@ -140,8 +158,20 @@ public struct TrapSwap: LiveRules {
         let here = L.at(c, r), below = L.at(c, r + 1)
         switch kind {
         case .drop: return here == Platform.ledge
-        case .spikes: return here == Platform.air && (Platform.solid(below) || below == Platform.ledge)
+        case .spikes, .glove, .jam, .mirror: return here == Platform.air && (Platform.solid(below) || below == Platform.ledge)
         case .block: return here == Platform.air && below == Platform.air && L.at(c, r - 1) == Platform.air
+        }
+    }
+
+    /// where the demo partner puts its traps: along the way up, a third of the way apart, a different kind each time
+    static func meanest(_ L: Course, _ all: [Trap]) -> [Trap] {
+        let kinds: [TrapKind] = [.glove, .jam, .mirror, .drop], k = all.count
+        let up = stride(from: 0, to: L.path.count - 2, by: 3).filter { L.path[$0 + 2] == 1 }.map { (x: L.path[$0], y: L.path[$0 + 1]) }
+        guard !up.isEmpty else { return [] }
+        let from = up.count * (k % 3 + 1) / 4
+        return (from..<up.count).flatMap { i -> [Trap] in
+            let c = Int((up[i].x + Platform.cw / 2) / Platform.tile), r = Int((up[i].y + Platform.ch - 1) / Platform.tile)
+            return [c, 11 - c, c + 1, c - 1].filter { $0 >= 0 }.map { Trap(key: Platform.tileKey($0, r), kind: kinds[(k + L.index) % 3]) }
         }
     }
 
@@ -225,6 +255,8 @@ public struct TrapSwap: LiveRules {
     }
 
     public struct State: LiveValue, Equatable {
+        /// which courses these are: 2 the machines, 1 the ones from before
+        public var levels = 2
         /// 0, 1 or 2
         public var round: Int
         /// the course for each round
@@ -251,6 +283,7 @@ public struct TrapSwap: LiveRules {
         public init?(_ d: Doc) {
             guard let round = d.int("round"), let phase = d.str("phase") else { return nil }
             self.round = round
+            levels = d.int("levels") ?? 1
             order = TrapSwap.ints(d["order"])
             self.phase = phase
             phaseAt = d.num("phaseAt") ?? 0
@@ -271,7 +304,8 @@ public struct TrapSwap: LiveRules {
             if let l = d["last"] as? Doc, let w = l.str("winner"), let h = l.str("how") { last = RoundEnd(winner: w, how: h) } else { last = nil }
         }
 
-        init(order: [Int], now: Double) {
+        init(order: [Int], levels: Int, now: Double) {
+            self.levels = levels
             round = 0
             self.order = order
             phase = "set"
@@ -293,7 +327,7 @@ public struct TrapSwap: LiveRules {
         static func pos(_ p: Pos?) -> Any { p.map { $0.doc as Any } ?? NSNull() }
 
         public var doc: Doc {
-            ["round": round, "order": order, "phase": phase, "phaseAt": phaseAt, "raceAt": raceAt,
+            var d: Doc = ["round": round, "order": order, "phase": phase, "phaseAt": phaseAt, "raceAt": raceAt,
              "traps": ["a": (traps[.a] ?? []).map(\.doc), "b": (traps[.b] ?? []).map(\.doc)] as Doc,
              "ready": ["a": ready[.a] ?? false, "b": ready[.b] ?? false] as Doc,
              "sprung": sprung,
@@ -303,9 +337,11 @@ public struct TrapSwap: LiveRules {
              "coinCount": ["a": coinCount[.a] ?? 0, "b": coinCount[.b] ?? 0] as Doc,
              "wins": ["a": wins[.a] ?? 0, "b": wins[.b] ?? 0] as Doc,
              "last": last.map { ["winner": $0.winner, "how": $0.how] as Doc as Any } ?? NSNull()]
+            if levels > 1 { d["levels"] = levels }
+            return d
         }
 
-        public var course: Course { TrapSwap.course(order.isEmpty ? 0 : order[Swift.min(round, order.count - 1)]) }
+        public var course: Course { TrapSwap.course(order.isEmpty ? 0 : order[Swift.min(round, order.count - 1)], levels: levels) }
         public func trapsOf(_ s: Side) -> [Trap] { traps[s] ?? [] }
         public func winsOf(_ s: Side) -> Int { wins[s] ?? 0 }
         /// the line under the result
@@ -401,16 +437,18 @@ public struct TrapSwap: LiveRules {
 
     public init() {}
 
-    public func initial(_ rng: @escaping Random, now: Double) -> State {
+    public func initial(_ rng: @escaping Random, now: Double) -> State { initial(rng, now: now, levels: 2) }
+
+    public func initial(_ rng: @escaping Random, now: Double, levels: Int) -> State {
         // three different courses, in a shuffled order
-        var all = Array(0..<TrapSwap.courseCount)
+        var all = Array(0..<TrapSwap.count(levels))
         var i = all.count - 1
         while i > 0 {
             let j = Int((rng() * Double(i + 1)).rounded(.down))
             all.swapAt(i, j)
             i -= 1
         }
-        return State(order: Array(all.prefix(TrapSwap.rounds)), now: now)
+        return State(order: Array(all.prefix(TrapSwap.rounds)), levels: levels, now: now)
     }
 
     func startRace(_ s: State, now: Double) -> State {
@@ -457,7 +495,7 @@ public struct TrapSwap: LiveRules {
         let other = seat.other
         switch a {
         case .place(let key, let kind):
-            guard s.phase == "set", !(s.ready[seat] ?? false), s.trapsOf(seat).count < TrapSwap.trapsEach,
+            guard s.phase == "set", s.levels > 1 || TrapKind.old.contains(kind), !(s.ready[seat] ?? false), s.trapsOf(seat).count < TrapSwap.trapsEach,
                   TrapSwap.canTrap(L, kind, key, s.trapsOf(.a) + s.trapsOf(.b)) else { return nil }
             var n = s
             n.traps[seat] = s.trapsOf(seat) + [Trap(key: key, kind: kind)]
@@ -528,7 +566,7 @@ public struct TrapSwap: LiveRules {
             if now < s.phaseAt { return nil }
             if !(s.ready[seat] ?? false) && s.trapsOf(seat).count < TrapSwap.trapsEach {
                 let all = s.trapsOf(.a) + s.trapsOf(.b)
-                if let t = L.botTraps.first(where: { TrapSwap.canTrap(L, $0.kind, $0.key, all) }) { return .place(t.key, t.kind) }
+                if let t = (s.levels < 2 ? L.botTraps : TrapSwap.meanest(L, all)).first(where: { TrapSwap.canTrap(L, $0.kind, $0.key, all) }) { return .place(t.key, t.kind) }
             }
             return (s.ready[seat] ?? false) ? nil : .ready
         }

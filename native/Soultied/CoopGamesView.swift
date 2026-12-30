@@ -322,7 +322,8 @@ private struct KitchenBoard: View {
                   points: ["One of you chops, the other cooks.", "Give each customer what’s over their head, before they give up.", "Ninety seconds. Make enough for a star, and the next shift opens."],
                   playing: say(("Shift \(s?.shift ?? start.shift)", true)), now: now,
                   outcome: { r in outcome(r, s) },
-                  coop: { side in note(side, s, hostNow) }, fullBleed: true, setup: AnyView(ShiftPicker(start: start)), heat: heat(s, hostNow)) {
+                  coop: { side in note(side, s, hostNow) }, fullBleed: true, setup: AnyView(ShiftPicker(start: start)), heat: heat(s, hostNow),
+                  stars: s.map { Kitchen.stars($0.shift, coins: $0.coins) }, hollow: s.map { Kitchen.stars($0.shift, coins: $0.coins) == 0 } ?? false) {
             GeometryReader { g in
                 // (edge to edge, the safe area reads as nothing here: ask the window)
                 let top = Swift.max(CallSize.screenTop, 44), bottom = Swift.max(CallSize.screenBottom, 10)

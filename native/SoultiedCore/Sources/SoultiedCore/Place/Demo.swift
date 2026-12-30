@@ -31,7 +31,7 @@ public enum Demo {
         for kind in LetterKind.allCases {
             for d in st[kind].values { db.seed("\(p)/letters/\(LetterDay.docId(kind, d.dateKey))", d.doc(kind)) }
         }
-        db.seed("\(p)/meta/letters", ["afterDarkOn": [them: true], "journeyStart": st.journeyStart ?? today, "repairs": [String](), "afterDarkHeat": Doc()])
+        db.seed("\(p)/meta/letters", ["afterDarkOn": [them: true], "journeyStart": st.journeyStart ?? today, "repairs": [String](), "afterDarkHeat": [them: 2]])
         db.seed("\(p)/meta/couch", [
             "seen": [me: Day.add(today, -1), them: Day.add(today, -1)],
             // four days together so far, the last three in a row (a steady fire)
@@ -98,8 +98,8 @@ public enum Demo {
             db.seed("\(p)/meta/game-fireflies", ff.doc)
         }
         // halfway through a game of Ludo: you've just rolled a 5, and one of Rohan's is five squares ahead
-        var ludo = Play.newLudo(.b)
-        var lst = Ludo.State(count: 4)
+        var ludo = Play.newLudo(.b, town: true)
+        var lst = Ludo.State(count: 4, town: true)
         lst.tokens = [.a: [12, -1, 30, 56], .b: [43, 20, -1, -1]]
         lst.phase = "move"
         lst.dice = 5
@@ -241,7 +241,10 @@ extension LetterDay {
             if let s = l.seenAt { m["seenAt"] = s }
             by[uid] = m
         }
-        var d: Doc = ["kind": kind.rawValue, "dateKey": dateKey, "cardIds": cardIds, "by": by]
+        var d: Doc = kind.fields
+        d["dateKey"] = dateKey
+        d["cardIds"] = cardIds
+        d["by"] = by
         if let r = revealedAt { d["revealedAt"] = r }
         return d
     }

@@ -16,7 +16,7 @@ final class LettersTests: XCTestCase {
 
     func testDecks() {
         XCTAssertEqual(Cards.mismatches(), [])
-        XCTAssertEqual(Cards.count, 1637)
+        XCTAssertEqual(Cards.count, 1697)
         XCTAssertEqual(Journey.days, 30)
         XCTAssertEqual(Cards.chapters.reduce(0) { $0 + $1.days }, 30)
         XCTAssertEqual(Cards.card("tot-0")?.title, "Tea or Coffee?")

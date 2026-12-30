@@ -5,12 +5,14 @@ import Foundation
  * the two of you in it, as your own characters. They go on the games page (the showcase along the top, and the
  * games' tiles) and on each game's start screen, with the name and the two or three things to know over them.
  *
- *   Tied        the two of you tied by the red thread: one up on a ledge, the other jumping up after, a star and
- *               the door above
+ *   Tied        the two of you tied by the red thread, half way up a giant cat's bookshelf: one's made the shelf,
+ *               the other's dangling off it
  *   Trap Swap   a race through the candy factory: one leaping a row of candy corn, the other close behind, melted
  *               chocolate rising below
  *   Trust Fall  in the stone temple, one of you (the pink eye) sees the ledge that isn't there; the other is
  *               jumping for it
+ *
+ *   Ludo        the middle of the town, one of you hopping round it and the other coming the other way
  *
  * Twelve tiles by seven (192 × 112 pixels), so a scene reads at a glance on a card the width of the phone. `clock`
  * (seconds) turns the coins and moves the glints, for a poster that's gently alive.
@@ -33,6 +35,7 @@ public enum GamePosters {
         case .trapswap: return trapSwap(me, them, clock)
         case .trustfall: return trustFall(me, them, clock)
         case .kitchen: return KitchenArt.poster(me, them, clock)
+        case .ludo: return ludo(me, them, clock)
         default: return GameScenes.paint(kind, me, them, clock)
         }
     }
@@ -63,30 +66,38 @@ public enum GamePosters {
         (c * Platform.tile + (Platform.tile - Platform.cw) / 2, r * Platform.tile - Platform.ch - lift)
     }
 
-    /* ---------- Tied: up the garden, tied together ---------- */
+    /* ---------- Tied: past the cat ---------- */
 
-    private static let tiedLevel = level("tied", [
-        ".........DD.",
-        ".......*.DD.",
-        "......######",
-        "..c.........",
-        "====....?X?.",
-        ".........g..",
-        "############",
-    ])
-
+    /// a moment from a real floor (the cat's bookshelf): one of you's made the shelf, and the other's hanging off the
+    /// end of it by the thread, under the cat's nose
     static func tied(_ me: AvatarConfig, _ them: AvatarConfig, _ clock: Double) -> PixelBuffer {
-        let L = tiedLevel
-        var fr = PlatformArt.Frame(level: L, theme: PlatformArt.garden, top: 0, height: height, t: 1.2, clock: clock)
-        // one of you up on the ledge, the other jumping up after you: the thread between you
-        let a = at(2.2, feet: 4), b = at(5.2, feet: 6, lift: 10)
+        let f = Tied.floor(6)
+        var fr = PlatformArt.Frame(level: f.level, theme: PlatformArt.theme(f), top: 118, height: height, t: clock + 3, clock: clock)
+        let sway = PlatformArt.cosLite(clock * 1.7)
+        let a = at(3, feet: 19), b = at(8.3 + 0.35 * sway, feet: 21.1)
         fr.runners = [
-            PlatformArt.Runner(look: me, x: a.x, y: a.y, vx: 40, g: true, f: 1, walk: clock * 50),
-            PlatformArt.Runner(look: them, x: b.x, y: b.y, vx: -20, vy: -90, g: false, f: -1),
+            PlatformArt.Runner(look: me, x: a.x, y: a.y, g: true, f: 1),
+            PlatformArt.Runner(look: them, x: b.x, y: b.y, vy: 30, g: false, f: -1),
         ]
         fr.rope = Tied.rope
-        fr.door = 0.6
         return painter.paint(fr)
+    }
+
+    /* ---------- Ludo: the town ---------- */
+
+    /// the middle of the town, you on your way round it, your person coming the other way, and the die in the air
+    static func ludo(_ me: AvatarConfig, _ them: AvatarConfig, _ clock: Double) -> PixelBuffer {
+        let town = LudoTownArt.paint(me: .a, clock: clock), b = PixelBuffer(width, height), ox = 24, oy = 62
+        for y in 0..<height { for x in 0..<width { let i = ((y + oy) * town.w + x + ox) * 4; b.set(x, y, RGB(town.data[i], town.data[i + 1], town.data[i + 2])) } }
+        // (a step along the pavement, a breath, another step)
+        let hop = clock * 1.4, part = hop - floor(hop), on = Double(Int(hop) % 4) + min(1, part / 0.6), lift = part < 0.6 ? 5 * sin(part / 0.6 * 3.1416) : 0
+        b.blit(LudoTownArt.person(them, .b, painter: painter, clock: clock, left: true), 146 - 15, 42 - 27)
+        b.blit(LudoTownArt.person(me, .a, painter: painter, walking: part < 0.6, clock: clock), Int(on * 16) - 15, 74 - 27 - Int(lift))
+        // the die, thrown
+        let t = (clock / 2.6 - floor(clock / 2.6)), up = t < 0.6 ? abs(sin(t / 0.6 * 6.283)) * (t < 0.3 ? 26 : 9) : 0
+        KitchenArt.ellipse(b, 161, 104, 12, 3, RGB("#000000"), 80)
+        GameScenes.die(b, 160, 86 - Int(up), t < 0.6 ? Int(clock * 12) % 6 : 5)
+        return b
     }
 
     /* ---------- Trap Swap: a race at night, spikes and all ---------- */

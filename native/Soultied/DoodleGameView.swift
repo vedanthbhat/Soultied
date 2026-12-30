@@ -38,6 +38,8 @@ struct DoodleGameView: View {
     @State private var now = Values.nowMs()
     @State private var text = ""
     @FocusState private var typing: Bool
+    /// all six drawn: the two of you on the podium, before you look back over the drawings
+    @State private var podium = false
     @Environment(\.dismiss) private var dismiss
 
     init(place: PlaceModel) {
@@ -99,9 +101,15 @@ struct DoodleGameView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(GameBackdrop())
+        .overlay {
+            if podium, let m = session.over { finish(DoodleGuess.State(m.state), m.id).transition(.opacity) }
+            // (for the screenshots: five out of six)
+            if podium, session.over == nil, Launch.podium == "doodle" { finish(DoodleGuess.State(["best": 5, "rounds": (0..<6).map { ["word": "cat", "drawer": "a", "pixels": "", "secs": $0 == 3 ? NSNull() : 12 as Any] }]), "demo") }
+        }
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             session.sync()
+            if Launch.podium == "doodle" { podium = true } else { crown() }
             if Launch.invite, session.demo, session.match == nil { session.start() }
         }
         .onDisappear {
@@ -117,6 +125,7 @@ struct DoodleGameView: View {
         }
         .onChange(of: place.games[.doodle]?.seq) { _, _ in session.sync() }
         .onChange(of: place.games[.doodle]?.id) { _, _ in session.sync() }
+        .onChange(of: session.over?.id) { _, _ in crown() }
         .onChange(of: st?.phase) { was, phase in
             // (for the screenshots: straight on to drawing the first word)
             if Launch.invite, session.demo, phase == "choosing", session.iDraw, let w = session.state?.choices.first { session.choose(w) }
@@ -130,6 +139,33 @@ struct DoodleGameView: View {
                 Haptics.soft()
                 Chiptune.shared.game(.theirMove)
             }
+        }
+    }
+
+    /* ---------- the end ---------- */
+
+    private static let key = "podium.doodle"
+
+    /// up on the podium, once for each game (one they finished while you were out counts too)
+    private func crown() {
+        guard session.match == nil, let m = session.over else { podium = false; return }
+        guard !place.isDemo, UserDefaults.standard.string(forKey: Self.key) != m.id, !DoodleGuess.State(m.state).rounds.isEmpty else { return }
+        UserDefaults.standard.set(m.id, forKey: Self.key)
+        typing = false
+        withAnimation(.easeOut(duration: 0.2)) { podium = true }
+    }
+
+    private func finish(_ o: DoodleGuess.State, _ id: String) -> some View {
+        let got = o.score, best = got > 0 && got >= o.best
+        return VictoryView(v: Victory(place: place, kind: .doodle, winner: nil, together: true, line: "", seed: id, stars: got >= 5 ? 3 : got >= 3 ? 2 : got > 0 ? 1 : nil, flop: got == 0),
+                           words: Text("You guessed \(got) of \(DoodleGuess.rounds). \(best ? "Your best yet!" : "Your best is \(o.best).")"),
+                           canShare: got > 0, look: { withAnimation(.easeOut(duration: 0.2)) { podium = false } }, lookAt: "See the drawings", leave: { dismiss() }) {
+            Button("Play again") {
+                Haptics.tap()
+                podium = false
+                session.start()
+            }
+            .buttonStyle(.px(.sage, wide: true))
         }
     }
 

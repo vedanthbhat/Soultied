@@ -48,6 +48,10 @@ MainActor.assumeIsolated {
             guard let at else { print("!! no “\(v)” to tap"); continue }
             _ = s.down(1, at.x, at.y); run(0.06); s.up(1, at.x, at.y); run(0.5)
         case "drag": let c = v.split(separator: ",").map { Double($0)! }; _ = s.down(1, c[0], c[1]); for i in 1...12 { let k = Double(i) / 12; s.move(1, c[0] + (c[2] - c[0]) * k, c[1] + (c[3] - c[1]) * k); run(0.016) }; s.up(1, c[2], c[3]); run(0.8)
+        // a thumb that stays down: down:x,y  to:x,y  up:x,y
+        case "down": let c = v.split(separator: ",").map { Double($0)! }; _ = s.down(1, c[0], c[1]); run(0.1)
+        case "to": let c = v.split(separator: ",").map { Double($0)! }; s.move(1, c[0], c[1]); run(0.1)
+        case "up": let c = v.split(separator: ",").map { Double($0)! }; s.up(1, c[0], c[1]); run(0.1)
         case "back": print("back", s.back()); run(0.6)
         case "words": s.words().forEach { print(String(format: "%.0f,%.0f %.0fx%.0f", $0.1.minX, $0.1.minY, $0.1.width, $0.1.height), $0.0) }
         case "calls": d.calls.forEach { print($0) }; d.calls = []

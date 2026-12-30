@@ -132,3 +132,120 @@ struct RunPads: View {
         onDir(d)
     }
 }
+
+/* ---------- the joystick ---------- */
+
+/// which you run with in the climbing games: a joystick (from 2.3), or the two arrows
+@Observable
+final class RunWith {
+    static let shared = RunWith()
+    var stick = UserDefaults.standard.string(forKey: "runWith") != "arrows" {
+        didSet { UserDefaults.standard.set(stick ? "stick" : "arrows", forKey: "runWith") }
+    }
+}
+
+/// whichever you've picked, where your left thumb is
+struct RunControl: View {
+    var chrome: GameChrome = .classic
+    var dim = false
+    let onDir: (Int) -> Void
+    @State private var with = RunWith.shared
+
+    var body: some View {
+        // (leaving one for the other with a thumb down: you stop)
+        if with.stick { RunStick(chrome: chrome, dim: dim, onDir: onDir) } else { RunPads(chrome: chrome, dim: dim, onDir: onDir) }
+    }
+}
+
+/// A joystick that comes to your thumb: put it down anywhere in the corner and that's the middle. Push a little either
+/// way to run, let go to stop. Slide too far and the stick comes along, so turning round is always a short push back.
+struct RunStick: View {
+    var size: CGFloat = 116
+    var chrome: GameChrome = .classic
+    var dim = false
+    let onDir: (Int) -> Void
+    /// where your thumb went down (nil: it's resting in the corner), and where it is
+    @State private var middle: CGPoint?
+    @State private var thumb = CGPoint.zero
+    @State private var dir = 0
+
+    /// where it feels a thumb, and how far you push before you run (less to keep going than to start)
+    private static let zone = CGSize(width: 214, height: 188)
+    private static let start: CGFloat = 9, keep: CGFloat = 4
+
+    var body: some View {
+        let reach = size / 2 - 14, rest = CGPoint(x: size / 2 + 6, y: Self.zone.height - size / 2 - 6)
+        let c = middle ?? rest
+        let far = max(1, hypot(thumb.x - c.x, thumb.y - c.y)), k = middle == nil ? 0 : min(1, reach / far)
+        ZStack {
+            Color.clear
+            ZStack {
+                Circle().fill(chrome.pad(false).opacity(middle == nil ? 0.8 : 1))
+                Circle().strokeBorder(chrome.ring(false), lineWidth: 2.5)
+                HStack {
+                    GlyphView(glyph: chrome.glyph(GamePad.left), scale: 2.4).opacity(dir < 0 ? 1 : 0.5)
+                    Spacer()
+                    GlyphView(glyph: chrome.glyph(GamePad.right), scale: 2.4).opacity(dir > 0 ? 1 : 0.5)
+                }
+                .padding(.horizontal, 10)
+            }
+            .frame(width: size, height: size)
+            .position(c)
+            Circle()
+                .fill(chrome.ring(dir != 0))
+                .overlay(Circle().strokeBorder(Color.ink.opacity(0.55), lineWidth: 2.5))
+                .overlay(Circle().fill(Color.white.opacity(0.35)).frame(width: 14, height: 14).offset(x: -8, y: -9))
+                .frame(width: 54, height: 54)
+                .position(x: c.x + (middle == nil ? 0 : (thumb.x - c.x) * k), y: c.y + (middle == nil ? 0 : (thumb.y - c.y) * k * 0.5))
+        }
+        .frame(width: Self.zone.width, height: Self.zone.height)
+        .opacity(dim ? 0.45 : 1)
+        .overlay { TouchZone(onChange: { at in move(at.last, reach) }) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Joystick")
+        .accessibilityAdjustableAction { way in
+            onDir(way == .increment ? 1 : -1)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { onDir(0) }
+        }
+        .onDisappear { onDir(0) }
+    }
+
+    private func move(_ p: CGPoint?, _ reach: CGFloat) {
+        guard let p else {
+            middle = nil
+            return set(0)
+        }
+        // (its middle's exactly where your thumb went down, so putting it down never sets you off)
+        var c = middle ?? p
+        let dx = p.x - c.x
+        if abs(dx) > reach { c.x += dx - (dx < 0 ? -reach : reach) }
+        middle = c
+        thumb = p
+        let d = p.x - c.x
+        set(d > (dir > 0 ? Self.keep : Self.start) ? 1 : d < -(dir < 0 ? Self.keep : Self.start) ? -1 : 0)
+    }
+
+    private func set(_ d: Int) {
+        guard d != dir else { return }
+        dir = d
+        if d != 0 { Haptics.tap() }
+        onDir(d)
+    }
+}
+
+/// joystick or arrows, on a climbing game's start screen
+struct RunPicker: View {
+    @State private var with = RunWith.shared
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("Run with").font(.px(14, 700)).foregroundStyle(Color.inkSoft)
+            Spacer(minLength: 0)
+            Button("Joystick") { Haptics.tap(); with.stick = true }.buttonStyle(.px(with.stick ? .sage : .paper, small: true))
+            Button("Arrows") { Haptics.tap(); with.stick = false }.buttonStyle(.px(with.stick ? .paper : .sage, small: true))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .pxBox()
+    }
+}

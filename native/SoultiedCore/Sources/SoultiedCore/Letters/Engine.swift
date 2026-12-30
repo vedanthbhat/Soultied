@@ -12,6 +12,14 @@ public enum CardKind: String, CaseIterable, Sendable {
 
 public enum LetterKind: String, CaseIterable, Sendable {
     case daily, afterDark, journey
+    /// After dark's other deck, for when you've both picked Hot. It has its own letter each night, next to the flirty
+    /// one (they shared one once: whichever you opened first was all you got).
+    case hot
+
+    /// how a letter's kept. The Hot one is an After dark letter with `deck: hot`, so an older app files it under
+    /// After dark (an unknown kind would land on top of the day's own letter there)
+    public var fields: Doc { self == .hot ? ["kind": LetterKind.afterDark.rawValue, "deck": "hot"] : ["kind": rawValue] }
+    public var night: Bool { self == .afterDark || self == .hot }
 }
 
 public enum CardStyle: String, Sendable {
@@ -132,7 +140,7 @@ extension Int {
 
 /// how many cards each deck has (the website's DECK_SIZES; Cards checks the decks agree)
 public let DECK_SIZES: [CardKind: Int] = [
-    .tot: 220, .know: 220, .connect: 120, .spicy: 189, .hot: 144, .distance: 120, .open: 200, .likely: 149, .flirt: 123, .take: 122,
+    .tot: 220, .know: 220, .connect: 120, .spicy: 189, .hot: 204, .distance: 120, .open: 200, .likely: 149, .flirt: 123, .take: 122,
 ]
 
 /// card ids are the deck's prefix and the card's place in it ("tot-12")
@@ -205,6 +213,19 @@ public enum Shuffle {
         return out
     }
 
+    /// Hot cards that turned out to be sweet rather than spicy: not dealt any more (old letters still show them)
+    static let mildHot: Set<Int> = [5, 9, 11, 13, 15, 17, 19, 23, 27, 30, 32, 35, 38, 39, 40, 42, 43, 45, 48, 49, 50, 51, 52, 54, 56, 59, 64, 67, 68, 70, 72, 75, 77, 80, 82, 83, 84, 85, 88, 89, 90, 92, 93, 94, 95, 97, 98, 99, 143]
+    static let hotPool: [Int] = (0..<DECK_SIZES[.hot]!).filter { !mildHot.contains($0) }
+
+    /// the night's three Hot cards
+    static func pickHot(_ seed: String, _ day: Int) -> [String] {
+        let n = hotPool.count
+        return (0..<3).map { k in
+            let slot = day * 3 + k
+            return "hot-\(hotPool[permutation(n, "\(seed):\(slot.floorDiv(n))")[((slot % n) + n) % n]])"
+        }
+    }
+
     /// A couple's cards for a day. `startKey` is the couple's first day; `heat` is After dark's (1 flirty, 2 hot).
     public static func cardsFor(_ kind: LetterKind, coupleId: String, dateKey: String, startKey: String, heat: Int = 1) -> [String] {
         if kind == .journey {
@@ -212,6 +233,7 @@ public enum Shuffle {
             return n > 0 ? ["jr-\(n - 1)"] : []
         }
         let day = Day.number(dateKey) - Day.number(startKey)
+        if kind == .hot { return pickHot("\(coupleId):hotter", day) }
         if kind == .afterDark {
             if heat >= 2 { return pick(.hot, 2, "\(coupleId):hot", day) + pick(.spicy, 1, "\(coupleId):ad", day) }
             return pick(.spicy, 3, "\(coupleId):ad", day)

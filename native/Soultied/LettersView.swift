@@ -87,7 +87,7 @@ struct LettersView: View {
         case .today: return place.letterWaiting
         case .journey: let j = place.journey; return j.started && (j.next != nil || j.unseen != nil)
         case .ask: let v = place.asksView; return !v.forMe.isEmpty || !v.fresh.isEmpty
-        case .afterDark: return place.afterDarkOpen && !place.letter(.afterDark).sealed(place.me)
+        case .afterDark: return place.afterDarkOpen && (!place.letter(.afterDark).sealed(place.me) || place.hotOpen && !place.letter(.hot).sealed(place.me))
         case .past: return false
         }
     }
@@ -129,7 +129,7 @@ struct LetterPanel: View {
 
     var body: some View {
         let d = place.letter(kind, key)
-        let night = kind == .afterDark
+        let night = kind.night
         Group {
             if d.opened {
                 RevealView(place: place, day: d, night: night, tag: tag)
@@ -833,6 +833,8 @@ struct JourneyPanel: View {
 struct AfterDarkPanel: View {
     let place: PlaceModel
     @State private var adult = false
+    /// which of tonight's two decks is on the table
+    @State private var deck: LetterKind = .afterDark
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -854,7 +856,7 @@ struct AfterDarkPanel: View {
                         .font(.pxBody).foregroundStyle(Color(hex: "#efe3cb")).fixedSize(horizontal: false, vertical: true)
                     Button("Switch it off for me") { place.setAfterDark(false) }.font(.pxSmall).foregroundStyle(Color(hex: "#e9d7b7")).underline()
                 } else {
-                    Text("Tonight’s three. Same rules: answer in secret, it opens when you’ve both sealed.").font(.pxBody).foregroundStyle(Color(hex: "#efe3cb"))
+                    Text(place.hotOpen ? "Two decks a night, three cards each. Play one or both: answer in secret, and it opens when you’ve both sealed." : "Tonight’s three. Same rules: answer in secret, it opens when you’ve both sealed.").font(.pxBody).foregroundStyle(Color(hex: "#efe3cb"))
                     heat
                 }
             }
@@ -865,10 +867,36 @@ struct AfterDarkPanel: View {
             .background(NotchedFrame(notch: PX).fill(Color.ink))
 
             if place.afterDarkOpen {
-                LetterPanel(place: place, kind: .afterDark, key: place.today)
+                if place.hotOpen {
+                    HStack(spacing: 10) {
+                        pile(.afterDark, "Flirty", Icons.moon)
+                        pile(.hot, "Hot", Icons.flame)
+                    }
+                    .evenRow()
+                }
+                LetterPanel(place: place, kind: place.hotOpen ? deck : .afterDark, key: place.today)
                 Button("Switch After dark off for me") { place.setAfterDark(false) }.font(.pxSmall).foregroundStyle(Color.paper.opacity(0.7)).underline()
             }
         }
+    }
+
+    /// one of tonight's decks, and how far you've got with it
+    private func pile(_ k: LetterKind, _ name: String, _ glyph: Glyph) -> some View {
+        let d = place.letter(k), on = deck == k
+        return Button {
+            Haptics.tap()
+            deck = k
+        } label: {
+            VStack(spacing: 4) {
+                HStack(spacing: 6) {
+                    GlyphView(glyph: glyph, scale: 2)
+                    Text(name)
+                }
+                Text(d.opened ? "Opened" : d.sealed(place.me) ? "Sealed" : place.them.map { d.sealed($0) } == true ? "\(place.theirName)’s done" : "3 cards")
+                    .font(.pxTiny).opacity(0.8)
+            }
+        }
+        .buttonStyle(.px(on ? .terracotta : .paper, small: true, wide: true))
     }
 
     private var heat: some View {
@@ -884,7 +912,7 @@ struct AfterDarkPanel: View {
                 .buttonStyle(.px(mine == 2 ? .terracotta : .paper, small: true, wide: true))
             }.evenRow()
             Text(mine >= 2 && place.heat < 2 ? (place.plusOpen ? "Hot cards start once \(place.theirName) picks Hot too. Until then, it stays flirty." : "Hot cards come with Soultied Plus. Until then, it stays flirty.")
-                : mine >= 2 ? "You both picked Hot: two bold cards and a flirty one each night, from the next letter you start."
+                : mine >= 2 ? "You both picked Hot, so there’s a Hot deck next to the flirty one every night."
                 : "Flirty: suggestive, never explicit. Pick Hot for bolder cards (only if you both do).")
                 .font(.pxTiny).foregroundStyle(Color(hex: "#efe3cb").opacity(0.8)).fixedSize(horizontal: false, vertical: true)
         }

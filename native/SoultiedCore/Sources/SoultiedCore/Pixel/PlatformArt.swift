@@ -34,6 +34,8 @@ public enum PlatformArt {
         public let night: Bool
         /// the drawing itself: the classic one (Tied), neon (Trap Swap) or paper (Trust Fall); see PlatformStyles
         public var style: Style = .classic
+        /// which of Tied's places it is (TiedPlacesArt), or the old tower
+        public var place: Tied.Place = .tower
     }
 
     public static let garden = Theme(
@@ -102,7 +104,7 @@ public enum PlatformArt {
         let W = L.cols * T, H = L.height * T
         let b = PixelBuffer(W, H)
         // the moving ledges' tracks, behind everything
-        for m in L.movers {
+        for m in L.movers where m.kind == .slide && th.place != .balcony {
             let x0 = Int(m.x) * S, y0 = Int(m.y) * S, w = Int(m.w) * S
             let x1 = x0 + Int(m.dx) * S, y1 = y0 + Int(m.dy) * S
             let steps = Swift.max(abs(x1 - x0), abs(y1 - y0)) / 4
@@ -263,6 +265,7 @@ public enum PlatformArt {
         if th.style == .paper { return paperLedge(b, x, y, th, left: left, right: right, crumbly: crumbly, alpha: alpha) }
         if th.style == .temple { return templeLedge(b, x, y, th, left: left, right: right, crumbly: crumbly, alpha: alpha) }
         if th.style == .candy { return candyLedge(b, x, y, th, left: left, right: right, crumbly: crumbly, alpha: alpha) }
+        if th.place != .tower, !crumbly, alpha >= 255 { return placeLedge(b, x, y, th, left: left, right: right) }
         let base = crumbly ? RGB("#c4a07a") : th.wood, light = crumbly ? RGB("#e6c8a0") : th.woodLight, dark = crumbly ? RGB("#8a6a4c") : th.woodDark
         let x0 = left ? 1 : 0, x1 = right ? T - 1 : T
         b.rect(x + x0, y, x1 - x0, 6, base, alpha)
@@ -342,6 +345,7 @@ public enum PlatformArt {
     /// a ? block (or a star block, or an empty one), `lift` pixels up while it's being bumped
     public static func block(_ b: PixelBuffer, _ x: Int, _ y: Int, kind: UInt8, empty: Bool, t: Double, _ th: Theme? = nil) {
         if let th, th.style == .neon { return neonBlock(b, x, y, kind: kind, empty: empty, t: t, th) }
+        if let th, th.place != .tower { return parcel(b, x, y, star: kind == Platform.starBlock, empty: empty, t: t) }
         let base: RGB, light: RGB, dark: RGB, ink: RGB
         if empty { (base, light, dark, ink) = (used, usedLight, usedDark, RGB("#3e240e")) }
         else if kind == Platform.starBlock { (base, light, dark, ink) = (lilac, lilacLight, lilacDark, lilacInk) }

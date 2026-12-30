@@ -247,8 +247,8 @@ public enum Play {
 
     /* Ludo */
     /// a quick game (two tokens each) or a full one (four)
-    public static func newLudo(_ starter: Side, wins: [Side: Int]? = nil, count: Int = 4) -> Match {
-        Match(kind: .ludo, starter: starter, state: Ludo.State(count: count).doc, wins: wins)
+    public static func newLudo(_ starter: Side, wins: [Side: Int]? = nil, count: Int = 4, town: Bool = false) -> Match {
+        Match(kind: .ludo, starter: starter, state: Ludo.State(count: count, town: town).doc, wins: wins)
     }
 
     private static func ludoStep(_ m: Match, _ s: Ludo.Step?) -> Match? {
@@ -267,9 +267,16 @@ public enum Play {
         return ludoStep(m, Ludo.roll(Ludo.State(m.state), seat, dice))
     }
 
-    public static func ludoMove(_ m: Match, _ seat: Side, token: Int) -> Match? {
+    public static func ludoMove(_ m: Match, _ seat: Side, token: Int, _ rng: Random = systemRandom) -> Match? {
         guard m.status == .playing, m.turn == seat else { return nil }
-        return ludoStep(m, Ludo.move(Ludo.State(m.state), seat, token))
+        let st = Ludo.State(m.state)
+        return ludoStep(m, st.town ? Ludo.townMove(st, seat, token, rng) : Ludo.move(st, seat, token))
+    }
+
+    /// you've bumped into them: a kiss, or a kick
+    public static func ludoDecide(_ m: Match, _ seat: Side, kiss: Bool) -> Match? {
+        guard m.status == .playing, m.turn == seat else { return nil }
+        return ludoStep(m, Ludo.decide(Ludo.State(m.state), seat, kiss: kiss))
     }
 
     /* Chess */
@@ -366,7 +373,7 @@ public enum Play {
         case .noughts: return newNoughts(starter, wins: w)
         case .fence: return newFence(starter, wins: w)
         case .lanterns: return newLanterns(starter, wins: w)
-        case .ludo: return newLudo(starter, wins: w, count: last.map { Ludo.State($0.state).count } ?? 4)
+        case .ludo: return newLudo(starter, wins: w, count: last.map { Ludo.State($0.state).count } ?? 2, town: true)
         case .chess: return newChess(starter, wins: w)
         case .carrom: return newCarrom(starter, wins: w)
         default: return nil
@@ -521,6 +528,7 @@ public enum Play {
         case .ludo:
             guard m.status == .playing, m.turn == bot else { return nil }
             let st = Ludo.State(m.state)
+            if st.phase == "meet" { return ludoDecide(m, bot, kiss: rng() < 0.6) }
             return st.phase == "roll" ? ludoRoll(m, bot, dice: Ludo.rollD6(rng)) : ludoMove(m, bot, token: Ludo.botToken(st, bot, rng))
         case .doodle:
             return doodleBot(m, bot, rng)

@@ -151,6 +151,18 @@ public struct Puzzle: Sendable, Equatable, Identifiable {
         solved = d.str("solved") ?? ""
     }
 
+    /// one made here, for the new rooms (Quest.swift)
+    init(_ id: String, _ side: Side?, _ title: String, _ prompt: String, _ lock: Lock, answer: String, solved: String) {
+        self.id = id
+        self.side = side
+        self.title = title
+        self.prompt = prompt
+        self.lock = lock
+        self.answer = answer
+        self.solved = solved
+        hints = []
+    }
+
     public static func normalise(_ lock: Lock, _ raw: String) -> String {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         switch lock {

@@ -28,7 +28,7 @@ enum GameBlurbs {
         case .doodle: return "Draw and guess"
         case .coasters: return "Coffee-table hockey"
         case .kitchen: return "Chop, cook, serve"
-        case .ludo: return "Race your tokens home"
+        case .ludo: return "Race home. Kiss or kick."
         case .chess: return "A move whenever"
         case .carrom: return "Flick and sink"
         case .tied: return "Climb together, tied"
@@ -51,7 +51,7 @@ enum GameBlurbs {
         case .fence: return ["Take turns adding one bit of fence.", "Close a bed’s fourth side and it’s yours, and you go again.", "Most beds in bloom wins."]
         case .lanterns: return ["Catch a line of their lanterns between two of yours, and it all turns your colour.", "Corners can’t be turned back. Get one if you can.", "Most lanterns at the end wins."]
         case .boats: return ["Hide four paper boats on your pond. \(partner) hides theirs.", "Guess where theirs are. Find one and you go again.", "First to sink them all wins."]
-        case .ludo: return ["Race your tokens round the board and home.", "A six brings one out. Land on one of \(partner)’s to send it back.", "Quick is two tokens each, full is four."]
+        case .ludo: return ["Walk everyone from your house to the one in the middle.", "Trains, puddles and letters on the way. Some letters have dares in them.", "Land on \(partner) and you choose: a kiss, or a kick all the way home."]
         case .chess: return ["Proper chess, a move whenever you’re here.", "Start a game and you play white.", whenever]
         case .carrom: return ["Flick the striker and sink your nine.", "The red queen has to be sunk, and covered, before your last one.", "Start, and you play white and break."]
         default: return [k.info.tagline]
@@ -61,7 +61,7 @@ enum GameBlurbs {
     /// the line on a flagship game's poster in the showcase
     static func poster(_ k: GameKind) -> String {
         switch k {
-        case .tied: return "Tied by a red thread, up a tower of ledges, blocks and critters."
+        case .tied: return "Tied by a red thread, up past trains, ducks and a giant cat."
         case .trustfall: return "Mean traps only one of you can see. Talk each other up."
         case .trapswap: return "Hide traps on each other’s course, then race to the top."
         case .kitchen: return "One chops, one cooks, and the queue keeps growing. Ten shifts, thirty stars."

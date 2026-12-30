@@ -158,7 +158,7 @@ export const DECK_SIZES: Record<Exclude<CardKind, 'journey'>, number> = {
   know: 220,
   connect: 120,
   spicy: 189,
-  hot: 144,
+  hot: 204,
   distance: 120,
   open: 200,
   likely: 149,

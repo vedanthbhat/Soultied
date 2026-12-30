@@ -51,16 +51,52 @@ public struct Tied: LiveRules {
         public let tide: Tide
         public let movers: [MoverDef]
         public let rows: [String]
+        public var place: Place = .tower
+        public var keepsake: Keepsake = .none
+        public var zones: [Platform.Zone] = []
+        public var hazards: [Platform.Hazard] = []
+        public var rockets: [Platform.Rocket] = []
+        public var gravity: Double = 1
+        public var dark = false
+    }
+
+    /// where a floor is (what it looks like: TiedPlacesArt.swift)
+    public enum Place: String, Sendable, CaseIterable { case tower, balcony, laundry, station, kitchen, moon, fair, cat, bath, dark, newyear }
+
+    /// what's at the top of each floor, to bring home
+    public enum Keepsake: String, Sendable, CaseIterable {
+        case none, marigold, sock, tickets, mug, moonrock, whale, bell, duck, fireflies, sparkler
+        public var name: String {
+            switch self {
+            case .none: return ""
+            case .marigold: return "a marigold in a pot"
+            case .sock: return "the missing sock"
+            case .tickets: return "two tickets for the 9:40"
+            case .mug: return "the good mug"
+            case .moonrock: return "a bit of the moon"
+            case .whale: return "a whale from the hoopla"
+            case .bell: return "the cat’s bell"
+            case .duck: return "a very brave duck"
+            case .fireflies: return "a jar of fireflies"
+            case .sparkler: return "the last sparkler of the year"
+            }
+        }
     }
 
     public struct Floor: Sendable {
         public let index: Int
         public let level: Platform.Level
         public let tide: Tide
+        public let place: Place
+        public let keepsake: Keepsake
+        public let dark: Bool
 
         init(_ index: Int, _ def: FloorDef) {
+            place = def.place
+            keepsake = def.keepsake
+            dark = def.dark
             self.index = index
-            level = Platform.Level(name: def.name, line: def.line, rows: def.rows, movers: def.movers)
+            level = Platform.Level(name: def.name, line: def.line, rows: def.rows, movers: def.movers, zones: def.zones, hazards: def.hazards, rockets: def.rockets, gravity: def.gravity)
             tide = def.tide
         }
 
@@ -72,13 +108,19 @@ public struct Tied: LiveRules {
         public func at(_ c: Int, _ r: Int) -> UInt8 { level.at(c, r) }
     }
 
-    public static let allFloors: [Floor] = floorDefs.enumerated().map { Floor($0.offset, $0.element) }
+    public static let allFloors: [Floor] = placeDefs.enumerated().map { Floor($0.offset, $0.element) }
     public static var floorCount: Int { allFloors.count }
+    /// the tower from before 2.3, for climbing with a phone that hasn't updated (`levels` 1)
+    static let oldFloors: [Floor] = floorDefs.enumerated().map { Floor($0.offset, $0.element) }
+    public static func count(_ levels: Int) -> Int { levels < 2 ? oldFloors.count : allFloors.count }
     /// the floors' width, in tiles
     public static let cols = 12
 
     /// a floor, read from its rows
-    public static func floor(_ index: Int) -> Floor { allFloors[Swift.max(0, Swift.min(allFloors.count - 1, index))] }
+    public static func floor(_ index: Int, levels: Int = 2) -> Floor {
+        let all = levels < 2 ? oldFloors : allFloors
+        return all[Swift.max(0, Swift.min(all.count - 1, index))]
+    }
 
     /// whether the water rises on a floor (from floor 7)
     public static func floods(_ f: Floor) -> Bool { f.tide.speed > 0 }
@@ -156,6 +198,8 @@ public struct Tied: LiveRules {
     static func ints(_ v: Any?) -> [Int] { ((v as? [Any]) ?? []).compactMap { ($0 as? NSNumber)?.intValue } }
 
     public struct State: LiveValue, Equatable {
+        /// which floors these are: 2 the ten places, 1 the tower from before
+        public var levels = 2
         public var floor: Int
         /// the floor this climb started on
         public var from: Int
@@ -185,6 +229,7 @@ public struct Tied: LiveRules {
 
         public init?(_ d: Doc) {
             guard let floor = d.int("floor"), let phase = d.str("phase") else { return nil }
+            levels = d.int("levels") ?? 1
             self.floor = floor
             from = d.int("from") ?? floor
             tries = d.int("tries") ?? 0
@@ -210,7 +255,8 @@ public struct Tied: LiveRules {
             }
         }
 
-        init(floor: Int, plus: Bool, now: Double) {
+        init(floor: Int, plus: Bool, levels: Int, now: Double) {
+            self.levels = levels
             self.floor = floor
             from = floor
             tries = 0
@@ -231,18 +277,23 @@ public struct Tied: LiveRules {
         }
 
         public var doc: Doc {
-            ["floor": floor, "from": from, "tries": tries, "tryAt": tryAt, "clears": clears,
+            var d: Doc = ["floor": floor, "from": from, "tries": tries, "tryAt": tryAt, "clears": clears,
              "at": ["a": Tied.docOrNull(at[.a]), "b": Tied.docOrNull(at[.b])] as Doc,
              "phase": phase, "phaseAt": phaseAt, "plus": plus, "got": got, "stars": stars, "coins": coins, "coinCount": coinCount,
              "bumped": bumped, "stomped": stomped, "trail": trail.map(\.doc)]
+            if levels > 1 { d["levels"] = levels }
+            return d
         }
 
+        /// the floor you're on
+        public var here: Floor { Tied.floor(floor, levels: levels) }
+        public var count: Int { Tied.count(levels) }
         public var climbing: Bool { phase == "climb" }
         /// the highest floor this climb reached (1 for the first)
-        public var reached: Int { Swift.min(Tied.floorCount, floor + (phase == "climb" ? 0 : 1)) }
+        public var reached: Int { Swift.min(count, floor + (phase == "climb" ? 0 : 1)) }
         /// the line under the result: how high, and the stars
         public var line: String {
-            let where_ = phase == "top" ? "reached the top of the tower together" : "climbed to floor \(reached) together"
+            let where_ = phase == "top" ? levels < 2 ? "reached the top of the tower together" : "climbed all \(count) floors together" : "climbed to floor \(reached) together"
             return stars > 0 ? "\(where_), with \(stars) \(stars == 1 ? "star" : "stars")" : where_
         }
     }
@@ -331,13 +382,17 @@ public struct Tied: LiveRules {
     }
 
     public func initial(_ rng: @escaping Random, now: Double) -> State {
-        State(floor: Swift.max(0, Swift.min(Tied.floorCount - 1, from())), plus: plus, now: now)
+        initial(rng, now: now, levels: 2)
+    }
+
+    public func initial(_ rng: @escaping Random, now: Double, levels: Int) -> State {
+        State(floor: Swift.max(0, Swift.min(Tied.count(levels) - 1, from())), plus: plus, levels: levels, now: now)
     }
 
     func advance(_ s: State, now: Double) -> State {
         var n = s
         let next = s.floor + 1
-        if next >= Tied.floorCount {
+        if next >= s.count {
             n.phase = "top"
             n.phaseAt = now
             return n
@@ -390,14 +445,14 @@ public struct Tied: LiveRules {
             n.trail = []
             return n
         case .star(let i, let tries):
-            let L = Tied.floor(s.floor).level
+            let L = s.here.level
             guard s.phase == "climb", tries == s.tries, i >= 0, i < L.stars.count, L.stars[i].block < 0, !s.got.contains(i) else { return nil }
             var n = s
             n.got = (s.got + [i]).sorted()
             n.stars += 1
             return n
         case .coin(let i, let tries):
-            let L = Tied.floor(s.floor).level
+            let L = s.here.level
             guard s.phase == "climb", tries == s.tries, i >= 0, i < L.coins.count, L.coins[i].block < 0, !s.coins.contains(i) else { return nil }
             var n = s
             n.coins = (s.coins + [i]).sorted()
@@ -405,7 +460,7 @@ public struct Tied: LiveRules {
             return n
         case .bump(let key, let tries):
             guard s.phase == "climb", tries == s.tries, !s.bumped.contains(key) else { return nil }
-            let L = Tied.floor(s.floor).level
+            let L = s.here.level
             let star = L.stars.firstIndex { $0.block == key }
             let coin = L.coins.firstIndex { $0.block == key }
             if star == nil && coin == nil { return nil }
@@ -420,7 +475,7 @@ public struct Tied: LiveRules {
             }
             return n
         case .stomp(let i, let tries):
-            let L = Tied.floor(s.floor).level
+            let L = s.here.level
             guard s.phase == "climb", tries == s.tries, i >= 0, i < L.critters.count, !s.stomped.contains(i) else { return nil }
             var n = s
             n.stomped = (s.stomped + [i]).sorted()
@@ -430,11 +485,11 @@ public struct Tied: LiveRules {
 
     public func tick(_ s: State, now: Double) -> State? {
         if s.phase == "climb" {
-            let f = Tied.floor(s.floor)
+            let f = s.here
             guard let a = s.at[.a], let b = s.at[.b], a.tries == s.tries, b.tries == s.tries, Tied.inDoor(f, a), Tied.inDoor(f, b) else { return nil }
             var n = s
             n.clears += 1
-            n.phase = s.floor + 1 >= Tied.floorCount ? "top" : "clear"
+            n.phase = s.floor + 1 >= s.count ? "top" : "clear"
             n.phaseAt = now
             return n
         }

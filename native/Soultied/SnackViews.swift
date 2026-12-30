@@ -59,7 +59,7 @@ private struct SnackBoard: View {
                   playing: say(("\(H.name).", true)), now: now,
                   outcome: { r in outcome(r, s) },
                   coop: { side in note(side, s) },
-                  fullBleed: true) {
+                  fullBleed: true, hollow: s?.phase == "out") {
             GeometryReader { g in
                 let top = max(CallSize.screenTop, 44) + 52
                 let bottom = max(CallSize.screenBottom, 12) + 186

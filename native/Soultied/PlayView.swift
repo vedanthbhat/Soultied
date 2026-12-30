@@ -40,8 +40,13 @@ struct PlayView: View {
         }
         .scrollIndicators(.hidden)
         .background(RoomBackground())
-        .fullScreenCover(isPresented: $escaping) { EscapeScreen(place: place).coversTabs() }
-        .fullScreenCover(item: $open) { k in GameScreen(place: place, kind: k).coversTabs() }
+        .fullScreenCover(isPresented: $escaping) { EscapeScreen(place: place).gameCalls(place).coversTabs() }
+        .fullScreenCover(item: $open) { k in GameScreen(place: place, kind: k).gameCalls(place).coversTabs() }
+        // (off to join your person: whatever's open here makes way)
+        .onChange(of: GameCalls.shared.makeWay) { _, _ in
+            open = nil
+            escaping = false
+        }
         .floatingMenu(isPresented: $ranking) { RanksSheet(place: place) }
         // (the screenshots: the couples board, open; and on it together)
         .onAppear { if Launch.args.contains("-ranks") { ranking = true } }
@@ -60,30 +65,31 @@ struct PlayView: View {
 
 /// each game's colour on its tile
 enum GameColors {
-    static func of(_ k: GameKind) -> Color {
+    static func of(_ k: GameKind) -> Color { Color(hex: hex(k)) }
+    static func hex(_ k: GameKind) -> String {
         switch k {
-        case .fireflies: return Color(hex: "#3b4a6b")
-        case .boats: return Color(hex: "#3e6f8a")
-        case .noughts: return Color(hex: "#8f4b3a")
-        case .fence: return Color(hex: "#5d7a48")
-        case .lanterns: return Color(hex: "#2f5b55")
-        case .tug: return Color(hex: "#a8574b")
-        case .quickdraw: return Color(hex: "#4a3b5c")
-        case .rps: return Color(hex: "#7a6430")
-        case .doodle: return Color(hex: "#6b4f7a")
-        case .coasters: return Color(hex: "#5a4636")
-        case .kitchen: return Color(hex: "#9a5a3a")
-        case .ludo: return Color(hex: "#6e3d52")
-        case .chess: return Color(hex: "#4a3a2c")
-        case .carrom: return Color(hex: "#8a5a2c")
-        case .tied: return Color(hex: "#7a2f36")
-        case .trapswap: return Color(hex: "#b8467a")
-        case .trustfall: return Color(hex: "#3e4a2c")
-        case .movein: return Color(hex: "#a0584a")
-        case .snack: return Color(hex: "#2a2442")
-        case .halfway: return Color(hex: "#4a7a3a")
-        case .guesswho: return Color(hex: "#7a4a6a")
-        case .copyme: return Color(hex: "#b04a5a")
+        case .fireflies: return "#3b4a6b"
+        case .boats: return "#3e6f8a"
+        case .noughts: return "#8f4b3a"
+        case .fence: return "#5d7a48"
+        case .lanterns: return "#2f5b55"
+        case .tug: return "#a8574b"
+        case .quickdraw: return "#4a3b5c"
+        case .rps: return "#7a6430"
+        case .doodle: return "#6b4f7a"
+        case .coasters: return "#5a4636"
+        case .kitchen: return "#9a5a3a"
+        case .ludo: return "#6e3d52"
+        case .chess: return "#4a3a2c"
+        case .carrom: return "#8a5a2c"
+        case .tied: return "#7a2f36"
+        case .trapswap: return "#b8467a"
+        case .trustfall: return "#3e4a2c"
+        case .movein: return "#a0584a"
+        case .snack: return "#2a2442"
+        case .halfway: return "#4a7a3a"
+        case .guesswho: return "#7a4a6a"
+        case .copyme: return "#b04a5a"
         }
     }
     static let escape = Color(hex: "#2a1d18")
@@ -212,7 +218,7 @@ struct GameGrid: View {
             .padding(.top, first ? 0 : 4)
         LazyVGrid(columns: columns, spacing: 10) {
             ForEach(TURN_GAMES) { k in tile(k) }
-            GameTile(title: "Escape rooms", color: GameColors.escape, blurb: "Four rooms to get out of", kind: nil, place: place, tag: nil, action: escape)
+            GameTile(title: "Escape rooms", color: GameColors.escape, blurb: "Get each other out", kind: nil, place: place, tag: nil, action: escape)
         }
     }
 
@@ -234,7 +240,8 @@ struct GameGrid: View {
 
     private func tile(_ k: GameKind) -> some View {
         let line = Play.shelfLine(place.games[k], kind: k, me: place.mySeat, name: place.seatName, now: place.now.timeIntervalSince1970 * 1000)
-        let tag: String? = !ready || !line.hot ? nil : Play.isLiveInvite(k) || k == .doodle ? "JOIN" : "YOUR MOVE"
+        let here = place.theirGame == k
+        let tag: String? = here ? "\(place.theirName.uppercased())’S HERE" : !ready || !line.hot ? nil : Play.isLiveInvite(k) || k == .doodle ? "JOIN" : "YOUR MOVE"
         // (a game that's in Plus says so, when the place doesn't have it)
         let at = Double(GameKind.allCases.firstIndex(of: k) ?? 0)
         // (Doodle Guess needs someone to guess)

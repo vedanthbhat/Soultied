@@ -23,7 +23,7 @@ final class FirestoreBackend: Backend {
         switch v {
         case let s as Sentinel:
             switch s {
-            case .arrayUnion(let items): return FieldValue.arrayUnion(items.map(encode))
+            case .arrayUnion(let items): return FieldValue.arrayUnion(items.map { encode(Wire.pack($0)) })
             case .delete: return FieldValue.delete()
             }
         case let d as Doc: return d.mapValues(encode)
@@ -33,7 +33,10 @@ final class FirestoreBackend: Backend {
         }
     }
 
-    private func encodeDoc(_ d: Doc) -> [String: Any] { d.mapValues(encode) }
+    /// (through Wire: a list inside a list would close the app)
+    private func encodeDoc(_ d: Doc) -> [String: Any] { d.mapValues { encode(Wire.pack($0)) } }
+
+    private func decodeDoc(_ d: [String: Any]?) -> Doc? { d?.mapValues(Wire.open) }
 
     private func makeQuery(_ q: QuerySpec) -> Query {
         var x: Query = db.collection(q.collection)
@@ -57,7 +60,7 @@ final class FirestoreBackend: Backend {
                 print("[soultied] \(path): \(err.localizedDescription)")
                 return
             }
-            fn(snap?.exists == true ? snap?.data() : nil)
+            fn(snap?.exists == true ? self.decodeDoc(snap?.data()) : nil)
         })
     }
 
@@ -67,17 +70,17 @@ final class FirestoreBackend: Backend {
                 print("[soultied] \(q.collection): \(err.localizedDescription)")
                 return
             }
-            fn((snap?.documents ?? []).map { Row(id: $0.documentID, data: $0.data()) })
+            fn((snap?.documents ?? []).map { Row(id: $0.documentID, data: self.decodeDoc($0.data()) ?? [:]) })
         })
     }
 
     func get(_ path: String) async throws -> Doc? {
         let s = try await db.document(path).getDocument()
-        return s.exists ? s.data() : nil
+        return s.exists ? decodeDoc(s.data()) : nil
     }
 
     func query(_ q: QuerySpec) async throws -> [Row] {
-        try await makeQuery(q).getDocuments().documents.map { Row(id: $0.documentID, data: $0.data()) }
+        try await makeQuery(q).getDocuments().documents.map { Row(id: $0.documentID, data: decodeDoc($0.data()) ?? [:]) }
     }
 
     func set(_ path: String, _ data: Doc, merge: Bool) async throws {
@@ -152,7 +155,7 @@ final class FirestoreChannel: LiveChannel {
             let history = first
             first = false
             for ch in snap.documentChanges where ch.type == .added {
-                var d = ch.document.data()
+                var d = ch.document.data().mapValues(Wire.open)
                 if history, let skip, skip(d["ts"] as? Timestamp) { continue }
                 d["ts"] = nil
                 d["expireAt"] = nil
@@ -167,7 +170,7 @@ final class FirestoreChannel: LiveChannel {
     }
 
     private func write(_ e: Doc) {
-        var d = e.mapValues(encode)
+        var d = e.mapValues { encode(Wire.pack($0)) }
         d["ts"] = FieldValue.serverTimestamp()
         d["expireAt"] = Timestamp(date: Date().addingTimeInterval(Self.keep))
         col.addDocument(data: d) { err in

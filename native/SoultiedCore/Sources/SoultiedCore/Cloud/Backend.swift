@@ -195,3 +195,45 @@ public enum Values {
         return "\(prefix)-\(t)\(String((0..<6).map { _ in chars.randomElement()! }))"
     }
 }
+
+/**
+ * What Firestore will take. It has no lists inside lists, and rather than say no it closes the whole app
+ * (Midnight Snack's monsters did just that, on 28 December). So everything goes out through `pack`, which puts an
+ * inner list in a little box, and comes back through `open`, which takes it out again.
+ */
+public enum Wire {
+    static let box = "__list"
+
+    public static func pack(_ v: Any) -> Any { pack(v, inList: false) }
+
+    private static func pack(_ v: Any, inList: Bool) -> Any {
+        if let d = v as? Doc { return d.mapValues { pack($0, inList: false) } }
+        if let a = v as? [Any] {
+            let items = a.map { pack($0, inList: true) }
+            return inList ? [box: items] as Doc : items
+        }
+        return v
+    }
+
+    public static func open(_ v: Any) -> Any {
+        if let d = v as? Doc {
+            if d.count == 1, let a = d[box] as? [Any] { return a.map(open) }
+            return d.mapValues(open)
+        }
+        if let a = v as? [Any] { return a.map(open) }
+        return v
+    }
+
+    /// where there's a list inside a list, if anywhere (the tests ask every game)
+    public static func trouble(_ v: Any, at path: String = "") -> String? {
+        if let d = v as? Doc {
+            for (k, x) in d { if let t = trouble(x, at: path + "/" + k) { return t } }
+        } else if let a = v as? [Any] {
+            for (i, x) in a.enumerated() {
+                if x is [Any] { return path + "/\(i)" }
+                if let t = trouble(x, at: path + "/\(i)") { return t }
+            }
+        }
+        return nil
+    }
+}

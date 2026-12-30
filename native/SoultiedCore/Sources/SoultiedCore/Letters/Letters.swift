@@ -39,7 +39,7 @@ public struct LetterDay: Sendable, Equatable {
     /// a row from spaces/{id}/letters, and which of the three it belongs to
     public static func parse(_ d: Doc) -> (LetterKind, LetterDay)? {
         guard let key = d.str("dateKey") else { return nil }
-        let kind = LetterKind(rawValue: d.str("kind") ?? "daily") ?? .daily
+        let kind = d.str("deck") == "hot" ? .hot : LetterKind(rawValue: d.str("kind") ?? "daily") ?? .daily
         var by: [String: UserLetter] = [:]
         for (uid, v) in d.map("by") {
             if let m = v as? Doc { by[uid] = UserLetter(m) }
@@ -58,6 +58,7 @@ public struct LetterDay: Sendable, Equatable {
 public struct LettersState: Sendable, Equatable {
     public var daily: [String: LetterDay] = [:]
     public var afterDark: [String: LetterDay] = [:]
+    public var hot: [String: LetterDay] = [:]
     /// the 30 days, keyed j01 … j30
     public var journey: [String: LetterDay] = [:]
     /// the date the two of you started the 30 days
@@ -77,6 +78,7 @@ public struct LettersState: Sendable, Equatable {
             case .daily: return daily
             case .afterDark: return afterDark
             case .journey: return journey
+            case .hot: return hot
             }
         }
         set {
@@ -84,6 +86,7 @@ public struct LettersState: Sendable, Equatable {
             case .daily: daily = newValue
             case .afterDark: afterDark = newValue
             case .journey: journey = newValue
+            case .hot: hot = newValue
             }
         }
     }
@@ -101,6 +104,7 @@ public struct LettersState: Sendable, Equatable {
         daily = [:]
         afterDark = [:]
         journey = [:]
+        hot = [:]
         for r in rows {
             guard let (kind, day) = LetterDay.parse(r.data) else { continue }
             self[kind][day.dateKey] = day

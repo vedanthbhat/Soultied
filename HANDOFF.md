@@ -8,6 +8,23 @@ next. Everything older is in `docs/history-2026.md` (how each game, look and fea
 - Claude pushes only to `main`, through Google AI Studio (Code › + › Upload Zip file, then the GitHub button). It
   carries text files only.
 
+## 29 Dec 2026: 2.3, the big one (not pushed yet)
+Vedanth's list: joysticks; levels with a purpose; a pop-up when your person goes to play; Ludo that's ours; escape rooms you can play without a call; Guess Which stopping; Hot with Flirty; an ending worth sharing; the Midnight Snack crash. All done, all on the preview and in tests; **nobody's played it on an iPhone yet**.
+- **Closed the app in 2.1 and 2.2**: Midnight Snack saved a list inside a list, which Firestore throws on. Fixed there, and `Wire` (Backend.swift) now checks everything on its way out. This is why 2.3 shouldn't wait long.
+- **Games that stopped by themselves**: the greeting went by when we last *heard*, so the phone being greeted never greeted back. Now by when we last *said* anything; a game waits 60 s (`patienceMs`). Same fix on the website (`src/games/live/link.ts`, `useLiveGame.ts`).
+- **Tied, Trap Swap, Trust Fall**: ten places, six machines, ten rooms, each with one idea of its own. `Platform.swift` gained trains, wheels, wind, steam, bubbles, belts, hazards, rockets, gravity. Levels are written by `scripts/floors/tied.py > …/Games/TiedPlaces.swift` and `others.py`; `scripts/floors/stages.swift` (a little executable over SoultiedCore) draws them (`tower`, `trust`, `trap`) and climbs them (`solve`): **run the climber after changing any floor**. Everything moves by time since the try began, and that's negative in the countdown: use `.part`, never `truncatingRemainder`.
+- **Phones that haven't updated**: the live greeting carries `v` (`GameLink.levels` = 2). With an older app or the website you both get the old floors (TiedFloors, TrustLevels…): keep them.
+- **Joystick or arrows** (`GameTouch.swift`), picked on the start screen. The start button is pinned under the scroll view.
+- **Ludo's a town** (`LudoTown.swift`, `LudoTownArt.swift`; `town` in the state, absent = the old rules): trains, puddles, letters with dares, kiss or kick. It moves for you when there's only one thing to do.
+- **Escape rooms** (`Escape/Quest*.swift`, `QuestArt`, `QuestViews`): The Last Train (free) and Room 13, Twice (Plus). You walk, find, and send things across; saved in `meta/quest-*`, a bit whenever you like. Save only `news(since:)`, or one phone undoes the other. The first four rooms are underneath, and still want a call.
+- **The end of a game** (`VictoryViews`, `VictoryArt`, `Brag`): a podium, and a 1080 × 1920 picture for Instagram stories (`instagram-stories://`, link `soultied.app/ios/?ct=story`). Doodle Guess has one too.
+- **"Rohan's gone to play"** (`GameCall.swift`, `GameCalls.swift`): `meta/playing`, a card over anything, Join.
+- **After dark**: Hot is a second deck beside Flirty, not instead of it; sweet cards taken out of Hot, bolder ones in (never explicit). `deckHot.ts` is the website's too.
+- **What's new** (`WhatsNew.swift`): five pictures, once, after an update; not for a place less than a day old. **Every update from now on changes `version` and `pages`** (Vedanth).
+- Posters: Tied (the cat) and Ludo (the town) show the new games.
+- Launch flags: `-whatsNew`, `-podium win|lose|draw|team|winstory|teamstory|doodle`, `-escape -quest train|hotel`, `-questFlags a,b`, `-gameCall`.
+- Tested: 187 tests with the website's fixtures; the climber gets to every door; 300 Ludo games end; the website type-checks and builds. Not tested: a real iPhone, two real phones, Instagram's hand-over.
+
 ## 28 Dec 2026: the games made over (2.3; 2.2 is with Apple without them)
 Vedanth: some games were made long ago; make them more fun (design, levels, difficulty). What changed, and where:
 - **Full-screen scenes** (`Pixel/GameStages.swift`, screens in `Soultied/ArcadeViews.swift`): Tug of War, Quick Draw, Paper Scissors Stone, Copy Me. `LiveFrame`'s `encore` lets the ending play before who won comes up, at the bottom. Coasters has a table of its own (`Pixel/CoasterStage.swift`).
@@ -24,6 +41,7 @@ Vedanth: some games were made long ago; make them more fun (design, levels, diff
 - **The bottom of the screen**: ask `CallSize.screenBottom`, never `g.safeAreaInsets.bottom`, in a game filling the screen (inside `ignoresSafeArea` it's 0, so every pad sat on the home bar). And `.background(someColor)` touching the safe area runs down to the screen's edge on an iPhone: use `Rectangle().fill(…)`. `LOOK_EDGES=59,34` gives the preview an iPhone's margins; `LOOK_EDGES=20,0` with 375x667 is the small one.
 - Arms again (Vedanth: Coasters looked cut off, holding hands looked odd): in Coasters you sit up so the shoulders show, one hand on the coaster and one on the table's edge; holding hands is two straight arms and a `clasp`; the hug has one arm round and one hand coming from behind.
 - **New games: two a month** (Vedanth, 28 Dec), Plus first.
+- **No pushes for very small things** (Vedanth, 28 Dec): keep nitpicks in a list and send them with the next real update. Only something broken goes on its own.
 - Doodle Guess: while you draw, their latest guess is in their name tag (the list is off the bottom of most phones). The demo partner waits for ink.
 - **Android's pretend phone died as the Play tab opened**: a three-colour LinearGradient that ends before 1 (the fade over the big card) crashes its graphics driver, every time. Found by leaving out one kind of drawing at a time (`-skip90` lived, all the others died). `Look.kt` now lays washes of more than two colours as a strip (`ramp`). A real phone may never have minded, but this way nobody finds out.
 - The reels already made for these games are scrapped (Vedanth): new ones once this is out. See his recipe in the playbook: hook, build-up, payoff, several camera angles.

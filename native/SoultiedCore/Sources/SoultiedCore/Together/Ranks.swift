@@ -246,6 +246,10 @@ public struct BestsDoc: Equatable, Sendable {
     public var shifts: [Int: Int] = [:]
     /// the most stars you've had on each level of Meet Me Halfway (1 to 12)
     public var halfway: [Int: Int] = [:]
+    /// how many of Tied's ten floors you've climbed (and so how many keepsakes you've brought home)
+    public var tied = 0
+    /// how many of Trust Fall's ten rooms you've cleared
+    public var trust = 0
 
     public init(kitchen: Int = 0, doodle: Int = 0, week: Week = Week(), escape: [RoomId: Int] = [:]) {
         self.kitchen = kitchen
@@ -264,6 +268,8 @@ public struct BestsDoc: Equatable, Sendable {
         for (k, v) in r.map("halfway") {
             if let n = Int(k), (1...Halfway.levelCount).contains(n), let x = Values.num(v), x >= 1 { halfway[n] = min(3, Int(x)) }
         }
+        tied = Ranks.clamp(r["tied"], Tied.floorCount)
+        trust = Ranks.clamp(r["trust"], TrustFall.levelCount)
         for room in Ranks.escapeRooms {
             guard let v = esc[room.rawValue], !(v is String), let d = Values.num(v), d.isFinite,
                   d >= Ranks.escapeMinMs, d <= Ranks.escapeMaxMs else { continue }

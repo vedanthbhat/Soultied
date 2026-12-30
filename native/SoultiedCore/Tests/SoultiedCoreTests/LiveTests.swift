@@ -300,6 +300,61 @@ final class LiveSessionTests: XCTestCase {
         sb.close()
     }
 
+    /// Guess Which used to vanish 15 minutes in, and 37 seconds after either of you popped out to a call
+    func testALongThinkIsFine() async throws {
+        let (pa, pb, _, _) = await twoPhones()
+        final class Clock { var t: Double = Values.nowMs() }
+        let c = Clock(), now = { c.t }
+        let sa = LiveSession(kind: .guesswho, rules: GuessWhich(), place: pa, clock: now)
+        let sb = LiveSession(kind: .guesswho, rules: GuessWhich(), place: pb, clock: now)
+        sa.invite()
+        await settle()
+        sb.sync()
+        sb.join()
+        await settle()
+        for _ in 0..<3 {
+            sa.pulse()
+            sb.pulse()
+        }
+        c.t += 4000
+        sa.act(.pick(3))
+        sb.act(.pick(5))
+        XCTAssertEqual(sb.state?.phase, "ask")
+        // forty minutes of thinking, both still there
+        for i in 0..<2400 {
+            c.t += 1000
+            sa.pulse()
+            sb.pulse()
+            XCTAssertTrue(sa.partnerHere && sb.partnerHere, "both still there after \(i) seconds")
+            if !sa.partnerHere || !sb.partnerHere { break }
+        }
+        await settle()
+        sa.sync()
+        sb.sync()
+        XCTAssertEqual(sa.stage(), .play)
+        XCTAssertEqual(sb.stage(), .play)
+        XCTAssertEqual(sb.state?.secret[.b], 5)
+        // he's on a call for five minutes, with the app behind it
+        for _ in 0..<300 {
+            c.t += 1000
+            sa.pulse()
+        }
+        XCTAssertFalse(sa.partnerHere)
+        XCTAssertEqual(sa.stage(), .play, "it waits")
+        for _ in 0..<3 {
+            c.t += 1100
+            sb.pulse()
+            sa.pulse()
+        }
+        XCTAssertTrue(sa.partnerHere)
+        let who = try XCTUnwrap(sa.state?.turn)
+        (who == .a ? sa : sb).act(.ask("Glasses?"))
+        XCTAssertEqual(sb.state?.phase, "answer")
+        XCTAssertEqual(sa.state?.phase, "answer")
+        sa.close()
+        sb.close()
+    }
+
     func testTwoPhonesPlayQuickDrawAndOneWalksAway() async throws {
         let (pa, pb, now, wait) = await twoPhones()
         let sa = LiveSession(kind: .quickdraw, rules: QuickDraw(), place: pa, clock: now)
@@ -328,7 +383,7 @@ final class LiveSessionTests: XCTestCase {
         // Rohan's phone goes quiet: the game stops after a while
         sb.close()
         await settle()
-        for _ in 0..<40 {
+        for _ in 0..<80 {
             wait(1000)
             sa.pulse()
         }

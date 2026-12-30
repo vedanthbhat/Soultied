@@ -21,9 +21,9 @@ final class TiedTests: XCTestCase {
         let fx = try fixtures()
         XCTAssertEqual((fx.num("step") ?? 0), Tied.step, accuracy: 1e-15)
         let floors = fx["floors"] as! [Doc]
-        XCTAssertEqual(floors.count, Tied.floorCount)
+        XCTAssertEqual(floors.count, Tied.count(1))
         for (i, w) in floors.enumerated() {
-            let f = Tied.floor(i)
+            let f = Tied.floor(i, levels: 1)
             XCTAssertEqual(Tied.floorDefs[i].rows, w["rows"] as? [String], "floor \(i + 1) rows")
             XCTAssertEqual(f.name, w.str("name"))
             let sp = w.map("spawn")
@@ -66,7 +66,7 @@ final class TiedTests: XCTestCase {
         let tides = fx["tides"] as! [[Any]]
         for (i, row) in tides.enumerated() {
             for (t, want) in zip([0, 2, 4.5, 9, 30], row) {
-                XCTAssertEqual(Tied.tideAt(Tied.floor(i), t), (want as! NSNumber).doubleValue, accuracy: 1e-9, "floor \(i + 1) water at \(t)")
+                XCTAssertEqual(Tied.tideAt(Tied.floor(i, levels: 1), t), (want as! NSNumber).doubleValue, accuracy: 1e-9, "floor \(i + 1) water at \(t)")
             }
         }
         let touched: [Int: Double] = [41: 0, 57: 0.3, 100: 1]
@@ -77,7 +77,7 @@ final class TiedTests: XCTestCase {
         let walks = fx["critters"] as! [[[Doc]]]
         for (i, floor) in walks.enumerated() {
             for (k, samples) in floor.enumerated() {
-                let critter = Tied.floor(i).level.critters[k]
+                let critter = Tied.floor(i, levels: 1).level.critters[k]
                 for (t, want) in zip([0, 1.3, 2.7, 5, 11.1, 40.25], samples) {
                     let p = Platform.critterAt(critter, t)
                     XCTAssertEqual(p.x, want.num("x")!, accuracy: 1e-9, "floor \(i + 1) critter \(k) at \(t)")
@@ -101,7 +101,7 @@ final class TiedTests: XCTestCase {
         XCTAssertGreaterThan(runs.count, 40)
         var compared = 0
         for (n, run) in runs.enumerated() {
-            let f = Tied.floor(run.int("floor")!)
+            let f = Tied.floor(run.int("floor")!, levels: 1)
             let seat = Side(rawValue: run.str("seat")!)!
             let base: Tied.Other? = (run["other"] as? Doc).map { Tied.Other(x: $0.num("x")!, y: $0.num("y")!, g: $0.bool("g")) }
             let otherVx = run.num("otherVx") ?? 0
@@ -158,7 +158,7 @@ final class TiedTests: XCTestCase {
             let o = g.map("opts")
             let rules = Tied(plus: o.bool("plus"), from: o.int("from") ?? 0, demo: o.bool("demo"))
             let ops = g["ops"] as! [Doc]
-            var s = rules.initial({ 0.5 }, now: ops[0].num("t")!)
+            var s = rules.initial({ 0.5 }, now: ops[0].num("t")!, levels: 1)
             XCTAssertEqual(json(s.doc), json(ops[0]["s"]!), "game \(n) init")
             for (i, op) in ops.enumerated().dropFirst() {
                 let t = op.num("t")!

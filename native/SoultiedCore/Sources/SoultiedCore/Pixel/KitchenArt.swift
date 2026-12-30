@@ -107,6 +107,7 @@ public enum KitchenArt {
     }
 
     static func ellipse(_ b: PixelBuffer, _ cx: Int, _ cy: Int, _ rx: Double, _ ry: Double, _ c: RGB, _ alpha: Double = 255) {
+        if rx <= 0 || ry <= 0 { return }
         for y in Int(-ry)...Int(ry) {
             let w = Int((rx * (1 - Double(y * y) / (ry * ry)).squareRoot()).rounded())
             if w > 0 { b.rect(cx - w, cy + y, w * 2, 1, c, alpha) }

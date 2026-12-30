@@ -191,6 +191,8 @@ struct GameFrame<Board: View, Actions: View>: View {
     /// when you won, while you were watching (a little confetti)
     @State private var cheer: Date? = nil
     @State private var chat = false
+    /// who won, up on the podium: when it's just finished, or when you open it and they finished it while you were out
+    @State private var podium = false
     @Environment(\.displayScale) private var displayScale
     /// on FaceTime its window takes the top corner, so the room makes way for it (CallWatch.swift)
     @Environment(\.callSlot) private var call
@@ -200,6 +202,11 @@ struct GameFrame<Board: View, Actions: View>: View {
             if match == nil { poster } else { table }
         }
         .background(GameBackdrop())
+        .overlay { if podium, let m = match, m.status == .over { finish(m).transition(.opacity) } }
+        .onAppear {
+            guard let m = match, m.status == .over, !Self.seen(m), Values.nowMs() - m.updatedAt < 3 * 86_400_000 else { return }
+            show(m, after: 0.5)
+        }
         .sheet(isPresented: $chat) {
             ChatView(place: place).presentationDragIndicator(.visible).presentationBackground(Color.paper)
         }
@@ -214,6 +221,7 @@ struct GameFrame<Board: View, Actions: View>: View {
                     Haptics.soft()
                     Chiptune.shared.game(m.winner == "draw" ? .draw : .lose)
                 }
+                show(m, after: 1.5)
             } else if m.updatedBy != place.mySeat {
                 Haptics.soft()
                 Chiptune.shared.game(.theirMove)
@@ -221,6 +229,25 @@ struct GameFrame<Board: View, Actions: View>: View {
                 Chiptune.shared.game(.move)
             }
         }
+    }
+
+    private static func seen(_ m: Match) -> Bool { UserDefaults.standard.string(forKey: "podium.\(m.kind.rawValue)") == m.id }
+
+    /// (once you've had a look at the winning move)
+    private func show(_ m: Match, after: Double) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + after) {
+            guard match?.id == m.id, match?.status == .over else { return }
+            UserDefaults.standard.set(m.id, forKey: "podium.\(m.kind.rawValue)")
+            withAnimation(.easeOut(duration: 0.2)) { podium = true }
+        }
+    }
+
+    private func finish(_ m: Match) -> some View {
+        let me = place.mySeat, a = m.wins[me] ?? 0, b = m.wins[me.other] ?? 0
+        let last = m.last.isEmpty ? "" : (m.updatedBy == me ? "You " : "\(place.theirName) ") + m.last + "."
+        return VictoryView(v: Victory(place: place, kind: kind, winner: m.winner, together: false, line: m.last, seed: m.id),
+                           words: Text(last + (a + b > 1 ? "\nThat’s \(a) to you, \(b) to \(place.theirName)." : "")),
+                           canShare: true, look: { withAnimation(.easeOut(duration: 0.2)) { podium = false } }, leave: { dismiss() }) { actions() }
     }
 
     /// before your first game of it: its poster, how it goes, and the button where your thumb is (as the live games have)
@@ -268,6 +295,7 @@ struct GameFrame<Board: View, Actions: View>: View {
                             .animation(nil, value: match?.seq)
                         // (playing again, or hiding your boats: over the board, where you'll see it)
                         if match?.status != .playing { HStack(spacing: 12) { actions() } }
+                        if match?.status == .over { Button("Back to the podium") { withAnimation(.easeOut(duration: 0.2)) { podium = true } }.buttonStyle(.px(.paper, wide: true)) }
                         board()
                             .overlay { if let c = cheer { Confetti().id(c).allowsHitTesting(false) } }
                         if match?.status == .playing { HStack(spacing: 12) { actions() } }
@@ -365,6 +393,14 @@ struct GameScreen: View {
             // a little tune of its own, while it's open
             .onAppear { GameMusic.shared.start(kind) }
             .onDisappear { GameMusic.shared.stop() }
+            // your person's told where you've gone (GameCalls.swift), and again every so often while you're here
+            .task {
+                while !Task.isCancelled {
+                    place.sitDown(kind)
+                    try? await Task.sleep(nanoseconds: UInt64(PlaceModel.seatEvery * 1e6))
+                }
+            }
+            .onDisappear { place.sitDown(nil) }
     }
 
     @ViewBuilder

@@ -115,6 +115,8 @@ targets:
         NSAppleMusicUsageDescription: So the two of you can play your song together, each from your own Apple Music.
         # Meta's SDK (FacebookSDK.swift): the Soultied app in Meta for Developers (app id 1742338013897166).
         # The client token is the app's public token, meant to ship inside the app.
+        # (so "Put it on my story" can see whether Instagram's here: VictoryViews.swift)
+        LSApplicationQueriesSchemes: [instagram-stories]
         FacebookAppID: "1742338013897166"
         FacebookClientToken: $(FACEBOOK_CLIENT_TOKEN)
         FacebookDisplayName: Soultied

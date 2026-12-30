@@ -64,6 +64,15 @@ enum Launch {
     }
     /// -invite   in the demo room, invite the pretend partner to the live game that's open (for screenshots)
     static var invite: Bool { args.contains("-invite") }
+    /// the card that says your person's gone to play something (GameCalls.swift)
+    static var gameCall: Bool { args.contains("-gameCall") }
+    /// -quest train|hotel, and -questFlags coat,locker: one of the new escape rooms, part way through
+    static var quest: QuestId? { value("-quest").flatMap(QuestId.init) }
+    static var questFlags: String? { value("-questFlags") }
+    /// -whatsNew: the card after an update
+    static var whatsNew: Bool { args.contains("-whatsNew") }
+    /// -podium win|lose|draw|team   the end of a game (VictoryViews.swift), over the demo room
+    static var podium: String? { value("-podium") }
     private static func value(_ flag: String) -> String? {
         guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
         return args[i + 1]

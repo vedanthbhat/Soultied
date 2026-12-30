@@ -5,7 +5,11 @@ import Foundation
  * runner's physics, ledges that move or crumble, ? blocks to bump, critters to stomp, coins and stars.
  *
  * Everything that moves on its own (the sliding ledges, the critters) goes by the time since the try began, so both
- * screens see it in the same place without saying so. Nothing here uses sin or cos.
+ * screens see it in the same place without saying so. Nothing the website shares uses sin or cos.
+ *
+ * Since 2.3 (Vedanth, 29 Dec: the floors were all one staircase) a level can also have wind, steam and moving floors
+ * (`Zone`), things that swoop, fall and swipe across it (`Hazard`), rockets that go off when you're both aboard
+ * (`Rocket`), weak gravity, and ledges that go round like a big wheel or by like a train (`MoverKind`).
  */
 
 public enum Platform {
@@ -78,7 +82,14 @@ public enum Platform {
     public static let startA = UInt8(ascii: "A")
     public static let startB = UInt8(ascii: "B")
     public static let door = UInt8(ascii: "D")
+    /// a rocket's deck: stand on it together and it goes off
+    public static let deck = UInt8(ascii: "N")
     public static let air = UInt8(ascii: ".")
+    /// Trap Swap's traps that aren't part of the course (they work on whoever steps on them): a boxing glove, a
+    /// puddle of jam, and a mirror
+    public static let glove = UInt8(ascii: "1")
+    public static let jam = UInt8(ascii: "2")
+    public static let mirror = UInt8(ascii: "3")
 
     /// whether a tile is solid all round
     public static func solid(_ t: UInt8) -> Bool { t == ground || t == bricks || t == coinBlock || t == starBlock || t == pipe }
@@ -90,6 +101,10 @@ public enum Platform {
     /* ---------- a level ---------- */
 
     /// a ledge that moves: `w` tiles wide, from column c, row r, out by dx, dy tiles and back every `period` seconds
+    /// how a ledge moves: out and back; by, off one side and in again at the other (dx: which way, 1 or -1); round a
+    /// circle dx tiles across from its middle; or once, up and away, after `phase` seconds
+    public enum MoverKind: Sendable { case slide, train, wheel, once }
+
     public struct MoverDef: Sendable {
         public let c: Int
         public let r: Int
@@ -99,6 +114,11 @@ public enum Platform {
         public let period: Double
         /// how far through its trip it starts (0 to 1)
         public let phase: Double
+        public var kind: MoverKind = .slide
+        public init(_ kind: MoverKind, c: Int, r: Int, w: Int, dx: Double = 0, dy: Double = 0, period: Double, phase: Double = 0) {
+            self.init(c: c, r: r, w: w, dx: dx, dy: dy, period: period, phase: phase)
+            self.kind = kind
+        }
         public init(c: Int, r: Int, w: Int, dx: Double, dy: Double, period: Double, phase: Double) {
             self.c = c
             self.r = r
@@ -120,7 +140,70 @@ public enum Platform {
         public let dy: Double
         public let period: Double
         public let phase: Double
+        public var kind: MoverKind = .slide
+        /// how far a train goes before it comes round again
+        public var span: Double = 0
     }
+
+    /// Air (or a floor) with a will of its own, in tiles. `push`: carried sideways this fast (units a second), on your
+    /// feet or not. `lift`: held up at this speed, in the air. It's on for `on` seconds out of every `period`
+    public struct Zone: Sendable {
+        public enum Kind: Sendable { case wind, steam, bubbles, belt }
+        public let kind: Kind
+        public let c: Int, r: Int, w: Int, h: Int
+        public let push: Double, lift: Double
+        public let on: Double, period: Double, phase: Double
+        public init(_ kind: Kind, c: Int, r: Int, w: Int, h: Int, push: Double = 0, lift: Double = 0, on: Double = 1, period: Double = 1, phase: Double = 0) {
+            self.kind = kind; self.c = c; self.r = r; self.w = w; self.h = h; self.push = push; self.lift = lift; self.on = on; self.period = period; self.phase = phase
+        }
+        /// how strongly it's going, 0 to 1: it comes on over a fifth of a second, with a breath beforehand as a warning
+        public func power(_ t: Double) -> Double {
+            if on >= period { return 1 }
+            let u = (t + phase) / period, k = (u - u.rounded(.down)) * period
+            return k < on ? Swift.max(0, Swift.min(1, k / 0.2, (on - k) / 0.2)) : 0
+        }
+        /// it's about to come on
+        public func soon(_ t: Double) -> Bool { on < period && power(t) == 0 && power(t + 0.7) > 0 }
+        func holds(_ x: Double, _ y: Double) -> Bool { x >= Double(c) * tile && x < Double(c + w) * tile && y >= Double(r) * tile && y < Double(r + h) * tile }
+    }
+
+    /// Something that comes through and hurts, `w` by `h` units: from (x0, y0) to (x1, y1) in `takes` seconds (and
+    /// back, if it's `back`), once every `period`. It gives fair warning for `warn` seconds first, where it'll be
+    public struct Hazard: Sendable {
+        public enum Kind: Sendable { case paw, meteor, pot, bird, bolt, dart }
+        public let kind: Kind
+        public let x0: Double, y0: Double, x1: Double, y1: Double
+        public let w: Double, h: Double
+        public let takes: Double, warn: Double, period: Double, phase: Double
+        public let back: Bool
+        public init(_ kind: Kind, from: (Double, Double), to: (Double, Double), w: Double, h: Double, takes: Double, warn: Double, period: Double, phase: Double = 0, back: Bool = false) {
+            self.kind = kind
+            x0 = from.0 * tile; y0 = from.1 * tile; x1 = to.0 * tile; y1 = to.1 * tile
+            self.w = w; self.h = h; self.takes = takes; self.warn = warn; self.period = period; self.phase = phase; self.back = back
+        }
+        /// where it is (nil: not about), and how far through its warning (0 to 1, nil: not warning)
+        public func at(_ t: Double) -> (x: Double, y: Double)? {
+            let u = (t + phase) / period, k = (u - u.rounded(.down)) * period - warn
+            guard k >= 0, k < takes else { return nil }
+            var q = k / takes
+            if back { q = q < 0.5 ? 2 * q : 2 - 2 * q; q = q * q * (3 - 2 * q) }
+            return (x0 + (x1 - x0) * q, y0 + (y1 - y0) * q)
+        }
+        public func warning(_ t: Double) -> Double? {
+            let u = (t + phase) / period, k = (u - u.rounded(.down)) * period
+            return k < warn ? k / warn : nil
+        }
+    }
+
+    /// a rocket under a stretch of deck: with both of you on it the fuse burns, then you both go up like this
+    public struct Rocket: Sendable {
+        public let c: Int, r: Int, w: Int
+        public let vx: Double, vy: Double
+        /// this long before the thread and the wind count again
+        public let fly: Double
+        public init(c: Int, r: Int, w: Int, vx: Double, vy: Double, fly: Double) { self.c = c; self.r = r; self.w = w; self.vx = vx; self.vy = vy; self.fly = fly }
+    }
+    public static let fuse: Double = 0.7
 
     /// a critter walks to and fro along its ledge, from x0 to x1 (its left edge), its top at y
     public struct Critter: Sendable {
@@ -156,8 +239,17 @@ public enum Platform {
         public let coins: [Item]
         public let critters: [Critter]
         public let movers: [Mover]
+        public let zones: [Zone]
+        public let hazards: [Hazard]
+        public let rockets: [Rocket]
+        /// how hard it pulls: 1 at home, less on the moon
+        public let gravity: Double
 
-        public init(name: String, line: String, rows: [String], movers defs: [MoverDef]) {
+        public init(name: String, line: String, rows: [String], movers defs: [MoverDef], zones: [Zone] = [], hazards: [Hazard] = [], rockets: [Rocket] = [], gravity: Double = 1) {
+            self.zones = zones
+            self.hazards = hazards
+            self.rockets = rockets
+            self.gravity = gravity
             let tiles = rows.map { Array($0.utf8) }
             let cols = tiles.first?.count ?? 0
             func raw(_ c: Int, _ r: Int) -> UInt8 {
@@ -217,7 +309,8 @@ public enum Platform {
             self.coins = coins
             self.critters = critters
             self.movers = defs.map {
-                Mover(x: Double($0.c) * tile, y: Double($0.r) * tile, w: Double($0.w) * tile, dx: $0.dx * tile, dy: $0.dy * tile, period: $0.period, phase: $0.phase)
+                Mover(x: Double($0.c) * tile, y: Double($0.r) * tile, w: Double($0.w) * tile, dx: $0.dx * tile, dy: $0.dy * tile, period: $0.period, phase: $0.phase,
+                      kind: $0.kind, span: Double(cols + $0.w + 2) * tile)
             }
         }
 
@@ -242,6 +335,18 @@ public enum Platform {
 
     /// where a moving ledge's left end and top are, t seconds into the try
     public static func moverAt(_ m: Mover, _ t: Double) -> (x: Double, y: Double) {
+        switch m.kind {
+        case .slide: break
+        case .train:
+            let u = (t / m.period + m.phase), k = u - u.rounded(.down)
+            return (m.dx > 0 ? -m.w - tile + m.span * k : m.span - m.w - tile - m.span * k, m.y)
+        case .wheel:
+            let a = (t / m.period + m.phase) * 2 * .pi
+            return (m.x + abs(m.dx) * cos(a), m.y + abs(m.dx) * sin(a) * (m.dx < 0 ? -1 : 1))
+        case .once:
+            let k = Swift.max(0, Swift.min(1, (t - m.phase) / m.period))
+            return (m.x + m.dx * k, m.y + m.dy * k)
+        }
         let o = moverOut(m, t)
         return (m.x + m.dx * o, m.y + m.dy * o)
     }
@@ -282,6 +387,9 @@ public enum Platform {
         public var on: Int
         /// standing on the other one's head: where they were, to move with them
         public var rx: Double
+        /// the rocket's fuse, burning under you, and how much longer you're flying on it (seconds)
+        public var fuse: Double = 0
+        public var fly: Double = 0
 
         public init(x: Double, y: Double, vx: Double = 0, vy: Double = 0, g: Bool = true, f: Double = 1, coy: Double = 0, buf: Double = 0, reel: Double = 0, on: Int = -1, rx: Double = 0) {
             self.x = x
@@ -365,7 +473,7 @@ public enum Platform {
 
     /// whether you can land on a tile from above
     static func landable(_ t: UInt8, _ key: Int, _ env: Env) -> Bool {
-        t == ledge || t == spring || t == invisible || ((t == crumble || t == dropAway) && !env.gone.contains(key))
+        t == ledge || t == spring || t == invisible || t == deck || ((t == crumble || t == dropAway) && !env.gone.contains(key))
     }
 
     static func cell(_ v: Double) -> Int { Int((v / tile).rounded(.down)) }
@@ -467,6 +575,15 @@ public enum Platform {
         public var reeled: Bool
         public var landed: Bool
         public var sprang: Bool
+        /// the rocket's just gone off
+        public var launched = false
+    }
+
+    /// which rocket's deck someone's standing on, or nil
+    public static func deckUnder(_ L: Level, _ o: Other) -> Int? {
+        guard o.g else { return nil }
+        let mid = o.x + cw / 2, feet = o.y + ch
+        return L.rockets.firstIndex { mid >= Double($0.c) * tile && mid < Double($0.c + $0.w) * tile && abs(feet - Double($0.r) * tile) < 1.5 }
     }
 
     static func toward(_ v: Double, _ target: Double, _ by: Double) -> Double {
@@ -488,7 +605,9 @@ public enum Platform {
         let wasGround = c.g
         // a gate shutting on you doesn't trap you
         let gateOpen = open || inGate(L, c.x, c.y, over)
-        let rope = other != nil ? rules.rope : 0
+        let rope = other != nil && c.fly <= 0 ? rules.rope : 0
+        var launched = false
+        if c.fly > 0 { c.fly = Swift.max(0, c.fly - dt) }
 
         // riding a moving ledge, or someone's head: it carries you
         var rideX = 0.0
@@ -515,6 +634,7 @@ public enum Platform {
         // running
         if input.dir != 0 { c.f = input.dir > 0 ? 1 : -1 }
         if input.dir == 0 && c.g { c.vx = toward(c.vx, 0, stop * dt) }
+        else if c.fly > 0 { c.vx = toward(c.vx, Double(input.dir) * run, 120 * dt) }
         else { c.vx = toward(c.vx, Double(input.dir) * run, (c.g ? accel : airAccel) * dt) }
 
         // jumping, or climbing the thread you're hanging from
@@ -536,7 +656,27 @@ public enum Platform {
         }
         let t: Strand? = other.flatMap { o in rope > 0 ? thread(c.x, c.y, o, len: rope - c.reel) : nil }
 
-        c.vy = Swift.min(maxFall, c.vy + gravity * dt)
+        c.vy = Swift.min(maxFall * (L.gravity < 1 ? L.gravity : 1), c.vy + gravity * L.gravity * dt)
+
+        // the wind, the steam and the moving floors
+        var blown = 0.0
+        for z in L.zones where c.fly <= 0 && z.holds(c.x + cw / 2, c.y + ch / 2) {
+            let p = z.power(env.t)
+            if p <= 0 { continue }
+            if z.kind != .belt || c.g { blown += z.push * p * dt }
+            if z.lift > 0 { c.vy = toward(c.vy, -z.lift, 2600 * p * dt); if c.vy < 0 { c.g = false; c.on = -1 } }
+        }
+
+        // the rocket: with both of you on its deck the fuse burns (and once it's lit it goes)
+        if !L.rockets.isEmpty {
+            if let i = deckUnder(L, Other(x: c.x, y: c.y, g: c.g)) {
+                if c.fuse > 0.15 || (other.flatMap { deckUnder(L, $0) } == i) { c.fuse += dt } else { c.fuse = 0 }
+                if c.fuse >= fuse {
+                    let k = L.rockets[i]
+                    c.fuse = 0; c.fly = k.fly; c.vx = k.vx; c.vy = -k.vy; c.g = false; c.on = -1; c.coy = 0; launched = true
+                }
+            } else { c.fuse = 0 }
+        }
 
         // the thread
         var px = 0.0, py = 0.0
@@ -564,7 +704,7 @@ public enum Platform {
         }
 
         // sideways
-        let dx = c.vx * dt + px + rideX
+        let dx = c.vx * dt + px + rideX + blown
         if dx != 0 {
             let nx = c.x + dx
             let r0 = cell(c.y), r1 = cell(c.y + ch - eps)
@@ -714,6 +854,11 @@ public enum Platform {
             }
         }
         if !hurt {
+            for z in L.hazards {
+                if let p = z.at(env.t), c.x + cw - 1 > p.x, c.x + 1 < p.x + z.w, c.y + ch - 1 > p.y, c.y + 1 < p.y + z.h { hurt = true; break }
+            }
+        }
+        if !hurt {
             for (i, k) in L.critters.enumerated() where i != stomp && !env.stomped.contains(i) {
                 let p = critterAt(k, env.t)
                 if across(c.x, p.x, kw) && c.y + ch > p.y + 2 && c.y < p.y + kh - 1 {
@@ -725,6 +870,6 @@ public enum Platform {
         let mx = c.x + cw / 2, my = c.y + ch / 2
         let door_ = mx >= L.door.x0 && mx < L.door.x1 && my >= L.door.y0 && my < L.door.y1
         return StepOut(c: c, hurt: hurt, under: under, door: door_, star: itemAt(L.stars, c.x, c.y), coin: itemAt(L.coins, c.x, c.y),
-                       bump: bump, stomp: stomp, head: head, stand: stand, jumped: jumped, reeled: reeled, landed: landed, sprang: sprang)
+                       bump: bump, stomp: stomp, head: head, stand: stand, jumped: jumped, reeled: reeled, landed: landed, sprang: sprang, launched: launched)
     }
 }

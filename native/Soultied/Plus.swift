@@ -207,10 +207,10 @@ struct PlusReason: Identifiable {
 
     static let plain = PlusReason(title: "Soultied Plus", line: "Everything in Soultied, for both of you. One of you having it covers you both.")
     static func game(_ name: String) -> PlusReason {
-        PlusReason(title: "\(name) is in Soultied Plus", line: "\(PlusRules.freeGames.count) games are free. Plus opens all \(GameKind.allCases.count) and all four escape rooms, for both of you.")
+        PlusReason(title: "\(name) is in Soultied Plus", line: "\(PlusRules.freeGames.count) games are free. Plus opens all \(GameKind.allCases.count) and every escape room, for both of you.")
     }
     static func room(_ name: String) -> PlusReason {
-        PlusReason(title: "\(name) is in Soultied Plus", line: "The attic is free. Plus opens all four rooms behind the dark door, and every game.")
+        PlusReason(title: "\(name) is in Soultied Plus", line: "The Last Train and the attic are free. Plus opens every room behind the dark door, and every game.")
     }
     static let nights = PlusReason(
         title: "Your free movie nights are used up",
@@ -287,9 +287,9 @@ private struct PlusFeature: Identifiable {
             PlusFeature(id: "nights", glyph: Icons.tv, title: "Every movie night", line: "Netflix and Prime Video together, as often as you like.", tint: "#c4dcef"),
             PlusFeature(id: "cams", glyph: Icons.camera, title: "See and hear each other", line: "Cameras, voice and karaoke night, on the website and the extension.", tint: "#ddd0ef"),
             PlusFeature(id: "games", glyph: Icons.play, title: "All \(GameKind.allCases.count) games", line: "Coasters, Kitchen Rush, Paper Boats and the rest.", tint: "#cfe3b8"),
-            PlusFeature(id: "rooms", glyph: Icons.door, title: "All \(RoomId.allCases.count) escape rooms", line: "Every room behind the dark door, to solve together.", tint: "#f6e39a"),
+            PlusFeature(id: "rooms", glyph: Icons.door, title: "All \(RoomId.allCases.count + QuestId.allCases.count) escape rooms", line: "Every room behind the dark door, to solve together.", tint: "#f6e39a"),
             PlusFeature(id: "song", glyph: Icons.record, title: "Our song", line: "Any song from Apple Music on your record player, for both of you.", tint: "#e8d0c2"),
-            PlusFeature(id: "hot", glyph: Icons.flame, title: "Bolder After dark", line: "The spicier questions, once you’ve both said you’re in.", tint: "#f4c2bd"),
+            PlusFeature(id: "hot", glyph: Icons.flame, title: "The Hot deck", line: "Three spicy cards a night on top of the flirty ones, once you’ve both picked Hot.", tint: "#f4c2bd"),
             PlusFeature(id: "stitches", glyph: Icons.spool, title: "More to decorate with", line: "\(PlusRules.bonusStitches) stitches a month, the thread you buy decor with.", tint: "#eadbbd"),
         ]
     }
@@ -553,7 +553,7 @@ struct PlusSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             perk(Icons.tv, "Movie night, every night", "Netflix and Prime Video together, as often as you like")
             perk(Icons.camera, "See and hear each other", "Cameras and voice while you watch and play")
-            perk(Icons.play, "All \(GameKind.allCases.count) games and \(RoomId.allCases.count) escape rooms",
+            perk(Icons.play, "All \(GameKind.allCases.count) games and \(RoomId.allCases.count + QuestId.allCases.count) escape rooms",
                  "Free has \(PlusRules.freeGames.count) games and \(PlusRules.freeRooms.count) room\(PlusRules.freeRooms.count == 1 ? "" : "s")")
             perk(Icons.record, "Your song, on the record player", "Any song from Apple Music, playing for both of you", new: true)
             perk(Icons.flame, "Bolder After dark questions", "And \(PlusRules.bonusStitches) stitches a month to decorate your room")
@@ -628,7 +628,7 @@ struct PlusSheet: View {
             compareRow("Letters, YouTube, decor", "✓", "✓")
             compareRow("Netflix and Prime nights", "\(PlusRules.freeNights) a month", "Every night")
             compareRow("Games", "\(PlusRules.freeGames.count)", "All \(GameKind.allCases.count)")
-            compareRow("Escape rooms", "\(PlusRules.freeRooms.count)", "All \(RoomId.allCases.count)")
+            compareRow("Escape rooms", "\(PlusRules.freeRooms.count + PlusRules.freeQuests.count)", "All \(RoomId.allCases.count + QuestId.allCases.count)")
             compareRow("Cameras and voice", "–", "✓")
             compareRow("Our song (Apple Music)", "–", "✓")
             compareRow("Bolder After dark cards", "–", "✓")

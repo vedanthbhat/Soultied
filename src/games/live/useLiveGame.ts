@@ -22,7 +22,7 @@ import { COUNTDOWN_MS, type LiveDef, type LiveLobby, type LiveResult, liveCancel
 export type { LiveDef } from './lobby';
 export { COUNTDOWN_MS } from './lobby';
 /** if the other person's screen goes quiet for this long mid-game, the game stops */
-const ABANDON_MS = 25_000;
+const ABANDON_MS = 60_000;
 
 interface Snap<S> {
   k: 's';

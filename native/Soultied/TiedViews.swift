@@ -33,24 +33,31 @@ struct TiedGameView: View {
 }
 
 /// how high the two of you have got: the last climb's floor, or (if it was cut short) this phone's best
+@Observable
 final class TiedStart {
     let place: PlaceModel
     init(place: PlaceModel) { self.place = place }
 
-    private var key: String { "soultied_tied_best_\(place.sid)" }
+    // (the ten places are new in 2.3: how high you got in the old tower doesn't count towards them)
+    private var key: String { "soultied_tied_places_\(place.sid)" }
+    /// a floor you've picked to start on, from the shelf (1 to 10)
+    var picked: Int?
 
-    var best: Int {
-        let last = place.games[.tied].flatMap { $0.status == .over ? Play.liveResult($0)?.score?[place.mySeat] : nil } ?? 0
-        return Swift.max(last, UserDefaults.standard.integer(forKey: key))
-    }
+    var best: Int { Swift.max(place.bests.tied, UserDefaults.standard.integer(forKey: key)) }
 
     func reached(_ n: Int) {
+        picked = nil
         if n > UserDefaults.standard.integer(forKey: key) { UserDefaults.standard.set(n, forKey: key) }
+        place.noteTied(n)
     }
+
+    /// whether you can start on a floor: you've been that high (and it's a free one, or you've Plus)
+    func isOpen(_ n: Int) -> Bool { n <= best + 1 && (n <= Tied.freeFloors || place.allOf(.tied)) }
 
     /// the floor to start on (-tiedFloor 3 starts on the third, for the screenshots)
     func floor() -> Int {
         if let n = Launch.tiedFloor { return Swift.max(0, n - 1) }
+        if let p = picked, isOpen(p) { return p - 1 }
         return Tied.nextFrom(best, plus: place.allOf(.tied))
     }
 }
@@ -104,6 +111,12 @@ private final class TiedMemory {
     var hurtAt: Double = -100_000
     /// (and whether it was the water)
     var splashed = false
+    var ouch = "Ouch! Back to the start of the floor."
+    /// what's been heard coming: each of the floor's hazards and gusts, once each time
+    var heard = Set<Int>()
+    var fizz: Double = 0
+    /// how far the lights are up, where they've gone out
+    var lit: Double = 0
     var cam: Double = .nan
     /// your person as drawn (sliding to where they last said)
     var shown: (x: Double, y: Double)?
@@ -168,14 +181,14 @@ private struct TiedBoard: View {
     var body: some View {
         let s = session.state
         let partner = place.theirName
-        let f = Tied.floor(s?.floor ?? start.floor())
+        let f = s?.here ?? Tied.floor(start.floor())
         LiveFrame(place: place, session: session, title: "Tied",
-                  points: ["Hold ◀︎ ▶︎ to run, and tap the big button to jump.", "You’re tied by a red thread: if one of you slips, the other holds on.",
-                           f.index == 0 ? "Reach the door together. From floor 7, the water rises." : "Carrying on from floor \(f.index + 1) of \(Tied.floorCount): \(f.name)\(Tied.floods(f) ? ", with the water rising" : "")."],
+                  points: ["Run with your left thumb, jump with your right.", "You’re tied by a red thread: if one of you slips, the other holds on.",
+                           "Ten floors, and something to bring home from every one."],
                   playing: playing(s, f, partner), now: now,
                   outcome: { r in outcome(r, s) },
                   coop: { side in note(side, s, f) },
-                  fullBleed: true, heat: memory.heat) {
+                  fullBleed: true, setup: AnyView(VStack(spacing: 10) { KeepsakeShelf(start: start); RunPicker() }), heat: memory.heat) {
             GeometryReader { g in
                 let top = Swift.max(CallSize.screenTop, 44)
                 let bottom = Swift.max(CallSize.screenBottom, 12)
@@ -208,7 +221,7 @@ private struct TiedBoard: View {
     private func hint(_ s: Tied.State?, _ f: Tied.Floor, _ partner: String) -> String? {
         let mem = memory
         guard let s, s.phase == "climb" else { return nil }
-        if now - mem.hurtAt < 1500 { return mem.splashed ? "Splash! Back to the start of the floor." : "Ouch! Back to the start of the floor." }
+        if now - mem.hurtAt < 1500 { return mem.splashed ? "Splash! Back to the start of the floor." : mem.ouch }
         let gap = Tied.tideAt(f, mem.simT) - (mem.me.y + Tied.ch)
         if mem.rising && gap < 40 { return "The water’s right behind you! Climb!" }
         if let them = s.at[me.other], them.tries == s.tries {
@@ -217,10 +230,11 @@ private struct TiedBoard: View {
             let theirs = Tied.Climber(x: them.x, y: them.y, vx: them.vx, vy: them.vy, g: them.g, f: them.f)
             if Platform.hanging(theirs, mine, rope: Tied.rope) { return "Hold on! \(partner)’s hanging from the thread. Walk away from the edge." }
             if Tied.inDoor(f, them) && !mem.inDoor { return "\(partner)’s at the door. Come on up!" }
-            if !f.level.plates.isEmpty && !Platform.gatesOpen(f.level, mine, them.other) && mem.simT < 25 {
+            if !f.level.plates.isEmpty && f.dark == false && session.hostTime(now) - s.tryAt > 6000 && !Platform.gatesOpen(f.level, mine, them.other) && mem.simT < 25 {
                 return "Stand on a gold plate to open the gate."
             }
         }
+        if Platform.deckUnder(f.level, Tied.Other(x: mem.me.x, y: mem.me.y, g: mem.me.g)) != nil, mem.me.fuse <= 0 { return "Get \(partner) onto the rocket with you!" }
         // the floor's own line for the first few seconds, then quiet
         if session.hostTime(now) - s.tryAt < 5000 { return f.line }
         return nil
@@ -231,7 +245,7 @@ private struct TiedBoard: View {
             return say(("Well climbed!", true), (" You \(r.line). Floors \(Tied.freeFloors + 1) to \(Tied.floorCount) come with Soultied Plus.", false))
         }
         let more = place.plusOpen ? "" : PlusRules.moreLine(.tied).map { " " + $0 } ?? ""
-        if s?.phase == "top" { return say(("The top of the tower!", true), (" You \(r.line).\(more)", false)) }
+        if s?.phase == "top" { return say((s.map { $0.levels < 2 } ?? false ? "The top of the tower!" : "All ten keepsakes!", true), (" You \(r.line).\(more)", false)) }
         return say(("Rest stop.", true), (" You \(r.line). Next time you’ll carry on from there.\(more)", false))
     }
 
@@ -306,12 +320,19 @@ private struct TiedBoard: View {
         let found = s.got.count
         return VStack(spacing: 10) {
             Text("Floor \(s.floor + 1) done!").font(.px(24, 700)).foregroundStyle(Color.inkSoft)
+            if s.here.keepsake != .none {
+                VStack(spacing: 6) {
+                    KeepsakeView(keepsake: s.here.keepsake, scale: 5)
+                    Text("You’re bringing home \(s.here.keepsake.name).").font(.px(15, 600)).foregroundStyle(Color.inkSoft).multilineTextAlignment(.center)
+                }
+                .padding(.vertical, 4)
+            }
             HStack(spacing: 10) {
                 if found > 0 {
                     HStack(spacing: 3) {
                         ForEach(0..<found, id: \.self) { _ in GlyphView(glyph: Self.starGlyph, scale: 1.6) }
                     }
-                    Text("\(found) of \(Tied.floor(s.floor).level.stars.count)").font(.px(15, 700)).foregroundStyle(Color(hex: "#b8892f"))
+                    Text("\(found) of \(s.here.level.stars.count)").font(.px(15, 700)).foregroundStyle(Color(hex: "#b8892f"))
                 }
                 if s.coinCount > 0 {
                     GlyphView(glyph: Self.coinGlyph, scale: 2)
@@ -346,7 +367,7 @@ private struct TiedBoard: View {
 
     private func controls(live: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 14) {
-            RunPads(dim: !live) { memory.dir = $0 }
+            RunControl(dim: !live) { memory.dir = $0 }
             Spacer(minLength: 8)
             GamePad(glyph: GamePad.up, label: "Jump", size: 88, dim: !live) { down in if down { memory.jump = true } }
                 .padding(.bottom, 10)
@@ -361,7 +382,7 @@ private struct TiedBoard: View {
         mem.at = t
         guard let s = session.state else { return }
         Probe.climber(x: mem.me.x, y: mem.me.y, dir: mem.dir, live: session.stage(now: t) == .play && s.phase == "climb", floor: s.floor)
-        let f = Tied.floor(s.floor)
+        let f = s.here
         let L = f.level
         let ck = t / 1000
         // seconds into this try, by the host's clock (the water and the moving ledges go by it)
@@ -460,7 +481,7 @@ private struct TiedBoard: View {
             let open = Platform.gatesOpen(L, Tied.Other(x: mem.me.x, y: mem.me.y, g: mem.me.g), other)
             let env = Tied.env(f, mem.simT, gone: Platform.crumbled(mem.touched, mem.simT), stomped: stomped.union(mem.sentStomps))
             // (-reel: the first floor climbs itself, step for step, for the clips GitHub records)
-            let reel = TiedReel.run(f.index, me)
+            let reel = s.levels < 2 ? TiedReel.run(f.index, me) : nil
             let input = reel.map { TiedReel.input($0, Int((mem.simT / Tied.step).rounded()) - 1) } ?? Tied.Input(dir: mem.dir, jump: mem.jump)
             let o = Tied.stepClimber(f, mem.me, input, reel == nil ? other : nil, open: open, env: env)
             mem.jump = false
@@ -483,6 +504,7 @@ private struct TiedBoard: View {
                     Chiptune.shared.game(.splash)
                 } else {
                     mem.pop(.puff, x: o.c.x + Tied.cw / 2, y: o.c.y + Tied.ch / 2, at: ck)
+                    mem.ouch = ouch(L, mem.simT)
                     Chiptune.shared.game(.ouch)
                 }
                 mem.me = Tied.spawn(f, me)
@@ -492,6 +514,7 @@ private struct TiedBoard: View {
             }
         }
         if mem.acc > Tied.step * 4 { mem.acc = 0 }
+        weather(L, mem.simT)
         mem.heat = mem.rising ? max(0, min(1, 1.3 - (Tied.tideAt(f, mem.simT) - (mem.me.y + Tied.ch)) / 90)) : 0
         // the water close behind you: a low warning
         if mem.rising && Tied.tideAt(f, mem.simT) - (mem.me.y + Tied.ch) < 28 && t - mem.warnAt > 560 {
@@ -623,6 +646,31 @@ private struct TiedBoard: View {
         }
     }
 
+    /// what got you
+    private func ouch(_ L: Platform.Level, _ t: Double) -> String {
+        guard let z = L.hazards.first(where: { $0.at(t) != nil }) else { return "Ouch! Back to the start of the floor." }
+        switch z.kind {
+        case .paw: return "Batted off the shelf! Back to the start."
+        case .meteor: return "Bonked by a rock! Back to the start."
+        case .bolt: return "Zapped! Watch for the light. Back to the start."
+        case .pot, .bird, .dart: return "Ouch! Back to the start of the floor."
+        }
+    }
+
+    /// the gusts, the steam, and whatever's about to swoop in: you hear them coming, when they're near
+    private func weather(_ L: Platform.Level, _ t: Double) {
+        let mem = memory
+        func near(_ y: Double) -> Bool { abs(y - mem.me.y) < 90 }
+        for (i, z) in L.hazards.enumerated() where near(z.y1) {
+            if z.warning(t) != nil { if mem.heard.insert(i * 2).inserted { Chiptune.shared.game(.warn) } } else { mem.heard.remove(i * 2) }
+            if z.at(t) != nil { if mem.heard.insert(i * 2 + 1).inserted { Chiptune.shared.game(.whoosh) } } else { mem.heard.remove(i * 2 + 1) }
+        }
+        for (i, z) in L.zones.enumerated() where z.on < z.period && near(Double(z.r + z.h / 2) * Tied.tile) {
+            if z.power(t) > 0 { if mem.heard.insert(1000 + i).inserted { Chiptune.shared.game(.gust) } } else { mem.heard.remove(1000 + i) }
+        }
+        if mem.me.fuse > 0, t - mem.fizz > 0.09 || t < mem.fizz { mem.fizz = t; Chiptune.shared.game(.crackle) }
+    }
+
     /// what a step sounds like (and the little puffs that go with it)
     private func sounds(_ o: Tied.StepOut, _ other: Tied.Other?, before: Tied.Climber, L: Platform.Level, ck: Double) {
         let mem = memory
@@ -637,6 +685,12 @@ private struct TiedBoard: View {
             mem.reelN = 0
             if o.head { Chiptune.shared.game(.boop) } else { mem.pop(.dust, x: o.c.x + Tied.cw / 2, y: o.c.y + Tied.ch, at: ck) }
         }
+        if o.launched {
+            Chiptune.shared.game(.rocket)
+            Haptics.success()
+            for i in 0..<5 { mem.pop(.puff, x: o.c.x + Double(i * 6) - 9, y: o.c.y + Tied.ch, at: ck + Double(i) * 0.03) }
+        }
+        if o.c.fly > 0, Int(o.c.fly / Tied.step) % 9 == 0 { mem.pop(.sparkle, x: o.c.x + Tied.cw / 2, y: o.c.y + Tied.ch + 3, at: ck) }
         if o.sprang {
             Chiptune.shared.game(.boing)
             Haptics.tap()
@@ -715,7 +769,7 @@ private struct TiedBoard: View {
         let maxTop = Swift.max(0, Double(f.height) * Tied.tile - viewU + padUnits)
         let target = Swift.max(0, Swift.min(maxTop, want))
         if mem.cam.isNaN { mem.cam = target } else { mem.cam += (target - mem.cam) * 0.12 }
-        var fr = PlatformArt.Frame(level: L, theme: PlatformArt.theme(f.index), top: mem.cam, height: viewH, t: t, clock: ck)
+        var fr = PlatformArt.Frame(level: L, theme: PlatformArt.theme(f), top: mem.cam, height: viewH, t: t, clock: ck)
         fr.touched = mem.touched
         if let s {
             for k in s.bumped { fr.bumped[k] = mem.bumpAt[k] ?? -1 }
@@ -744,6 +798,12 @@ private struct TiedBoard: View {
         }
         fr.water = Tied.floods(f) ? tide : nil
         fr.rope = Tied.rope
+        fr.fuse = Swift.min(1, my.fuse / Platform.fuse)
+        fr.keepsake = clearing ? .none : f.keepsake
+        if f.dark {
+            mem.lit += ((open ? 1 : 0) - mem.lit) * 0.12
+            fr.lit = clearing ? 1 : mem.lit
+        }
         // the two of you (gone through the door once it shuts); you blink after a fall
         let inside = clearing && now - mem.clearAt > 700
         let myLook = place.seatLook(me) ?? (me == .a ? Wardrobe.defaultA : Wardrobe.defaultB)
@@ -904,5 +964,65 @@ struct DPad: View {
         case 2: return CGSize(width: -arm, height: 0)
         default: return CGSize(width: 0, height: -arm)
         }
+    }
+}
+
+/* ---------- the keepsakes ---------- */
+
+/// something you've brought home from a floor (a shape in the dark, until you have)
+struct KeepsakeView: View {
+    let keepsake: Tied.Keepsake
+    var scale: CGFloat = 2.4
+    var have = true
+
+    var body: some View {
+        let k = PlatformArt.keepsake(keepsake)
+        GlyphView(glyph: Glyph(rows: k.rows, pal: have ? k.pal : k.pal.mapValues { _ in RGB("#cdbfa8") }), scale: scale)
+            .accessibilityLabel(have ? keepsake.name : "Not found yet")
+    }
+}
+
+/// what you've brought back so far, on Tied's start screen; tap one to climb that floor again
+private struct KeepsakeShelf: View {
+    let start: TiedStart
+
+    var body: some View {
+        let on = start.floor() + 1, best = start.best
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Floor \(on): \(Tied.floor(on - 1).name)").font(.px(16, 700)).foregroundStyle(Color.inkSoft).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer()
+                Text(best == 0 ? "10 keepsakes to find" : "\(Swift.min(best, 10)) of 10 brought home").font(.px(13, 700)).foregroundStyle(Color.muted)
+            }
+            ScrollViewReader { scroller in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(1...Tied.floorCount, id: \.self) { n in
+                            let open = start.isOpen(n)
+                            Button {
+                                Haptics.select()
+                                start.picked = n
+                            } label: {
+                                ZStack(alignment: .topLeading) {
+                                    KeepsakeView(keepsake: Tied.floor(n - 1).keepsake, scale: 3, have: n <= best).frame(width: 52, height: 50)
+                                    Text("\(n)").font(.px(11, 700)).foregroundStyle(Color.muted).padding(3)
+                                }
+                                .background(n == on ? Color(hex: "#fff1dc") : open ? Color.paperHi : Color.paper2)
+                                .overlay(Rectangle().strokeBorder(n == on ? Color.terracotta : Color.ink.opacity(open ? 0.8 : 0.3), lineWidth: n == on ? 3 : 2))
+                            }
+                            .buttonStyle(.press)
+                            .disabled(!open)
+                            .id(n)
+                            .accessibilityLabel("Floor \(n), \(Tied.floor(n - 1).name). \(open ? "" : "Locked")")
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .onAppear { scroller.scrollTo(on, anchor: .center) }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .pxBox()
     }
 }

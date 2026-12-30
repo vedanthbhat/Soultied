@@ -130,10 +130,15 @@ public protocol LiveRules {
     var continuous: Bool { get }
     /// for continuous games: whenever this changes, the state is also sent the careful way
     func phase(_ s: S) -> String
+    /// how long the game waits for someone whose screen's gone quiet (they've switched to a call, say) before it stops
+    var patienceMs: Double { get }
+    /// a new game, on levels both phones have (GameLink.levels)
+    func initial(_ rng: @escaping Random, now: Double, levels: Int) -> S
 }
 
 public extension LiveRules {
     func initial(_ rng: @escaping Random, now: Double, rule: String?) -> S { initial(rng, now: now) }
+    func initial(_ rng: @escaping Random, now: Double, levels: Int) -> S { initial(rng, now: now) }
     func tick(_ s: S, now: Double) -> S? { nil }
     var hasTick: Bool { true }
     func bot(_ s: S, _ seat: Side, now: Double) -> A? { nil }
@@ -141,6 +146,7 @@ public extension LiveRules {
     var tickMs: Double { 100 }
     var continuous: Bool { false }
     func phase(_ s: S) -> String { "" }
+    var patienceMs: Double { 60_000 }
 }
 
 /// Math.random, unless a test wants the same numbers every time
@@ -206,6 +212,8 @@ public final class GameLink {
     private var partnerSid: String?
     private var lastHeard: Double = 0
     private var lastBeat: Double = 0
+    /// when we last sent anything at all
+    private var lastSaid: Double = 0
     private var outN = 0
     private var seenRel = Set<Int>()
     private var seenOrder: [Int] = []
@@ -240,17 +248,24 @@ public final class GameLink {
         if now - lastBeat < 1000 { return }
         lastBeat = now
         let quiet = now - lastHeard
-        if quiet > (chan.isLocal ? 1500 : 3500) { hello() }
+        // by when we last said anything, not by when we last heard: it went by that once, so whichever phone was being
+        // greeted never greeted back, and a quiet game (someone thinking) looked like a phone that had gone
+        if now - lastSaid > (chan.isLocal ? 1500 : 3500) { hello() }
         if partnerHere && quiet > Self.goneMs {
             partnerHere = false
             onChange()
         }
     }
 
-    private func hello() { wire(["t": "hi", "seat": seat.rawValue]) }
+    /// (with which levels this app has: a phone that hasn't updated says nothing, and gets the ones it knows)
+    private func hello() { wire(["t": "hi", "seat": seat.rawValue, "v": Self.levels]) }
+    public static let levels = 2
+    /// the levels their phone has
+    public private(set) var partnerLevels = 1
 
     private func wire(_ e: Doc) {
         guard !closed else { return }
+        lastSaid = clock()
         var out = e
         out["by"] = me
         out["at"] = clock()
@@ -270,6 +285,7 @@ public final class GameLink {
     private func onWire(_ e: Doc) {
         guard !closed, e.str("mid") == mid, let by = e.str("by"), by != me, let t = e.str("t"), let from = e.str("sid") else { return }
         if t == "hi" {
+            partnerLevels = e.int("v") ?? 1
             heard()
             if from != partnerSid {
                 // someone new (or them after opening the game again): tell them we're here
@@ -395,8 +411,9 @@ public final class LiveSession<R: LiveRules> {
     @ObservationIgnored private var goneSince: Double = 0
     @ObservationIgnored private var closed = false
 
-    /// if the other person's screen goes quiet for this long mid-game, the game stops
-    static var abandonMs: Double { 25000 }
+    /// a game that's on is marked as still going this often, so it's never mistaken for one that was forgotten
+    static var aliveMs: Double { 4 * 60_000 }
+    @ObservationIgnored private var lastAlive: Double = 0
 
     public init(kind: GameKind, rules: R, place: PlaceModel, clock: @escaping () -> Double = Values.nowMs, channel: (() -> LiveChannel?)? = nil) {
         self.kind = kind
@@ -425,6 +442,8 @@ public final class LiveSession<R: LiveRules> {
     /// the match that's on (an old invitation nobody answered doesn't count)
     public var match: Match? {
         guard let m = raw else { return nil }
+        // (a game you're in the middle of can't be an old one: they used to vanish 15 minutes after they started)
+        if state != nil, m.id == mid, m.status == .playing { return m }
         return Play.stale(m, now: clock()) ? nil : m
     }
     public var host: Bool { match.map { demo || $0.startedBy == mySeat } ?? false }
@@ -532,7 +551,7 @@ public final class LiveSession<R: LiveRules> {
 
         // start the game once you're both here
         if let m, playing, host, ready, demo || linkPartnerHere, eng?.mid != m.id {
-            let s = rules.initial(seeded(m.state.int("seed") ?? 0), now: now)
+            let s = rules.initial(seeded(m.state.int("seed") ?? 0), now: now, levels: demo ? GameLink.levels : min(GameLink.levels, link?.partnerLevels ?? GameLink.levels))
             eng = Engine(mid: m.id, g: "\(m.id):\(String(Int.random(in: 0..<60_000_000), radix: 36))", v: 1, s: s, startAt: now + Play.countdownMs, end: nil, phase: rules.phase(s))
             share(careful: true)
         }
@@ -543,13 +562,19 @@ public final class LiveSession<R: LiveRules> {
             link?.send(["k": "need"])
         }
 
+        // still going: say so now and then
+        if host, !demo, playing, linkPartnerHere, let m, state != nil, now - max(m.updatedAt, lastAlive) >= Self.aliveMs {
+            lastAlive = now
+            place?.saveGame(m)
+        }
+
         // the host stops a game the other person walked away from
         if host, !demo, playing {
             if linkPartnerHere {
                 goneSince = 0
             } else {
                 if goneSince == 0 { goneSince = now }
-                if now - goneSince >= Self.abandonMs, let e = eng, e.end == nil, let m, let c = Play.liveCancel(m) {
+                if now - goneSince >= rules.patienceMs, let e = eng, e.end == nil, let m, let c = Play.liveCancel(m) {
                     goneSince = 0
                     place?.saveGame(c)
                 }

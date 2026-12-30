@@ -222,13 +222,14 @@ public struct Snack: LiveRules {
             self.still = still
         }
         init?(_ v: Any?) {
-            guard let a = v as? [Any], a.count >= 4, let x = (a[0] as? NSNumber)?.doubleValue, let y = (a[1] as? NSNumber)?.doubleValue else { return nil }
+            guard let e = v as? Doc, let x = e.num("x"), let y = e.num("y") else { return nil }
             self.x = x
             self.y = y
-            d = (a[2] as? NSNumber)?.intValue ?? 0
-            still = ((a[3] as? NSNumber)?.intValue ?? 0) == 1
+            d = e.int("d") ?? 0
+            still = e.bool("s")
         }
-        var doc: [Any] { [(x * 100).rounded() / 100, (y * 100).rounded() / 100, d, still ? 1 : 0] }
+        /// (never a list: `chasers` is one already, and Firestore closes the app over a list inside a list)
+        var doc: Doc { ["x": (x * 100).rounded() / 100, "y": (y * 100).rounded() / 100, "d": d, "s": still] }
     }
 
     public struct State: LiveValue, Equatable {

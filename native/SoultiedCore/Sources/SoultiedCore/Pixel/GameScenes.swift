@@ -16,7 +16,7 @@ enum GameScenes {
     static let mint = RGB("#7fe0c0"), mintLight = RGB("#eafff6"), mintDark = RGB("#2f8f78")
     static let white = RGB("#ffffff"), black = RGB("#000000"), cream = RGB("#fbf3e2")
 
-    static let kinds: [GameKind] = [.fireflies, .boats, .doodle, .noughts, .fence, .lanterns, .tug, .quickdraw, .rps, .coasters, .ludo, .chess, .carrom, .movein, .snack, .halfway, .guesswho, .copyme]
+    static let kinds: [GameKind] = [.fireflies, .boats, .doodle, .noughts, .fence, .lanterns, .tug, .quickdraw, .rps, .coasters, .chess, .carrom, .movein, .snack, .halfway, .guesswho, .copyme]
 
     struct Two { let me: AvatarConfig; let them: AvatarConfig }
 
@@ -33,7 +33,6 @@ enum GameScenes {
         case .quickdraw: return scene("quickdraw", p, quickdrawStill) { quickdraw($0, p, clock) }
         case .rps: return scene("rps", p, rpsStill) { rps($0, p, clock) }
         case .coasters: return scene("coasters", p, coastersStill) { coasters($0, p, clock) }
-        case .ludo: return scene("ludo", p, ludoStill) { ludo($0, p, clock) }
         case .chess: return scene("chess", p, chessStill) { chess($0, p, clock) }
         case .carrom: return scene("carrom", p, carromStill) { carrom($0, p, clock) }
         case .movein: return scene("movein", p, moveinStill) { movein($0, p, clock) }

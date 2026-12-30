@@ -37,8 +37,12 @@ final class PaintEverywhereTests: XCTestCase {
     /// Tied: every floor, with its thread and its water
     func testTied() {
         for f in Tied.allFloors {
-            sweep(f.level, PlatformArt.theme(f.index), step: 23) { fr, i in
+            sweep(f.level, PlatformArt.theme(f), step: 23) { fr, i in
                 fr.rope = 26
+                fr.t = Double(i) * 0.37 - 3   // (from the countdown on)
+                fr.lit = f.dark ? 0.2 : nil
+                fr.fuse = Double(i % 3) / 2
+                fr.keepsake = f.keepsake
                 fr.water = fr.top + Double(fr.height) / Double(PlatformArt.S) * (Double(i % 9) / 6 - 0.2)
                 fr.door = Double(i % 4) / 3
             }
