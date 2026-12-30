@@ -1,0 +1,400 @@
+Test Case '-[SoultiedCoreTests.HotTests testBothInOneNight]' started.
+Test Case '-[SoultiedCoreTests.HotTests testBothInOneNight]' passed (1.827 seconds).
+Test Case '-[SoultiedCoreTests.HotTests testTheDeck]' started.
+Test Case '-[SoultiedCoreTests.HotTests testTheDeck]' passed (0.002 seconds).
+Test Suite 'HotTests' passed at 2026-12-30 09:31:26.895.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 1.830 (1.830) seconds
+Test Suite 'InviteKitTests' started at 2026-12-30 09:31:26.895.
+Test Case '-[SoultiedCoreTests.InviteKitTests testCodeFromALink]' started.
+Test Case '-[SoultiedCoreTests.InviteKitTests testCodeFromALink]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.InviteKitTests testLinkAndMessages]' started.
+Test Case '-[SoultiedCoreTests.InviteKitTests testLinkAndMessages]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.InviteKitTests testStatusLine]' started.
+Test Case '-[SoultiedCoreTests.InviteKitTests testStatusLine]' passed (0.000 seconds).
+Test Suite 'InviteKitTests' passed at 2026-12-30 09:31:26.899.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.002 (0.003) seconds
+Test Suite 'LettersTests' started at 2026-12-30 09:31:26.899.
+Test Case '-[SoultiedCoreTests.LettersTests testAloudAndTalk]' started.
+Test Case '-[SoultiedCoreTests.LettersTests testAloudAndTalk]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.LettersTests testCardsFor]' started.
+Test Case '-[SoultiedCoreTests.LettersTests testCardsFor]' passed (0.398 seconds).
+Test Case '-[SoultiedCoreTests.LettersTests testDailyIsAllTaps]' started.
+Test Case '-[SoultiedCoreTests.LettersTests testDailyIsAllTaps]' passed (0.009 seconds).
+Test Case '-[SoultiedCoreTests.LettersTests testDays]' started.
+Test Case '-[SoultiedCoreTests.LettersTests testDays]' passed (0.011 seconds).
+Test Case '-[SoultiedCoreTests.LettersTests testDecks]' started.
+Test Case '-[SoultiedCoreTests.LettersTests testDecks]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.LettersTests testHashAndRng]' started.
+Test Case '-[SoultiedCoreTests.LettersTests testHashAndRng]' passed (0.000 seconds).
+Test Case '-[SoultiedCoreTests.LettersTests testSameAndChapters]' started.
+Test Case '-[SoultiedCoreTests.LettersTests testSameAndChapters]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.LettersTests testScoresAndJourney]' started.
+Test Case '-[SoultiedCoreTests.LettersTests testScoresAndJourney]' passed (0.053 seconds).
+Test Case '-[SoultiedCoreTests.LettersTests testStreaks]' started.
+Test Case '-[SoultiedCoreTests.LettersTests testStreaks]' passed (0.096 seconds).
+Test Suite 'LettersTests' passed at 2026-12-30 09:31:27.473.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.571 (0.574) seconds
+Test Suite 'LiveRulesTests' started at 2026-12-30 09:31:27.473.
+Test Case '-[SoultiedCoreTests.LiveRulesTests testInvitationAndResult]' started.
+Test Case '-[SoultiedCoreTests.LiveRulesTests testInvitationAndResult]' passed (0.002 seconds).
+Test Case '-[SoultiedCoreTests.LiveRulesTests testKitchenBurnsAndMisses]' started.
+Test Case '-[SoultiedCoreTests.LiveRulesTests testKitchenBurnsAndMisses]' passed (0.000 seconds).
+Test Case '-[SoultiedCoreTests.LiveRulesTests testKitchenFire]' started.
+Test Case '-[SoultiedCoreTests.LiveRulesTests testKitchenFire]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.LiveRulesTests testKitchenShifts]' started.
+Test Case '-[SoultiedCoreTests.LiveRulesTests testKitchenShifts]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.LiveRulesTests testRulesBits]' started.
+Test Case '-[SoultiedCoreTests.LiveRulesTests testRulesBits]' passed (0.000 seconds).
+Test Case '-[SoultiedCoreTests.LiveRulesTests testRulesMatchTheWebsite]' started.
+Test Case '-[SoultiedCoreTests.LiveRulesTests testRulesMatchTheWebsite]' passed (0.939 seconds).
+Test Suite 'LiveRulesTests' passed at 2026-12-30 09:31:28.417.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.943 (0.944) seconds
+Test Suite 'LiveSessionTests' started at 2026-12-30 09:31:28.417.
+Test Case '-[SoultiedCoreTests.LiveSessionTests testALongThinkIsFine]' started.
+Test Case '-[SoultiedCoreTests.LiveSessionTests testALongThinkIsFine]' passed (2.426 seconds).
+Test Case '-[SoultiedCoreTests.LiveSessionTests testDemoPartnerPlaysPaperScissorsStone]' started.
+Test Case '-[SoultiedCoreTests.LiveSessionTests testDemoPartnerPlaysPaperScissorsStone]' passed (1.674 seconds).
+Test Case '-[SoultiedCoreTests.LiveSessionTests testTwoPhonesPlayQuickDrawAndOneWalksAway]' started.
+Test Case '-[SoultiedCoreTests.LiveSessionTests testTwoPhonesPlayQuickDrawAndOneWalksAway]' passed (1.682 seconds).
+Test Case '-[SoultiedCoreTests.LiveSessionTests testTwoPhonesPlayTugOfWar]' started.
+Test Case '-[SoultiedCoreTests.LiveSessionTests testTwoPhonesPlayTugOfWar]' passed (2.046 seconds).
+Test Suite 'LiveSessionTests' passed at 2026-12-30 09:31:36.246.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 7.828 (7.829) seconds
+Test Suite 'LudoTownTests' started at 2026-12-30 09:31:36.246.
+Test Case '-[SoultiedCoreTests.LudoTownTests testAKissAndAKick]' started.
+Test Case '-[SoultiedCoreTests.LudoTownTests testAKissAndAKick]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.LudoTownTests testItGoesByItself]' started.
+Test Case '-[SoultiedCoreTests.LudoTownTests testItGoesByItself]' passed (0.000 seconds).
+Test Case '-[SoultiedCoreTests.LudoTownTests testTheStopsAreFair]' started.
+Test Case '-[SoultiedCoreTests.LudoTownTests testTheStopsAreFair]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.LudoTownTests testTheyEnd]' started.
+Test Case '-[SoultiedCoreTests.LudoTownTests testTheyEnd]' passed (4.077 seconds).
+Test Suite 'LudoTownTests' passed at 2026-12-30 09:31:40.327.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 4.080 (4.081) seconds
+Test Suite 'ModelTests' started at 2026-12-30 09:31:40.327.
+Test Case '-[SoultiedCoreTests.ModelTests testDoodleSizes]' started.
+Test Case '-[SoultiedCoreTests.ModelTests testDoodleSizes]' passed (0.234 seconds).
+Test Case '-[SoultiedCoreTests.ModelTests testPhotoArt]' started.
+Test Case '-[SoultiedCoreTests.ModelTests testPhotoArt]' passed (0.045 seconds).
+Test Case '-[SoultiedCoreTests.ModelTests testTouchSummaryAndDecor]' started.
+Test Case '-[SoultiedCoreTests.ModelTests testTouchSummaryAndDecor]' passed (0.002 seconds).
+Test Suite 'ModelTests' passed at 2026-12-30 09:31:40.610.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.281 (0.282) seconds
+Test Suite 'NewGamesTests' started at 2026-12-30 09:31:40.610.
+Test Case '-[SoultiedCoreTests.NewGamesTests testClosingEdgeJustUnderThePicture]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testClosingEdgeJustUnderThePicture]' passed (0.004 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testCopyMeChain]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testCopyMeChain]' passed (0.003 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testCopyMeHeartBack]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testCopyMeHeartBack]' passed (0.000 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testCopyMeTimeOut]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testCopyMeTimeOut]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testGuessWhichFacesWithoutPhotos]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testGuessWhichFacesWithoutPhotos]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testGuessWhichRound]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testGuessWhichRound]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testHalfwayLevels]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testHalfwayLevels]' passed (0.003 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testHalfwayMeeting]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testHalfwayMeeting]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testHalfwayStars]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testHalfwayStars]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testHalfwayTrains]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testHalfwayTrains]' passed (0.221 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testHalfwayWithAnOlderApp]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testHalfwayWithAnOlderApp]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testHeavesNeedBothApps]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testHeavesNeedBothApps]' passed (0.002 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testMoveInGame]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testMoveInGame]' passed (5.784 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testMoveInPieces]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testMoveInPieces]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testSamePickRaisesTheStake]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testSamePickRaisesTheStake]' passed (0.000 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testSnackChasersAndSnacks]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testSnackChasersAndSnacks]' passed (0.021 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testSnackHouses]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testSnackHouses]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testSnackMovingAndLight]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testSnackMovingAndLight]' passed (0.000 seconds).
+Test Case '-[SoultiedCoreTests.NewGamesTests testTheLanternPlaysFairInRoundOne]' started.
+Test Case '-[SoultiedCoreTests.NewGamesTests testTheLanternPlaysFairInRoundOne]' passed (0.001 seconds).
+Test Suite 'NewGamesTests' passed at 2026-12-30 09:31:46.664.
+	 Executed 19 tests, with 0 failures (0 unexpected) in 6.047 (6.055) seconds
+Test Suite 'PaintEverywhereTests' started at 2026-12-30 09:31:46.664.
+Test Case '-[SoultiedCoreTests.PaintEverywhereTests testTied]' started.
+Test Case '-[SoultiedCoreTests.PaintEverywhereTests testTied]' passed (36.063 seconds).
+Test Case '-[SoultiedCoreTests.PaintEverywhereTests testTrapSwap]' started.
+Test Case '-[SoultiedCoreTests.PaintEverywhereTests testTrapSwap]' passed (98.080 seconds).
+Test Case '-[SoultiedCoreTests.PaintEverywhereTests testTrustFall]' started.
+Test Case '-[SoultiedCoreTests.PaintEverywhereTests testTrustFall]' passed (29.416 seconds).
+Test Suite 'PaintEverywhereTests' passed at 2026-12-30 09:34:30.227.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 163.559 (163.563) seconds
+Test Suite 'PetTests' started at 2026-12-30 09:34:30.228.
+Test Case '-[SoultiedCoreTests.PetTests testDemo]' started.
+Test Case '-[SoultiedCoreTests.PetTests testDemo]' passed (0.005 seconds).
+Test Case '-[SoultiedCoreTests.PetTests testInAPlace]' started.
+Test Case '-[SoultiedCoreTests.PetTests testInAPlace]' passed (0.798 seconds).
+Test Case '-[SoultiedCoreTests.PetTests testLookingAfterIt]' started.
+Test Case '-[SoultiedCoreTests.PetTests testLookingAfterIt]' passed (0.065 seconds).
+Test Case '-[SoultiedCoreTests.PetTests testWords]' started.
+Test Case '-[SoultiedCoreTests.PetTests testWords]' passed (0.002 seconds).
+Test Suite 'PetTests' passed at 2026-12-30 09:34:31.099.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.870 (0.872) seconds
+Test Suite 'PlaceTests' started at 2026-12-30 09:34:31.100.
+Test Case '-[SoultiedCoreTests.PlaceTests testDemoRoom]' started.
+Test Case '-[SoultiedCoreTests.PlaceTests testDemoRoom]' passed (2.595 seconds).
+Test Case '-[SoultiedCoreTests.PlaceTests testTwoPhonesOnePlace]' started.
+Test Case '-[SoultiedCoreTests.PlaceTests testTwoPhonesOnePlace]' passed (21.060 seconds).
+Test Suite 'PlaceTests' passed at 2026-12-30 09:34:54.756.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 23.655 (23.656) seconds
+Test Suite 'PlacesTests' started at 2026-12-30 09:34:54.756.
+Test Case '-[SoultiedCoreTests.PlacesTests testAnOldPhoneGetsTheOldLevels]' started.
+Test Case '-[SoultiedCoreTests.PlacesTests testAnOldPhoneGetsTheOldLevels]' passed (0.016 seconds).
+Test Case '-[SoultiedCoreTests.PlacesTests testTen]' started.
+Test Case '-[SoultiedCoreTests.PlacesTests testTen]' passed (0.003 seconds).
+Test Case '-[SoultiedCoreTests.PlacesTests testTheBrags]' started.
+Test Case '-[SoultiedCoreTests.PlacesTests testTheBrags]' passed (0.003 seconds).
+Test Case '-[SoultiedCoreTests.PlacesTests testTheMachines]' started.
+Test Case '-[SoultiedCoreTests.PlacesTests testTheMachines]' passed (0.005 seconds).
+Test Case '-[SoultiedCoreTests.PlacesTests testTheRocket]' started.
+Test Case '-[SoultiedCoreTests.PlacesTests testTheRocket]' passed (0.009 seconds).
+Test Case '-[SoultiedCoreTests.PlacesTests testTheySayWhichLevelsTheyHave]' started.
+Test Case '-[SoultiedCoreTests.PlacesTests testTheySayWhichLevelsTheyHave]' passed (0.000 seconds).
+Test Suite 'PlacesTests' passed at 2026-12-30 09:34:54.794.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.036 (0.039) seconds
+Test Suite 'PlusTests' started at 2026-12-30 09:34:54.794.
+Test Case '-[SoultiedCoreTests.PlusTests testFreeWeek]' started.
+Test Case '-[SoultiedCoreTests.PlusTests testFreeWeek]' passed (0.002 seconds).
+Test Case '-[SoultiedCoreTests.PlusTests testNights]' started.
+Test Case '-[SoultiedCoreTests.PlusTests testNights]' passed (0.000 seconds).
+Test Case '-[SoultiedCoreTests.PlusTests testRules]' started.
+Test Case '-[SoultiedCoreTests.PlusTests testRules]' passed (0.001 seconds).
+Test Suite 'PlusTests' passed at 2026-12-30 09:34:54.799.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.004 (0.004) seconds
+Test Suite 'PushTests' started at 2026-12-30 09:34:54.799.
+Test Case '-[SoultiedCoreTests.PushTests testPhoneAndSwitches]' started.
+Test Case '-[SoultiedCoreTests.PushTests testPhoneAndSwitches]' passed (2.424 seconds).
+Test Case '-[SoultiedCoreTests.PushTests testWhatEachPhoneSays]' started.
+Test Case '-[SoultiedCoreTests.PushTests testWhatEachPhoneSays]' passed (4.276 seconds).
+Test Suite 'PushTests' passed at 2026-12-30 09:35:01.500.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 6.700 (6.701) seconds
+Test Suite 'QuestTests' started at 2026-12-30 09:35:01.500.
+Test Case '-[SoultiedCoreTests.QuestTests testItAddsUp]' started.
+Test Case '-[SoultiedCoreTests.QuestTests testItAddsUp]' passed (0.004 seconds).
+Test Case '-[SoultiedCoreTests.QuestTests testThereIsAlwaysAWayOut]' started.
+Test Case '-[SoultiedCoreTests.QuestTests testThereIsAlwaysAWayOut]' passed (0.197 seconds).
+Test Case '-[SoultiedCoreTests.QuestTests testTheyHangTogether]' started.
+Test Case '-[SoultiedCoreTests.QuestTests testTheyHangTogether]' passed (0.005 seconds).
+Test Case '-[SoultiedCoreTests.QuestTests testTwoPhonesAtOnce]' started.
+Test Case '-[SoultiedCoreTests.QuestTests testTwoPhonesAtOnce]' passed (0.981 seconds).
+Test Suite 'QuestTests' passed at 2026-12-30 09:35:02.687.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 1.186 (1.187) seconds
+Test Suite 'RanksTests' started at 2026-12-30 09:35:02.687.
+Test Case '-[SoultiedCoreTests.RanksTests testBests]' started.
+Test Case '-[SoultiedCoreTests.RanksTests testBests]' passed (0.008 seconds).
+Test Case '-[SoultiedCoreTests.RanksTests testOnTheBoardTogether]' started.
+Test Case '-[SoultiedCoreTests.RanksTests testOnTheBoardTogether]' passed (2.414 seconds).
+Test Case '-[SoultiedCoreTests.RanksTests testSayingYes]' started.
+Test Case '-[SoultiedCoreTests.RanksTests testSayingYes]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.RanksTests testTheBoards]' started.
+Test Case '-[SoultiedCoreTests.RanksTests testTheBoards]' passed (0.011 seconds).
+Test Case '-[SoultiedCoreTests.RanksTests testWordsAndWeeks]' started.
+Test Case '-[SoultiedCoreTests.RanksTests testWordsAndWeeks]' passed (0.020 seconds).
+Test Case '-[SoultiedCoreTests.RanksTests testYourLine]' started.
+Test Case '-[SoultiedCoreTests.RanksTests testYourLine]' passed (0.002 seconds).
+Test Suite 'RanksTests' passed at 2026-12-30 09:35:05.144.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 2.456 (2.457) seconds
+Test Suite 'RecapTests' started at 2026-12-30 09:35:05.144.
+Test Case '-[SoultiedCoreTests.RecapTests testAgainstTheWebsite]' started.
+Test Case '-[SoultiedCoreTests.RecapTests testAgainstTheWebsite]' passed (0.005 seconds).
+Test Suite 'RecapTests' passed at 2026-12-30 09:35:05.149.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.005 (0.005) seconds
+Test Suite 'RidingTests' started at 2026-12-30 09:35:05.149.
+Test Case '-[SoultiedCoreTests.RidingTests testNothingMindsAClockBeforeZero]' started.
+Test Case '-[SoultiedCoreTests.RidingTests testNothingMindsAClockBeforeZero]' passed (7.937 seconds).
+Test Case '-[SoultiedCoreTests.RidingTests testTheyStayOnWhatTheyreRiding]' started.
+Test Case '-[SoultiedCoreTests.RidingTests testTheyStayOnWhatTheyreRiding]' passed (0.001 seconds).
+Test Suite 'RidingTests' passed at 2026-12-30 09:35:13.088.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 7.938 (7.939) seconds
+Test Suite 'RoomSceneTests' started at 2026-12-30 09:35:13.088.
+Test Case '-[SoultiedCoreTests.RoomSceneTests testChristmas]' started.
+Test Case '-[SoultiedCoreTests.RoomSceneTests testChristmas]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.RoomSceneTests testChristmasStart]' started.
+Test Case '-[SoultiedCoreTests.RoomSceneTests testChristmasStart]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.RoomSceneTests testFireLevels]' started.
+Test Case '-[SoultiedCoreTests.RoomSceneTests testFireLevels]' passed (0.000 seconds).
+Test Case '-[SoultiedCoreTests.RoomSceneTests testTheFire]' started.
+Test Case '-[SoultiedCoreTests.RoomSceneTests testTheFire]' passed (0.003 seconds).
+Test Case '-[SoultiedCoreTests.RoomSceneTests testTheRoom]' started.
+Test Case '-[SoultiedCoreTests.RoomSceneTests testTheRoom]' passed (11.055 seconds).
+Test Suite 'RoomSceneTests' passed at 2026-12-30 09:35:24.150.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 11.060 (11.062) seconds
+Test Suite 'SmokeTests' started at 2026-12-30 09:35:24.150.
+Test Case '-[SoultiedCoreTests.SmokeTests testSeat]' started.
+Test Case '-[SoultiedCoreTests.SmokeTests testSeat]' passed (0.001 seconds).
+Test Suite 'SmokeTests' passed at 2026-12-30 09:35:24.152.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'SnapTests' started at 2026-12-30 09:35:24.152.
+Test Case '-[SoultiedCoreTests.SnapTests testThePrompts]' started.
+Test Case '-[SoultiedCoreTests.SnapTests testThePrompts]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.SnapTests testWhatsKeptAndWhoSeesWhat]' started.
+Test Case '-[SoultiedCoreTests.SnapTests testWhatsKeptAndWhoSeesWhat]' passed (0.001 seconds).
+Test Suite 'SnapTests' passed at 2026-12-30 09:35:24.154.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+Test Suite 'StreamHubTests' started at 2026-12-30 09:35:24.154.
+Test Case '-[SoultiedCoreTests.StreamHubTests testSaidBeforeTheLineOpens]' started.
+Test Case '-[SoultiedCoreTests.StreamHubTests testSaidBeforeTheLineOpens]' passed (0.003 seconds).
+Test Case '-[SoultiedCoreTests.StreamHubTests testTwoPhonesOnTheStreamLine]' started.
+Test Case '-[SoultiedCoreTests.StreamHubTests testTwoPhonesOnTheStreamLine]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.StreamHubTests testYourPlaceAndWhatYouWatched]' started.
+Test Case '-[SoultiedCoreTests.StreamHubTests testYourPlaceAndWhatYouWatched]' passed (0.814 seconds).
+Test Suite 'StreamHubTests' passed at 2026-12-30 09:35:24.972.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.818 (0.818) seconds
+Test Suite 'TapesTests' started at 2026-12-30 09:35:24.972.
+Test Case '-[SoultiedCoreTests.TapesTests testShelf]' started.
+Test Case '-[SoultiedCoreTests.TapesTests testShelf]' passed (0.007 seconds).
+Test Case '-[SoultiedCoreTests.TapesTests testTapeInPixels]' started.
+Test Case '-[SoultiedCoreTests.TapesTests testTapeInPixels]' passed (0.005 seconds).
+Test Case '-[SoultiedCoreTests.TapesTests testWords]' started.
+Test Case '-[SoultiedCoreTests.TapesTests testWords]' passed (0.002 seconds).
+Test Suite 'TapesTests' passed at 2026-12-30 09:35:24.988.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.015 (0.016) seconds
+Test Suite 'TiedTests' started at 2026-12-30 09:35:24.988.
+Test Case '-[SoultiedCoreTests.TiedTests testEveryStepIsTheWebsites]' started.
+Test Case '-[SoultiedCoreTests.TiedTests testEveryStepIsTheWebsites]' passed (1.284 seconds).
+Test Case '-[SoultiedCoreTests.TiedTests testNextFrom]' started.
+Test Case '-[SoultiedCoreTests.TiedTests testNextFrom]' passed (0.000 seconds).
+Test Case '-[SoultiedCoreTests.TiedTests testTheFloorsAreTheWebsites]' started.
+Test Case '-[SoultiedCoreTests.TiedTests testTheFloorsAreTheWebsites]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.TiedTests testTheRulesAreTheWebsites]' started.
+Test Case '-[SoultiedCoreTests.TiedTests testTheRulesAreTheWebsites]' passed (0.018 seconds).
+Test Case '-[SoultiedCoreTests.TiedTests testTheWaterAndTheCrumbles]' started.
+Test Case '-[SoultiedCoreTests.TiedTests testTheWaterAndTheCrumbles]' passed (0.001 seconds).
+Test Suite 'TiedTests' passed at 2026-12-30 09:35:26.295.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 1.305 (1.307) seconds
+Test Suite 'TrapSwapTests' started at 2026-12-30 09:35:26.295.
+Test Case '-[SoultiedCoreTests.TrapSwapTests testEveryStepIsTheWebsites]' started.
+Test Case '-[SoultiedCoreTests.TrapSwapTests testEveryStepIsTheWebsites]' passed (0.342 seconds).
+Test Case '-[SoultiedCoreTests.TrapSwapTests testTheCoursesAreTheWebsites]' started.
+Test Case '-[SoultiedCoreTests.TrapSwapTests testTheCoursesAreTheWebsites]' passed (0.070 seconds).
+Test Case '-[SoultiedCoreTests.TrapSwapTests testTheDemoPartnersClimb]' started.
+Test Case '-[SoultiedCoreTests.TrapSwapTests testTheDemoPartnersClimb]' passed (0.003 seconds).
+Test Case '-[SoultiedCoreTests.TrapSwapTests testTheRulesAreTheWebsites]' started.
+Test Case '-[SoultiedCoreTests.TrapSwapTests testTheRulesAreTheWebsites]' passed (0.014 seconds).
+Test Suite 'TrapSwapTests' passed at 2026-12-30 09:35:26.725.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.429 (0.430) seconds
+Test Suite 'TrustFallTests' started at 2026-12-30 09:35:26.725.
+Test Case '-[SoultiedCoreTests.TrustFallTests testEveryStepIsTheWebsites]' started.
+Test Case '-[SoultiedCoreTests.TrustFallTests testEveryStepIsTheWebsites]' passed (1.801 seconds).
+Test Case '-[SoultiedCoreTests.TrustFallTests testTheLevelsAreTheWebsites]' started.
+Test Case '-[SoultiedCoreTests.TrustFallTests testTheLevelsAreTheWebsites]' passed (0.002 seconds).
+Test Case '-[SoultiedCoreTests.TrustFallTests testTheRulesAreTheWebsites]' started.
+Test Case '-[SoultiedCoreTests.TrustFallTests testTheRulesAreTheWebsites]' passed (0.021 seconds).
+Test Suite 'TrustFallTests' passed at 2026-12-30 09:35:28.550.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 1.825 (1.825) seconds
+Test Suite 'TurntableTests' started at 2026-12-30 09:35:28.551.
+Test Case '-[SoultiedCoreTests.TurntableTests testAppleMusicTransport]' started.
+Test Case '-[SoultiedCoreTests.TurntableTests testAppleMusicTransport]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.TurntableTests testTheDocument]' started.
+Test Case '-[SoultiedCoreTests.TurntableTests testTheDocument]' passed (0.000 seconds).
+Test Case '-[SoultiedCoreTests.TurntableTests testTheRecord]' started.
+Test Case '-[SoultiedCoreTests.TurntableTests testTheRecord]' passed (0.000 seconds).
+Test Case '-[SoultiedCoreTests.TurntableTests testTheShelf]' started.
+Test Case '-[SoultiedCoreTests.TurntableTests testTheShelf]' passed (0.002 seconds).
+Test Case '-[SoultiedCoreTests.TurntableTests testTwoPhones]' started.
+Test Case '-[SoultiedCoreTests.TurntableTests testTwoPhones]' passed (4.900 seconds).
+Test Case '-[SoultiedCoreTests.TurntableTests testWhatEachButtonWrites]' started.
+Test Case '-[SoultiedCoreTests.TurntableTests testWhatEachButtonWrites]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.TurntableTests testWhereTheRecordIs]' started.
+Test Case '-[SoultiedCoreTests.TurntableTests testWhereTheRecordIs]' passed (0.005 seconds).
+Test Case '-[SoultiedCoreTests.TurntableTests testYouTubeLinks]' started.
+Test Case '-[SoultiedCoreTests.TurntableTests testYouTubeLinks]' passed (0.004 seconds).
+Test Suite 'TurntableTests' passed at 2026-12-30 09:35:33.466.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 4.914 (4.916) seconds
+Test Suite 'VisitTests' started at 2026-12-30 09:35:33.466.
+Test Case '-[SoultiedCoreTests.VisitTests testAgainstTheWebsite]' started.
+Test Case '-[SoultiedCoreTests.VisitTests testAgainstTheWebsite]' passed (0.003 seconds).
+Test Case '-[SoultiedCoreTests.VisitTests testCountingDown]' started.
+Test Case '-[SoultiedCoreTests.VisitTests testCountingDown]' passed (0.001 seconds).
+Test Suite 'VisitTests' passed at 2026-12-30 09:35:33.471.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.004 (0.005) seconds
+Test Suite 'VoiceTests' started at 2026-12-30 09:35:33.471.
+Test Case '-[SoultiedCoreTests.VoiceTests testBarsAndLengths]' started.
+Test Case '-[SoultiedCoreTests.VoiceTests testBarsAndLengths]' passed (0.013 seconds).
+Test Case '-[SoultiedCoreTests.VoiceTests testKeptTheSame]' started.
+Test Case '-[SoultiedCoreTests.VoiceTests testKeptTheSame]' passed (0.008 seconds).
+Test Suite 'VoiceTests' passed at 2026-12-30 09:35:33.493.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.021 (0.022) seconds
+Test Suite 'WatchSceneTests' started at 2026-12-30 09:35:33.493.
+Test Case '-[SoultiedCoreTests.WatchSceneTests testFromBehind]' started.
+Test Case '-[SoultiedCoreTests.WatchSceneTests testFromBehind]' passed (0.170 seconds).
+Test Case '-[SoultiedCoreTests.WatchSceneTests testTheRoom]' started.
+Test Case '-[SoultiedCoreTests.WatchSceneTests testTheRoom]' passed (5.391 seconds).
+Test Suite 'WatchSceneTests' passed at 2026-12-30 09:35:39.055.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 5.561 (5.562) seconds
+Test Suite 'WatchSessionTests' started at 2026-12-30 09:35:39.055.
+Test Case '-[SoultiedCoreTests.WatchSessionTests testBackWhereYouLeftOff]' started.
+Test Case '-[SoultiedCoreTests.WatchSessionTests testBackWhereYouLeftOff]' passed (0.007 seconds).
+Test Case '-[SoultiedCoreTests.WatchSessionTests testKeepingYourPlace]' started.
+Test Case '-[SoultiedCoreTests.WatchSessionTests testKeepingYourPlace]' passed (0.011 seconds).
+Test Case '-[SoultiedCoreTests.WatchSessionTests testWalkingInLate]' started.
+Test Case '-[SoultiedCoreTests.WatchSessionTests testWalkingInLate]' passed (0.005 seconds).
+Test Case '-[SoultiedCoreTests.WatchSessionTests testWatchingTogether]' started.
+Test Case '-[SoultiedCoreTests.WatchSessionTests testWatchingTogether]' passed (0.008 seconds).
+Test Case '-[SoultiedCoreTests.WatchSessionTests testWhatGoesOnTheLine]' started.
+Test Case '-[SoultiedCoreTests.WatchSessionTests testWhatGoesOnTheLine]' passed (0.000 seconds).
+Test Suite 'WatchSessionTests' passed at 2026-12-30 09:35:39.087.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.031 (0.032) seconds
+Test Suite 'WhereTests' started at 2026-12-30 09:35:39.087.
+Test Case '-[SoultiedCoreTests.WhereTests testDistances]' started.
+Test Case '-[SoultiedCoreTests.WhereTests testDistances]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.WhereTests testKeptTheSame]' started.
+Test Case '-[SoultiedCoreTests.WhereTests testKeptTheSame]' passed (0.000 seconds).
+Test Case '-[SoultiedCoreTests.WhereTests testLondonAndBengaluru]' started.
+Test Case '-[SoultiedCoreTests.WhereTests testLondonAndBengaluru]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.WhereTests testSaidTheSame]' started.
+Test Case '-[SoultiedCoreTests.WhereTests testSaidTheSame]' passed (0.001 seconds).
+Test Suite 'WhereTests' passed at 2026-12-30 09:35:39.090.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Suite 'WidgetArtTests' started at 2026-12-30 09:35:39.090.
+Test Case '-[SoultiedCoreTests.WidgetArtTests testEveryMoodAndLook]' started.
+Test Case '-[SoultiedCoreTests.WidgetArtTests testEveryMoodAndLook]' passed (0.080 seconds).
+Test Case '-[SoultiedCoreTests.WidgetArtTests testLockScreenIsOneColour]' started.
+Test Case '-[SoultiedCoreTests.WidgetArtTests testLockScreenIsOneColour]' passed (0.018 seconds).
+Test Case '-[SoultiedCoreTests.WidgetArtTests testScenesFillTheirWidgets]' started.
+Test Case '-[SoultiedCoreTests.WidgetArtTests testScenesFillTheirWidgets]' passed (2.259 seconds).
+Test Suite 'WidgetArtTests' passed at 2026-12-30 09:35:41.448.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 2.357 (2.357) seconds
+Test Suite 'WireTests' started at 2026-12-30 09:35:41.448.
+Test Case '-[SoultiedCoreTests.WireTests testNoLiveGameSendsAListInsideAList]' started.
+Test Case '-[SoultiedCoreTests.WireTests testNoLiveGameSendsAListInsideAList]' passed (8.301 seconds).
+Test Case '-[SoultiedCoreTests.WireTests testNoTurnGameKeepsOne]' started.
+Test Case '-[SoultiedCoreTests.WireTests testNoTurnGameKeepsOne]' passed (0.001 seconds).
+Test Case '-[SoultiedCoreTests.WireTests testTheBox]' started.
+Test Case '-[SoultiedCoreTests.WireTests testTheBox]' passed (0.000 seconds).
+Test Case '-[SoultiedCoreTests.WireTests testTheMonstersGetThere]' started.
+Test Case '-[SoultiedCoreTests.WireTests testTheMonstersGetThere]' passed (0.001 seconds).
+Test Suite 'WireTests' passed at 2026-12-30 09:35:49.752.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 8.303 (8.304) seconds
+Test Suite 'SoultiedCorePackageTests.xctest' passed at 2026-12-30 09:35:49.752.
+	 Executed 189 tests, with 0 failures (0 unexpected) in 401.590 (401.662) seconds
+Test Suite 'All tests' passed at 2026-12-30 09:35:49.752.
+	 Executed 189 tests, with 0 failures (0 unexpected) in 401.590 (401.670) seconds
+Meet Me Halfway 1 (The quiet street): 3s, 0 falls (median)
+Meet Me Halfway 2 (Two roads): 4s, 0 falls (median)
+Meet Me Halfway 3 (The stream): 6s, 0 falls (median)
+Meet Me Halfway 4 (Rush hour): 6s, 1 falls (median)
+Meet Me Halfway 5 (Across the river): 9s, 2 falls (median)
+Meet Me Halfway 6 (Islands): 9s, 2 falls (median)
+Meet Me Halfway 7 (The wide river): 18s, 7 falls (median)
+Meet Me Halfway 8 (All of it): 19s, 12 falls (median)
+Meet Me Halfway 9 (The level crossing): 6s, 1 falls (median)
+Meet Me Halfway 10 (Night train): 23s, 12 falls (median)
+Meet Me Halfway 11 (Rush hour, by the river): 18s, 6 falls (median)
+Meet Me Halfway 12 (The long way round): 8s, 2 falls (median)
+a quick game: 119 goes ["pudd": 1742, "post": 1401, "trai": 856, "kiss": 323, "kick": 214]
+◇ Test run started.
+↳ Testing Library Version: 1902
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
