@@ -91,3 +91,30 @@ final class PlacesTests: XCTestCase {
         XCTAssertEqual(Brag.make(.chess, won: true, together: false, partner: "Juju", seed: "7"), Brag.make(.chess, won: true, together: false, partner: "Juju", seed: "7"))
     }
 }
+
+final class RidingTests: XCTestCase {
+    /// your person on a moving ledge is drawn on it, wherever it's got to since their phone last said; and nowhere else
+    func testTheyStayOnWhatTheyreRiding() {
+        let L = Tied.floor(0).level, m = L.movers[0]
+        for t in stride(from: 0.0, to: 9, by: 0.05) {
+            let then = Platform.moverAt(m, t - 0.1), now = Platform.moverAt(m, t)
+            XCTAssertEqual(Platform.riding(L, x: then.x + 8, y: then.y - Platform.ch, g: true, t: t), now.y - Platform.ch, accuracy: 0.001)
+            // in the air, they're where they say they are
+            XCTAssertEqual(Platform.riding(L, x: then.x + 8, y: then.y - Platform.ch, g: false, t: t), then.y - Platform.ch)
+        }
+        // on the ground by the pot, with the flower going up and down over them
+        let foot = L.spawn[.a]!
+        for t in stride(from: 0.0, to: 9, by: 0.1) { XCTAssertEqual(Platform.riding(L, x: foot.x, y: foot.y, g: true, t: t), foot.y) }
+    }
+
+    /// a clock can be a hair before zero on a screen's first frame: nothing minds
+    func testNothingMindsAClockBeforeZero() {
+        let p = PlatformArt.Painter()
+        for t in [-3.0, -0.4, -0.001] {
+            for f in Tied.allFloors { _ = p.paint(PlatformArt.Frame(level: f.level, theme: PlatformArt.theme(f), top: 0, height: 420, t: t, clock: t)) }
+            for i in 0..<TrustFall.levelCount { _ = p.paint(PlatformArt.Frame(level: TrustFall.level(i).level, theme: PlatformArt.trustTheme(i), top: 0, height: 420, t: t, clock: t)) }
+            for c in TrapSwap.allCourses { _ = p.paint(PlatformArt.Frame(level: c.level, theme: PlatformArt.trapTheme(c.index), top: 0, height: 420, t: t, clock: t)) }
+            for k in GameKind.allCases { _ = GamePosters.art(k, me: Wardrobe.defaultA, them: Wardrobe.defaultB, clock: t) }
+        }
+    }
+}

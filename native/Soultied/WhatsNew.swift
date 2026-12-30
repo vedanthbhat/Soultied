@@ -47,7 +47,7 @@ struct WhatsNewCard: View {
             Color.black.opacity(0.66).ignoresSafeArea()
             VStack(spacing: 0) {
                 TimelineView(.animation(minimumInterval: 1.0 / 12)) { ctx in
-                    let t = ctx.date.timeIntervalSince(start)
+                    let t = max(0, ctx.date.timeIntervalSince(start))
                     if let i = Pixels.image(picture(at, t)) { Image(decorative: i, scale: 1).resizable().interpolation(.none).aspectRatio(192 / 150, contentMode: .fit) }
                 }
                 .overlay(alignment: .topLeading) { PixelTag(text: "New in \(WhatsNew.version)").padding(10) }

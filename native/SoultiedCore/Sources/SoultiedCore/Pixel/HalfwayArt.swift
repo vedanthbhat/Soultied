@@ -133,7 +133,7 @@ public enum HalfwayArt {
         for k in 0..<70 { b.rect(Int(hash(Double(k) * 3.7) * Double(width)), top + Int(hash(Double(k) * 9.1) * Double(T)), 2, 1, k % 2 == 0 ? RGB("#a89d8e") : RGB("#756c60")) }
         for x in stride(from: 1, to: width, by: 9) { b.rect(x, top + 4, 4, T - 7, RGB("#5e3a1f")); b.rect(x, top + 4, 4, 1, RGB("#8a5a34")) }
         for y in [6, T - 8] { b.rect(0, top + y, width, 3, RGB("#4a4650")); b.rect(0, top + y, width, 1, RGB("#d8d4de")) }
-        if lane.bells(t) { b.rect(0, top, width, T, RGB("#e0483a"), Int(t * 7) % 2 == 0 ? 60 : 24) }
+        if lane.bells(t) { b.rect(0, top, width, T, RGB("#e0483a"), 40 + 20 * sin(t * 8)) }
         let right = lane.dir > 0
         for th in lane.things {
             let px = lane.x(th, t)
@@ -150,8 +150,9 @@ public enum HalfwayArt {
                     b.rect(cx + 1, y0 + 1, cw - 2, T - 8, body)
                     b.rect(cx + 1, y0 + 1, cw - 2, 2, mix(body, RGB(255, 255, 255), 0.35))
                     b.rect(cx + 1, y0 + 14, cw - 2, 2, RGB("#f3d9a4"))
-                    for q in 0..<4 where !engine || (right ? q == 3 : q == 0) { b.rect(cx + 5 + q * 12, y0 + 5, 8, 6, RGB("#ffe9a0")); b.rect(cx + 5 + q * 12, y0 + 5, 8, 1, RGB(255, 255, 255)) }
-                    for q in 0..<4 { b.rect(cx + 4 + q * 13, y0 + T - 7, 5, 4, RGB("#1d1b20")); b.rect(cx + 5 + q * 13, y0 + T - 6, 2, 1, RGB("#8f8a96")) }
+                    // (few and wide: a row of little ones, going by this fast, flickers)
+                    if engine { b.rect(right ? cx + cw - 13 : cx + 5, y0 + 5, 8, 6, RGB("#ffe9a0")) } else { let ww = cw - 14; b.rect(cx + 7, y0 + 5, ww, 6, RGB("#ffe9a0")); b.rect(cx + 7, y0 + 5, ww, 1, RGB(255, 255, 255)); b.rect(cx + 7 + ww / 2, y0 + 5, 2, 6, body) }
+                    for q in [6, cw - 14] { b.rect(cx + q, y0 + T - 7, 8, 4, RGB("#1d1b20")); b.rect(cx + q + 2, y0 + T - 6, 3, 1, RGB("#8f8a96")) }
                 }
                 b.rect(right ? sx + w - 4 : sx + 1, y0 + 12, 3, 3, RGB("#fffbe0"))
             }

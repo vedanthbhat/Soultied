@@ -105,6 +105,15 @@ jobs:
           cd native/SoultiedCore
           SOULTIED_FIXTURES="$RUNNER_TEMP/fixtures.json" swift test 2>&1 | tee "$RUNNER_TEMP/core.log"
 
+      # every level and scene, frame by frame: nothing that flickers, pops or vanishes goes out (native/Glitches)
+      - name: Watch everything move
+        id: glitches
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          swift run -c release --package-path native/Glitches Glitch 2>&1 | tee "$RUNNER_TEMP/glitches.log"
+
       - name: Make the Xcode project
         run: |
           # Firebase's settings for the app (kept as JSON in native/Firebase, which the web editor can open; the app
@@ -422,6 +431,12 @@ jobs:
         if: steps.core.outcome == 'failure'
         run: |
           grep -E "error:|failed" "$RUNNER_TEMP/core.log" | head -20 | while IFS= read -r line; do echo "::error title=core test::${line:0:600}"; done
+          exit 1
+
+      - name: What flickers or vanishes
+        if: steps.glitches.outcome == 'failure'
+        run: |
+          grep -E "^(EDGE|FLICKER|POP|SIZE)|error:|crashed" "$RUNNER_TEMP/glitches.log" | head -20 | while IFS= read -r line; do echo "::error title=glitch::${line:0:600}"; done
           exit 1
 
       # ---------- to TestFlight, when asked (only after everything above passed) ----------

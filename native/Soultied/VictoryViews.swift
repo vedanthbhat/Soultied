@@ -128,7 +128,7 @@ struct VictoryView<Actions: View>: View {
         let H = max(150, Int((size.height / size.width * CGFloat(VictoryArt.width)).rounded(.up)))
         let floor = H - Int(Self.under / size.width * CGFloat(VictoryArt.width))
         TimelineView(.animation(minimumInterval: reduceMotion ? 60 : 1.0 / 20)) { ctx in
-            let t = reduceMotion ? 1.12 : ctx.date.timeIntervalSince(start)
+            let t = reduceMotion ? 1.12 : max(0, ctx.date.timeIntervalSince(start))
             if let i = Pixels.image(VictoryArt.paint(won: v.who, me: v.me, them: v.them, tint: v.tint, stars: v.stars, H: H, floor: floor, clock: t)) {
                 Image(decorative: i, scale: 1).resizable().interpolation(.none)
             }

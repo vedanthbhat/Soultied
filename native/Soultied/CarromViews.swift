@@ -213,7 +213,7 @@ struct CarromGameView: View {
                 paint.board()
                 var fr: [Double]?
                 if let pl = playing, !pl.frames.isEmpty {
-                    fr = pl.frames[min(pl.frames.count - 1, Int(ctx.date.timeIntervalSince(pl.start) * 60))]
+                    fr = pl.frames[max(0, min(pl.frames.count - 1, Int(ctx.date.timeIntervalSince(pl.start) * 60)))]
                 }
                 for i in 0..<Carrom.coins {
                     let cx = fr.map { $0[2 + i * 2] } ?? st.xs[i]

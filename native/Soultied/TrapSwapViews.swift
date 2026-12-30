@@ -763,8 +763,9 @@ private struct TrapSwapBoard: View {
         let my = fresh ? TrapSwap.spawn(L, me) : mem.me
         let theirSpawn = TrapSwap.spawn(L, me.other)
         let them = s.at[me.other].flatMap { $0.round == s.round ? $0 : nil }
-        let their = mem.shown ?? (x: theirSpawn.x, y: theirSpawn.y)
         let t = setting ? 0 : mem.simT
+        var their = mem.shown ?? (x: theirSpawn.x, y: theirSpawn.y)
+        their.y = Platform.riding(L.level, x: their.x, y: their.y, g: them?.g ?? false, t: t)
         let edge = TrapSwap.edgeAt(L, t)
         // the camera: while setting, where you've dragged it (at first, the bottom); racing, a little above you,
         // with the edge in sight when it's close

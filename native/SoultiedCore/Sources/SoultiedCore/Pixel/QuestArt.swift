@@ -145,7 +145,7 @@ public enum QuestArt {
         box(b, 30, f - 34, 28, 42, RGB("#48785c")); box(b, 32, f - 31, 24, 7, RGB("#24382c")); for i in 0..<3 { b.rect(35 + i * 7, f - 29, 3, 3, st.has("power") ? [RGB("#80ff90"), RGB("#ffe060"), RGB("#80ff90")][i] : RGB("#4c5c50")) }
         for i in 0..<6 where i != 3 || st.has("levered") { let up = st.has("power") ? [true, false, false, true, false, true][i] : i % 2 == 0, x = 34 + i * 4; b.rect(x, up ? f - 18 : f - 12, 1, 9, RGB("#c8d0e0")); b.rect(x - 1, up ? f - 20 : f - 4, 3, 3, RGB("#e8455a")) }; if !st.has("levered") { b.rect(46, f - 12, 1, 4, ink) }
         // the telephone
-        let ring = st.has("power") && !st.has("clock") && Int(clock * 1.2) % 2 == 0, j = ring ? Int(sin(clock * 50) * 1.5) : 0
+        let ring = st.has("power") && !st.has("clock") && Int(clock * 1.2) % 2 == 0, j = ring ? Int(clock * 10) % 2 : 0
         box(b, 66, f - 46, 17, 54, RGB("#c83c48")); box(b, 68, f - 40, 13, 34, st.has("power") ? RGB("#ffe8a0") : RGB("#38303c")); b.rect(68, f - 24, 13, 1, ink); b.rect(74, f - 40, 1, 34, ink); box(b, 71 + j, f - 34, 7, 9, ink); b.rect(72 + j, f - 36, 5, 2, ink)
         if ring { for (dx, dy) in [(-6, -52), (0, -55), (6, -52)] { b.rect(74 + dx, f + dy, 1, 3, RGB("#ffe060")) } }
         // lost property

@@ -310,7 +310,7 @@ public extension PlatformArt {
         b.rect(x - 1, y + 4, 3, 9, RGB("#3a2a1c"))
         b.rect(x - 3, y + 12, 7, 2, RGB("#5a4a3a"))
         // the flame
-        let f = Int(clock * 9) % 3
+        let f = Swift.min(2, Int((clock * 3).part * 3))
         let flames = [[".y.", "yoy", "oro", ".r."], ["y..", "yoy", "oro", ".r."], ["..y", "yoy", "oro", ".r."]]
         b.sprite(flames[f], ["y": RGB("#fff0a0"), "o": RGB("#ffb03a"), "r": RGB("#e2541e")], x - 1, y)
     }

@@ -201,7 +201,7 @@ public extension PlatformArt {
                                 if since < 0 || since >= Platform.crumbleAfter + Platform.crumbleBack {
                                     PlatformArt.crumble(b, x, y, shake: 0, fall: -1, left: left, right: right, th)
                                 } else if since < Platform.crumbleAfter {
-                                    PlatformArt.crumble(b, x, y, shake: Int(fr.clock * 30) % 2 == 0 ? 1 : -1, fall: -1, left: left, right: right, th)
+                                    PlatformArt.crumble(b, x, y, shake: Int(fr.clock * 13) % 2 == 0 ? 1 : -1, fall: -1, left: left, right: right, th)
                                 } else {
                                     let back = Platform.crumbleAfter + Platform.crumbleBack - since
                                     if back < 0.3 {
@@ -264,7 +264,7 @@ public extension PlatformArt {
                             if let at = fr.touched[k], fr.t - at >= 0 {
                                 let since = fr.t - at
                                 if since < TrustFall.dropAfter {
-                                    PlatformArt.crumble(b, x, y, shake: Int(fr.clock * 30) % 2 == 0 ? 1 : -1, fall: -1, left: left, right: right, th)
+                                    PlatformArt.crumble(b, x, y, shake: Int(fr.clock * 13) % 2 == 0 ? 1 : -1, fall: -1, left: left, right: right, th)
                                 } else {
                                     standing = false
                                     PlatformArt.crumble(b, x, y, shake: 0, fall: (since - TrustFall.dropAfter) / 0.4, left: left, right: right, th)
@@ -539,7 +539,8 @@ public extension PlatformArt {
                 return Pose(kind: r.vy < 20 ? .jump : .fall, step: 0, headDrop: 0)
             }
             if abs(r.vx) > 5 {
-                let step = Int((r.walk / 3.5).rounded(.down)) % 4
+                // (a step every five and a half units: at three and a half your head shook nine times a second)
+                let step = ((Int((r.walk / 5.5).rounded(.down)) % 4) + 4) % 4
                 return Pose(kind: .run, step: step, headDrop: step % 2 == 1 ? 1 : 0)
             }
             let breathe = Int((clock / 0.55).rounded(.down)) % 2

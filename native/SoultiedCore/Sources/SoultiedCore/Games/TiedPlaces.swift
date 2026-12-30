@@ -362,9 +362,9 @@ extension Tied {
             place: .moon, keepsake: .moonrock,
             zones: [],
             hazards: [
-                Hazard(.meteor, from: (12, 39), to: (0, 53), w: 9, h: 9, takes: 1.6, warn: 0.9, period: 5.2, phase: 0, back: false),
-                Hazard(.meteor, from: (-2, 21), to: (11, 37), w: 9, h: 9, takes: 1.7, warn: 0.9, period: 5.2, phase: 2.2, back: false),
-                Hazard(.meteor, from: (13, 7), to: (1, 23), w: 9, h: 9, takes: 1.6, warn: 0.9, period: 4.6, phase: 1.1, back: false)
+                Hazard(.meteor, from: (12, 39), to: (-2, 55.33), w: 9, h: 9, takes: 1.87, warn: 0.9, period: 5.2, phase: 0, back: false),
+                Hazard(.meteor, from: (-2, 21), to: (13, 39.5), w: 9, h: 9, takes: 1.96, warn: 0.9, period: 5.2, phase: 2.2, back: false),
+                Hazard(.meteor, from: (13, 7), to: (-2, 27), w: 9, h: 9, takes: 2.0, warn: 0.9, period: 4.6, phase: 1.1, back: false)
             ],
             rockets: [],
             gravity: 0.4, dark: false

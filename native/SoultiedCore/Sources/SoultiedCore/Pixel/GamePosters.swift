@@ -30,6 +30,7 @@ public enum GamePosters {
 
     /// a game's poster with the two of you in it (`me` on the left, doing the main thing), or nil for a game without one
     public static func art(_ kind: GameKind, me: AvatarConfig, them: AvatarConfig, clock: Double = 0.6) -> PixelBuffer? {
+        let clock = max(0, clock)
         switch kind {
         case .tied: return tied(me, them, clock)
         case .trapswap: return trapSwap(me, them, clock)

@@ -189,6 +189,11 @@ public enum Platform {
             if back { q = q < 0.5 ? 2 * q : 2 - 2 * q; q = q * q * (3 - 2 * q) }
             return (x0 + (x1 - x0) * q, y0 + (y1 - y0) * q)
         }
+        /// how long ago it got to the end of its trip (0 to 1, over a third of a second; nil: a while ago)
+        public func landed(_ t: Double) -> Double? {
+            let u = (t + phase) / period, k = ((u - u.rounded(.down)) * period - warn - takes) / 0.34
+            return k >= 0 && k < 1 ? k : nil
+        }
         public func warning(_ t: Double) -> Double? {
             let u = (t + phase) / period, k = (u - u.rounded(.down)) * period
             return k < warn ? k / warn : nil
@@ -349,6 +354,22 @@ public enum Platform {
         }
         let o = moverOut(m, t)
         return (m.x + m.dx * o, m.y + m.dy * o)
+    }
+
+    /// Where to draw someone who was at (x, y) a moment ago, if it's a moving ledge they're stood on: on it, where it is
+    /// now. (What their phone says gets here a little late, and by then the ledge has moved on: they'd sink into it on the
+    /// way up and float over it on the way down.)
+    public static func riding(_ L: Level, x: Double, y: Double, g: Bool, t: Double) -> Double {
+        guard g else { return y }
+        let feet = y + ch, r = Int((feet / tile).rounded())
+        // (on something that doesn't move)
+        if abs(feet - Double(r) * tile) < 1, (0...1).contains(where: { let k = L.at(Int(((x + Double($0) * (cw - 0.01)) / tile).rounded(.down)), r); return solid(k) || k == ledge || k == spring }) { return y }
+        var best: Double?
+        for m in L.movers {
+            let p = moverAt(m, t)
+            if x + cw > p.x, x < p.x + m.w, abs(p.y - feet) < 9, abs(p.y - feet) < abs((best ?? 1e9) - feet) { best = p.y }
+        }
+        return best.map { $0 - ch } ?? y
     }
 
     /// where a critter is, t seconds into the try, and which way it's walking

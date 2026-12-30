@@ -110,7 +110,7 @@ public final class TugStage: GameStageBase {
         for x in stride(from: 6, to: W, by: 23) { b.rect(x, horizon + 4, 2, 12, RGB("#6b4226")); b.rect(x, horizon + 4, 1, 12, RGB("#a8784a")) }
         // (it slides to where it should be, rather than hopping tap by tap)
         shown += (s.pos - shown) * 0.22
-        let heave = s.call == "heave" ? sin(clock * 30) * 1.2 : 0
+        let heave = s.call == "heave" ? sin(clock * 11) * 1.2 : 0
         let off = Int((-shown * 30 + heave).rounded())
         // (at the height of their shoulders)
         let y = g - 11
@@ -261,7 +261,7 @@ public final class DrawStage: GameStageBase {
             b.rect(71, ly - 35, 54, 2, RGB("#a8703f"))
             K.box(b, 90, g + 2, 16, 7, RGB("#6b4226"))
         }
-        let lit = s.lamp == .lit, flash = lit ? max(0, 1 - s.litAge / 0.7) : 0
+        let lit = s.lamp == .lit, flash = lit ? (max(0, 1 - s.litAge / 0.7) * 7).rounded() / 7 : 0
         if lit {
             G.glow(b, 98, ly, 90, RGB("#fff3b0"), 110 + 145 * flash)
             for k in 0..<14 {

@@ -372,7 +372,7 @@ public enum PlatformArt {
 
     /// a coin turning: face on, then narrower, edge on (a thin gold bar), narrower again
     public static func coin(_ b: PixelBuffer, _ cx: Int, _ cy: Int, t: Double, alpha: Double = 255) {
-        let f = Int((t * 8).rounded(.down)) % 6
+        let f = Swift.min(5, Int((t * 8 / 6).part * 6))
         let half = [4, 3, 1, 0, 1, 3][f]
         if half == 0 {
             // edge on: a bar two wide, lit on one side

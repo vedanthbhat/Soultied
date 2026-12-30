@@ -583,7 +583,7 @@ struct EscapeSceneView: View {
         GeometryReader { geo in
             let k = geo.size.width / w
             TimelineView(.periodic(from: .now, by: reduceMotion ? 0.5 : 0.1)) { ctx in
-                let t = ctx.date.timeIntervalSince(box.start)
+                let t = max(0, ctx.date.timeIntervalSince(box.start))
                 let blink = Int(t * 3.3) % 4 < 2
                 ZStack(alignment: .topLeading) {
                     if let img = Pixels.image(EscapeRooms.paint(room.id, side, step, t, into: box.canvas)) {

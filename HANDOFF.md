@@ -8,7 +8,15 @@ next. Everything older is in `docs/history-2026.md` (how each game, look and fea
 - Claude pushes only to `main`, through Google AI Studio (Code › + › Upload Zip file, then the GitHub button). It
   carries text files only.
 
-## 29 Dec 2026: 2.3, the big one (not pushed yet)
+## 30 Dec 2026: nothing flickers, pops or vanishes (2.3, the build after 1128)
+Vedanth, on 1128: "the beanstalk on level one is glitching in tied", then "check for all these… these bugs should not come through in builds". It had been looked at in stills only.
+- **The glitch finder** (`native/Glitches`, how to run it is at the top of its `main.swift`) plays every Tied, Trap Swap and Trust Fall level and every moving scene, frame by frame. EDGE: there in the whole level but not in a screenful (thrown away because its top's off the screen; the camera also goes ~76 rows under the level, for the thumbs). FLICKER: pixels swapping back over 14 times a second. POP: a frame that changes far more than its neighbours. **native-ios.yml runs it before every build and nothing goes to TestFlight if it finds anything.** Add new games and scenes to it.
+- Rules it taught: draw by where a thing is in the level, not by where its moving end is; things fade in and out, or go off the screen; nothing blinks across the screen, nothing flashes the whole screen, ever (lightning did, 30 times a second); repeating stripes and windows wide enough for the speed they go.
+- Fixed: the beanstalk (rooted in a pot now, behind the ledges), steam and bubbles, lightning, the cat's paw, gumballs and meteors (they burst; they didn't use to end), the wheels' legs, Halfway's trains and crossings, the heave in Tug of War, the lamp in Quick Draw, the running bob, crumbling ledges.
+- `Platform.riding`: your person on a moving ledge is drawn on it (their place arrives a little late, so they sank or floated).
+- A clock can be a hair under zero on a screen's first frame, and an array looked up by it closes the app: `max(0, …)` in every TimelineView, and `testNothingMindsAClockBeforeZero`.
+
+## 29 Dec 2026: 2.3, the big one (build 1128)
 Vedanth's list: joysticks; levels with a purpose; a pop-up when your person goes to play; Ludo that's ours; escape rooms you can play without a call; Guess Which stopping; Hot with Flirty; an ending worth sharing; the Midnight Snack crash. All done, all on the preview and in tests; **nobody's played it on an iPhone yet**.
 - **Closed the app in 2.1 and 2.2**: Midnight Snack saved a list inside a list, which Firestore throws on. Fixed there, and `Wire` (Backend.swift) now checks everything on its way out. This is why 2.3 shouldn't wait long.
 - **Games that stopped by themselves**: the greeting went by when we last *heard*, so the phone being greeted never greeted back. Now by when we last *said* anything; a game waits 60 s (`patienceMs`). Same fix on the website (`src/games/live/link.ts`, `useLiveGame.ts`).

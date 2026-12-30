@@ -751,6 +751,8 @@ private struct TiedBoard: View {
         let theirSpawn = Tied.spawn(f, me.other)
         let them = s.flatMap { st in st.at[me.other].flatMap { $0.tries == st.tries ? $0 : nil } }
         var their = mem.shown.map { (x: $0.x, y: $0.y) } ?? (x: theirSpawn.x, y: theirSpawn.y)
+        // (on a moving ledge: on it, not where it was when they said so)
+        their.y = Platform.riding(L, x: their.x, y: their.y, g: them?.g ?? false, t: t)
         // going in through the door: the two of you walk to the middle of it, then the door shuts
         let clearing = mem.clearAt >= 0 && s.map { $0.phase != "climb" } == true
         let walkIn = clearing ? Swift.min(1, (now - mem.clearAt) / 650) : 0

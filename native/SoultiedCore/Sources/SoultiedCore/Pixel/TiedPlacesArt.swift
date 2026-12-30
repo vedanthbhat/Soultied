@@ -329,8 +329,7 @@ extension PlatformArt {
         case .slide:
             switch th.place {
             case .balcony:
-                // a sunflower that's in a hurry
-                for j in 0..<400 { let yy = y + 8 + j; if yy >= b.h { break }; b.rect(x + w / 2 - 1 + Int(2 * cosLite(Double(j) * 0.06)), yy, 3, 1, j % 2 == 0 ? RGB("#4c9444") : RGB("#5cac50")); if j % 34 == 18 { K.ellipse(b, x + w / 2 + (j % 68 < 34 ? 8 : -8), yy, 7, 3, RGB("#5cac50")) } }
+                // a sunflower that's in a hurry (its stalk's in placeRigs, behind the ledges)
                 for i in 0..<9 { K.ellipse(b, x + 3 + i * (w - 6) / 8, y + 5 + (i % 2) * 3, 5, 5, RGB("#f4a828")) }
                 for i in 0..<8 { K.ellipse(b, x + 6 + i * (w - 12) / 7, y + 4, 4, 3.4, RGB("#ffd048")) }
                 b.rect(x + 2, y, w - 4, 4, RGB("#7c4c28")); b.rect(x + 2, y, w - 4, 1, RGB("#b07840")); for i in stride(from: 4, to: w - 4, by: 4) { b.set(x + i, y + 2, RGB("#4c2c18")) }
@@ -354,6 +353,42 @@ extension PlatformArt {
 
     private static func unplaced(_ th: Theme) -> Theme { var t = th; t.place = .tower; return t }
 
+    /// the sunflower's stalk, from its pot up to wherever the flower's got to. It stays where it is and grows: everything
+    /// goes by its height in the level. (It went by the flower: the stripes swapped with every pixel it moved, and the
+    /// whole stalk went as soon as the flower was off the top of the screen.)
+    static func stalk(_ b: PixelBuffer, _ L: Platform.Level, _ m: Platform.Mover, camY: Int, t: Double) {
+        let mid = Int((m.x + m.w / 2) * Double(S)), col = Int((m.x + m.w / 2) / Platform.tile)
+        guard let row = (Int(m.y / Platform.tile)..<L.height).first(where: { L.at(col, $0) == Platform.ground }) else { return }
+        let foot = row * T, head = Int((Platform.moverAt(m, t).y * Double(S)).rounded()) + 8
+        func bend(_ y: Int) -> Int {
+            // (straight at both ends, to meet the flower and the pot)
+            let k = Swift.min(1, Double(Swift.min(y - head, foot - y)) / 26)
+            return Int((3 * cosLite(Double(y) * 0.055) * Swift.max(0, k)).rounded())
+        }
+        let dark = RGB("#3c7c3c"), green = RGB("#5cac50"), light = RGB("#8cd06c")
+        for y in Swift.max(head, camY)..<Swift.max(head, camY, Swift.min(foot - 8, camY + b.h)) {
+            let x = mid + bend(y)
+            b.rect(x - 2, y - camY, 5, 1, dark); b.rect(x - 1, y - camY, 3, 1, green); if y % 7 < 4 { b.rect(x - 1, y - camY, 1, 1, light) }
+        }
+        // leaves, each opening as the flower gets above it
+        for (i, y) in stride(from: foot - 34, to: head, by: -30).enumerated() {
+            let open = Swift.min(1, Double(y - head) / 30), len = Int((13 * open).rounded()), d = i % 2 == 0 ? 1 : -1, yy = y - camY
+            if len < 2 || yy < -12 || yy > b.h + 12 { continue }
+            for j in 0..<len {
+                let h = Int((3.4 * sin(Double(j + 1) / Double(len + 1) * 3.1416)).rounded()), x = mid + bend(y) + d * (3 + j), up = j / 3
+                b.rect(x, yy - up - h, 1, h * 2 + 1, dark); if h > 0 { b.rect(x, yy - up - h + 1, 1, h * 2 - 1, green); b.set(x, yy - up, light) }
+            }
+        }
+        // the pot
+        let py = foot - 14 - camY
+        if py < b.h, py > -20 {
+            let ink = RGB("#4c2418")
+            b.rect(mid - 9, py, 19, 5, ink); b.rect(mid - 8, py + 1, 17, 3, RGB("#dc7c4c")); b.rect(mid - 8, py + 1, 17, 1, RGB("#f4a878"))
+            for j in 0..<9 { let q = 7 - j / 4; b.rect(mid - q - 1, py + 5 + j, q * 2 + 3, 1, ink); b.rect(mid - q, py + 5 + j, q * 2 + 1, 1, RGB("#c4643c")); b.rect(mid - q + 1, py + 5 + j, 2, 1, RGB("#e89064")) }
+            b.rect(mid - 6, py - 1, 13, 1, RGB("#5c3824"))
+        }
+    }
+
     /// what's behind the things you ride: the rails, and the wheels' spokes
     static func placeRigs(_ b: PixelBuffer, _ L: Platform.Level, _ th: Theme, camY: Int, t: Double) {
         for m in L.movers {
@@ -362,16 +397,19 @@ extension PlatformArt {
                 b.rect(0, y + 30, b.w, 2, RGB("#b8b4c8")); b.rect(0, y + 32, b.w, 1, th.ink); for x in stride(from: 2, to: b.w, by: 9) { b.rect(x, y + 33, 5, 3, RGB("#6c4c40")) }
             }
         }
+        if th.place == .balcony { for m in L.movers where m.kind == .slide { stalk(b, L, m, camY: camY, t: t) } }
         var done = Set<Int>()
         for m in L.movers where m.kind == .wheel {
             let key = Int(m.y); if done.contains(key) { continue }; done.insert(key)
             let cx = (m.x + m.w / 2) * Double(S), cy = m.y * Double(S) - Double(camY) - 24, R = abs(m.dx) * Double(S)
-            if cy < -R - 20 || cy > Double(b.h) + R + 20 { continue }
+            // its legs, down to the ground if that's near (they stopped in mid-air)
+            let hc = Int((m.x + m.w / 2) / Platform.tile), hr = Int(m.y / Platform.tile), floor = (hr..<Swift.max(hr + 1, L.height)).first { L.at(hc, $0) == Platform.ground }.map { $0 * T - camY - Int(cy) } ?? 999, legs = floor < 260 ? floor : 130
+            if cy < -Swift.max(R, Double(legs)) - 20 || cy > Double(b.h) + R + 20 { continue }   // (its legs hang further down than it does)
             let rim = mix(th.near, RGB("#d8c8f0"), 0.45)
             let a0 = (t / m.period) * 2 * .pi * (m.dx < 0 ? -1 : 1)
             for i in 0..<360 { let a = Double(i) / 360 * 2 * .pi; for q in [0.0, 5.0] { b.set(Int(cx + cos(a) * (R - q)), Int(cy + sin(a) * (R - q)), rim) } }
             for s in 0..<12 { let a = a0 + Double(s) / 12 * 2 * .pi; for q in stride(from: 6.0, to: R, by: 1) { b.set(Int(cx + cos(a) * q), Int(cy + sin(a) * q), rim, 190) }; if (s + Int(t * 3)) % 2 == 0 { b.rect(Int(cx + cos(a) * R) - 1, Int(cy + sin(a) * R) - 1, 3, 3, RGB("#ffe080")) } }
-            for j in 0..<200 { let y = Int(cy) + j; if y >= b.h { break }; b.rect(Int(cx) - 2 - j / 4, y, 3, 1, rim); b.rect(Int(cx) + j / 4, y, 3, 1, rim); if j > 130 { break } }
+            for j in 0..<legs { let y = Int(cy) + j; if y >= b.h { break }; b.rect(Int(cx) - 2 - j / 4, y, 3, 1, rim); b.rect(Int(cx) + j / 4, y, 3, 1, rim) }
             K.ellipse(b, Int(cx), Int(cy), 8, 8, th.ink); K.ellipse(b, Int(cx), Int(cy), 6, 6, RGB("#ffd860"))
         }
     }
@@ -381,7 +419,7 @@ extension PlatformArt {
     static func placeZones(_ b: PixelBuffer, _ L: Platform.Level, _ th: Theme, camY: Int, t: Double) {
         for (n, z) in L.zones.enumerated() {
             let x = z.c * T, y = z.r * T - camY, w = z.w * T, h = z.h * T, p = z.power(t)
-            if y > b.h || y + h < 0 { continue }
+            if y > b.h + 20 || y + h < -20 { continue }
             switch z.kind {
             case .wind:
                 let d = z.push > 0 ? 1.0 : -1.0, a = p > 0 ? 210 * p : z.soon(t) ? 60 : 0
@@ -396,10 +434,11 @@ extension PlatformArt {
                 let base = y + h
                 // the spout it comes out of
                 b.rect(x + 2, base - 5, w - 4, 5, th.ink); b.rect(x + 3, base - 4, w - 6, 4, RGB("#a8b4bc")); b.rect(x + 3, base - 4, w - 6, 1, white)
-                if p <= 0 { if z.soon(t) { for i in 0..<5 { let k = (t * 3 + Double(i) / 5).part; K.ellipse(b, x + w / 2 + Int(6 * cosLite(Double(i) * 2 + t * 8)), base - 6 - Int(k * 16), 2.5, 2.5, white, 170 * (1 - k)) } }; continue }
-                for i in 0..<34 {
-                    let k = (t * 1.5 + h2(i, n, 111)).part, r = 4 + k * 7
-                    K.ellipse(b, x + w / 2 + Int((h2(i, n, 112) - 0.5) * Double(w) * 0.8 + 3 * cosLite(t * 5 + Double(i))), base - 6 - Int(k * Double(h - 8)), r, r * 0.8, i % 3 == 0 ? white : RGB("#eef6f8"), (90 + 60 * (1 - k)) * p)
+                if p <= 0 { if z.soon(t) { for i in 0..<5 { let k = (t * 1.6 + Double(i) / 5).part; K.ellipse(b, x + w / 2 + Int(6 * cosLite(Double(i) * 2 + t * 8)), base - 6 - Int(k * 16), 2.5, 2.5, white, 170 * Swift.min(1, k / 0.2, (1 - k) / 0.6)) } }; continue }
+                // (each puff comes and goes gently: they used to stop dead half way through being seen, fifty a second)
+                for i in 0..<11 {
+                    let k = (t * 0.55 + (Double(i) + 0.5 * h2(i, n, 111)) / 11).part, r = 5 + k * 8.5, seen = Swift.min(1, k / 0.12, (1 - k) / 0.4)
+                    K.ellipse(b, x + w / 2 + Int((h2(i, n, 112) - 0.5) * Double(w) * 0.7 + 3 * cosLite(t * 2.2 + Double(i) * 1.7)), base - 6 - Int(k * Double(h - 8)), r, r * 0.8, white, 150 * seen * p)
                 }
             case .belt:
                 b.rect(x, y + h, w, 5, RGB("#40444c")); let d = z.push > 0 ? 1 : -1; for i in 0..<(w / 8 + 1) { let xx = x + ((i * 8 + d * Int(t * 24)) % w + w) % w; b.rect(xx, y + h + 1, 3, 2, RGB("#f0c840")) }
@@ -429,26 +468,31 @@ extension PlatformArt {
         let s = Double(S), red = RGB("#ff5a4a")
         for z in L.hazards {
             if warned, let w = z.warning(t) {
-                let on = Int(w * 10) % 2 == 0
+                // (a pulse, coming up from nothing: it blinked, right across the screen)
+                let beat = 0.5 - 0.5 * cosLite(w * z.warn * 2 * .pi * 2.5), up = Swift.min(1, w * z.warn / 0.15), on = beat > 0.5
+                func a(_ lo: Double, _ hi: Double) -> Double { (lo + (hi - lo) * beat) * up }
                 switch z.kind {
                 case .paw:
                     let y = Int(z.y0 * s) - camY, h = Int(z.h * s), left = z.x0 < 0
                     // the shelf shakes, and there's an exclamation mark where it'll come in
-                    b.rect(0, y, b.w, h, red, on ? 34 : 16)
+                    b.rect(0, y, b.w, h, red, a(14, 36))
                     let x = left ? 5 : b.w - 13
                     b.rect(x, y + 1, 8, h - 2, th.ink); b.rect(x + 1, y + 2, 6, h - 4, on ? red : RGB("#ffd860")); b.rect(x + 3, y + 5, 2, 8, white); b.rect(x + 3, y + 15, 2, 2, white)
                 case .meteor, .pot, .bird:
-                    for i in stride(from: 0.0, to: 1, by: 0.07) { b.rect(Int((z.x0 + (z.x1 - z.x0) * i + z.w / 2) * s), Int((z.y0 + (z.y1 - z.y0) * i + z.h / 2) * s) - camY, 2, 2, red, on ? 170 : 70) }
-                    let x = Int((z.x1 + z.w / 2) * s), y = Int((z.y1 + z.h / 2) * s) - camY; K.ellipse(b, x, y, 9, 4, red, on ? 110 : 50)
+                    for i in stride(from: 0.0, to: 1, by: 0.07) { b.rect(Int((z.x0 + (z.x1 - z.x0) * i + z.w / 2) * s), Int((z.y0 + (z.y1 - z.y0) * i + z.h / 2) * s) - camY, 2, 2, red, a(70, 170)) }
+                    let x = Int((z.x1 + z.w / 2) * s), y = Int((z.y1 + z.h / 2) * s) - camY; K.ellipse(b, x, y, 9, 4, red, a(50, 110))
+                    // (a gumball swells out of its chute: it used to come out of thin air)
+                    if z.kind == .pot, w > 0.4 { gumball(b, z, Int((z.x0 + z.w / 2) * s), Int((z.y0 + z.h / 2) * s) - camY, (w - 0.4) / 0.6) }
                 case .dart:
                     let y = Int(z.y0 * s) - camY, h = Int(z.h * s), left = z.x0 < 0
-                    for x in stride(from: 0, to: b.w, by: 6) { b.rect(x, y + h / 2, 3, 1, red, on ? 230 : 110) }
+                    for x in stride(from: 0, to: b.w, by: 6) { b.rect(x, y + h / 2, 3, 1, red, a(110, 230)) }
                     b.rect(left ? 0 : b.w - 6, y - 3, 6, h + 6, on ? red : RGB("#ffd860")); b.rect(left ? 1 : b.w - 5, y - 1, 4, h + 2, th.ink)
                 case .bolt:
-                    let x = Int(z.x0 * s), y = Int(z.y1 * s) - camY, h = Int(z.h * s); b.rect(x, y, Int(z.w * s), h, RGB("#fff4a0"), on ? 60 : 24)
-                    for i in 0..<5 { b.rect(x + Int(h2(i, Int(t * 20), 6) * z.w * s), y + Int(h2(i, Int(t * 20), 7) * Double(h)), 1, 4, white) }
+                    let x = Int(z.x0 * s), y = Int(z.y1 * s) - camY, h = Int(z.h * s); b.rect(x, y, Int(z.w * s), h, RGB("#fff4a0"), a(20, 60))
+                    for i in 0..<7 { let k = (w * z.warn * 1.4 + h2(i, 6)).part; b.rect(x + Int(h2(i, 7) * z.w * s), y + h - Int(k * Double(h)), 1, 4, white, 230 * sin(k * 3.1416) * up) }
                 }
             }
+            if z.kind == .meteor || z.kind == .pot, let q = z.landed(t) { burst(b, z, Int((z.x1 + z.w / 2) * s), Int((z.y1 + z.h / 2) * s) - camY, q) }
             guard let p = z.at(t) else { continue }
             let x = Int(p.x * s), y = Int(p.y * s) - camY, w = Int(z.w * s), h = Int(z.h * s)
             if y > b.h + 60 || y + h < -60 { continue }
@@ -458,8 +502,9 @@ extension PlatformArt {
                 // the leg, back to whoever it belongs to; then the paw
                 let from = left ? -80 : x + 18, to = left ? x + w - 18 : b.w + 80
                 b.rect(from, y + 2, to - from, h - 4, dark); b.rect(from, y + 4, to - from, h - 8, fur); b.rect(from, y + 4, to - from, 3, light)
-                for q in stride(from: from, to: to, by: 22) { b.rect(q, y + 4, 6, h - 12, dark, 150) }
                 let px = left ? x + w - 16 : x + 16
+                // (going by the paw, so they come with it)
+                for i in 1..<9 { let q = px + (left ? -1 : 1) * (18 + i * 44); if q > from, q < to - 11 { b.rect(q, y + 4, 11, h - 12, dark, 110) } }
                 K.ellipse(b, px, y + h / 2, 17, Double(h) / 2 + 2, dark); K.ellipse(b, px, y + h / 2, 15, Double(h) / 2, fur); K.ellipse(b, px + (left ? 4 : -4), y + h / 2 + 1, 9, Double(h) / 2 - 3, RGB("#fff0dc"))
                 for q in 0..<3 { let cy = y + 4 + q * (h - 8) / 2; K.ellipse(b, px + (left ? 11 : -11), cy, 4, 3.4, RGB("#fff0dc")); b.rect(left ? px + 14 : px - 18, cy, 4, 1, white); }
                 K.ellipse(b, px + (left ? 1 : -1), y + h / 2 + 1, 4, 4, RGB("#f090a0"))
@@ -469,17 +514,40 @@ extension PlatformArt {
                 K.ellipse(b, x + w / 2, y + h / 2, 10, 10, th.ink); K.ellipse(b, x + w / 2, y + h / 2, 8.6, 8.6, RGB("#8c6c78")); K.ellipse(b, x + w / 2 - 2, y + h / 2 - 2, 5, 5, RGB("#b08c90")); b.rect(x + w / 2 + 2, y + h / 2 + 2, 3, 2, RGB("#5c4450"))
             case .pot, .bird:
                 // a gumball, as big as you are
-                let c = [RGB("#ff5a8c"), RGB("#4cc0e8"), RGB("#ffc040"), RGB("#70d070"), RGB("#b078f0")][Int(abs(z.phase) * 10) % 5]
-                K.ellipse(b, x + w / 2, y + h / 2, Double(w) / 2 + 1, Double(h) / 2 + 1, th.ink); K.ellipse(b, x + w / 2, y + h / 2, Double(w) / 2 - 0.4, Double(h) / 2 - 0.4, c); K.ellipse(b, x + w / 2 - 2, y + h / 2 - 3, Double(w) / 4, Double(h) / 5, mix(c, white, 0.6)); b.rect(x + w / 2 - 5, y + 4, 3, 2, white)
+                gumball(b, z, x + w / 2, y + h / 2, 1)
             case .dart:
                 let left = z.x0 < 0, q = left ? 1 : -1, tip = left ? x + w : x
                 b.rect(x, y + h / 2 - 1, w, 3, th.ink); b.rect(x, y + h / 2, w, 1, RGB("#e8c078")); for i in 0..<6 { b.rect(tip - q * i - (left ? 1 : 0), y + h / 2 - i / 2, 1, i / 2 * 2 + 1, RGB("#dfe4ee")) }
                 let tail = left ? x : x + w - 4; b.rect(tail, y + h / 2 - 3, 4, 7, RGB("#e84c50")); b.rect(tail, y + h / 2, 4, 1, th.ink); for i in 0..<14 { b.set(left ? x - i : x + w + i, y + h / 2, white, 120 - Double(i) * 8) }
             case .bolt:
-                var bx = x + w / 2, yy = y
-                while yy < y + h { let nx = x + Int(h2(yy, Int(t * 30), 8) * Double(w)); for j in 0..<10 { let q = bx + (nx - bx) * j / 10; b.rect(q - 3, yy + j, 7, 1, RGB("#a0b8ff"), 120); b.rect(q - 1, yy + j, 3, 1, white) }; bx = nx; yy += 10 }
-                b.rect(0, 0, b.w, b.h, white, 26)
+                // one strike, and it dies away. (It was a new one thirty times a second, with the whole screen flashing
+                // white: horrible to look at, and dangerous for some people. Nothing flashes the whole screen, ever.)
+                let u = (t + z.phase) / z.period, n = Int(u.rounded(.down)), q = Swift.max(0, Swift.min(1, (u.part * z.period - z.warn) / z.takes)), a = q < 0.35 ? 1 : 1 - (q - 0.35) / 0.65
+                for (e, g) in [(26, 10.0), (17, 14), (9, 20)] { b.rect(x + w / 2 - e, y, e * 2, h, RGB("#c8d4ff"), g * a * 1.6) }
+                var bx = x + w / 2
+                for k in 0...(h / 10) {
+                    let nx = x + Int(h2(k, n, 8) * Double(w))
+                    for j in 0..<10 where k * 10 + j < h { let q = bx + (nx - bx) * j / 10, yy = y + k * 10 + j; b.rect(q - 3, yy, 7, 1, RGB("#a0b8ff"), 120 * a); b.rect(q - 1, yy, 3, 1, white, 255 * a) }
+                    bx = nx
+                }
             }
+        }
+    }
+
+    /// a gumball as big as you are, or `k` of the way to it
+    private static func gumball(_ b: PixelBuffer, _ z: Platform.Hazard, _ x: Int, _ y: Int, _ k: Double) {
+        let c = [RGB("#ff5a8c"), RGB("#4cc0e8"), RGB("#ffc040"), RGB("#70d070"), RGB("#b078f0")][Int(abs(z.phase) * 10) % 5], w = z.w * Double(S) * k, h = z.h * Double(S) * k
+        if w < 3 || h < 3 || y < -30 || y > b.h + 30 { return }
+        K.ellipse(b, x, y, w / 2 + 1, h / 2 + 1, RGB("#3a1828")); K.ellipse(b, x, y, w / 2 - 0.4, h / 2 - 0.4, c); K.ellipse(b, x - 2, y - 3, w / 4, h / 5, mix(c, white, 0.6)); if k > 0.7 { b.rect(x - 5, y - Int(h / 2) + 4, 3, 2, white) }
+    }
+
+    /// where something came down: dust going out from it (`q`, 0 to 1), so it doesn't just stop being there
+    private static func burst(_ b: PixelBuffer, _ z: Platform.Hazard, _ x: Int, _ y: Int, _ q: Double) {
+        if y < -40 || y > b.h + 40 { return }
+        let c = z.kind == .meteor ? [RGB("#b08c90"), RGB("#ffb060")] : [RGB("#ffd0e4"), white]
+        for i in 0..<10 {
+            let a = Double(i) / 10 * 2 * .pi, far = 5 + 19 * (1 - (1 - q) * (1 - q)), r = 5 * (1 - q) + 0.8
+            K.ellipse(b, x + Int(cos(a) * far), y + Int(sin(a) * far * 0.7), r, r, c[i % 2], 230 * (1 - q))
         }
     }
 
@@ -548,7 +616,7 @@ extension PlatformArt {
     }
 }
 
-private extension Double {
+extension Double {
     /// what's after the point, 0 to 1, before zero too (the clock runs backwards to the start in the countdown)
     var part: Double { self - rounded(.down) }
 }

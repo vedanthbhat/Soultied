@@ -133,7 +133,7 @@ struct RoomScene: View {
             let L = layout(geo.size)
             let h = hearth
             TimelineView(.animation(minimumInterval: 1.0 / 12, paused: paused)) { ctx in
-                let t = ctx.date.timeIntervalSince(start)
+                let t = max(0, ctx.date.timeIntervalSince(start))
                 // (asks for the frame; it's drawn off the main thread and shows when it's ready)
                 let _ = painter.request(state(t, h), t)
                 RoomFrame(painter: painter, w: CGFloat(ROOM_W) * L.u, h: CGFloat(ROOM_H) * L.u, x: L.x, y: L.y)

@@ -236,7 +236,7 @@ struct Confetti: View {
     var body: some View {
         if !reduceMotion {
             TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
-                let t = ctx.date.timeIntervalSince(start)
+                let t = max(0, ctx.date.timeIntervalSince(start))
                 Canvas { g, size in
                     for b in Self.bits {
                         let k = (t - b.delay) * b.speed

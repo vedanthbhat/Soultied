@@ -409,7 +409,7 @@ private struct PlusHero: View {
             // whole screen pixels to a room pixel, as big as the crop fits across
             let u = max(1, (geo.size.width * displayScale / CGFloat(Self.crop.w)).rounded(.down)) / displayScale
             TimelineView(.animation(minimumInterval: 1.0 / 12, paused: reduceMotion)) { ctx in
-                let t = ctx.date.timeIntervalSince(start)
+                let t = max(0, ctx.date.timeIntervalSince(start))
                 let now = ctx.date.timeIntervalSince1970 * 1000
                 // a reaction every couple of seconds, from one of you then the other
                 let k = Int(t / 1.6)

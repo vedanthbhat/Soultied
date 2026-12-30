@@ -520,7 +520,7 @@ struct WatchRoomView: View {
         ZStack(alignment: .topLeading) {
             Color.roomBrown
             TimelineView(.animation(minimumInterval: 1.0 / 12)) { ctx in
-                let t = ctx.date.timeIntervalSince(start)
+                let t = max(0, ctx.date.timeIntervalSince(start))
                 if let img = Pixels.image(renderer.render(state, t, now: ctx.date.timeIntervalSince1970 * 1000)) {
                     Image(decorative: img, scale: 1)
                         .resizable()
