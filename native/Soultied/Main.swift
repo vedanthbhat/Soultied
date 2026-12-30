@@ -90,7 +90,9 @@ struct MainView: View {
         return .portrait
     }
 
-    var body: some View {
+    /// the tabs, and everything that opens over them (apart from what they listen for, below: all in one, it was more
+    /// than Xcode would work out)
+    private var screens: some View {
         ZStack(alignment: .bottom) {
             // the tabs stay put while the room shows sideways, so whatever they have open stays open when the
             // phone turns (Netflix going sideways used to close it)
@@ -128,7 +130,7 @@ struct MainView: View {
                 .padding(.bottom, roomSideways || tvSideways ? 12 : 84)
             // a card floating over everything, with the screen blurred behind it (the Us tiles: FloatingCard.swift)
             FloatingCardHost()
-            if whatsNew { WhatsNewCard(place: place) { WhatsNew.seen(); withAnimation(.easeOut(duration: 0.2)) { whatsNew = false } } }
+            if whatsNew { WhatsNewCard(place: place, close: closeWhatsNew) }
             // (the screenshots: the end of a game)
             if let p = Launch.podium { PodiumDemo(place: place, show: p) }
         }
@@ -149,6 +151,10 @@ struct MainView: View {
             if let s = sheet, s.isMenu { DispatchQueue.main.async { showMenu(s) } }
         }
         .fullScreenCover(item: $game) { k in GameScreen(place: place, kind: k).callAware(place, style: .game).gameCalls(place) }
+    }
+
+    var body: some View {
+        screens
         // the record player: its sound follows the place's record, whichever tab you're on
         .onAppear {
             RecordDeck.shared.attach(place)
@@ -200,12 +206,7 @@ struct MainView: View {
             }
         }
         .onAppear { tour.offer(place: place) }
-        .task {
-            // (a moment to arrive first, and never over the tour or a game you've been called to)
-            try? await Task.sleep(for: .seconds(Launch.whatsNew ? 0.1 : 1.4))
-            guard place.ready || Launch.whatsNew, !tour.active, game == nil, !escape, sheet == nil, WhatsNew.due(age: (Values.nowMs() - (place.space?.createdMs ?? Values.nowMs())) / 86_400_000) else { return }
-            withAnimation(.easeOut(duration: 0.25)) { whatsNew = true }
-        }
+        .task { await sayWhatsNew() }
         .onChange(of: place.ready) { _, _ in tour.offer(place: place) }
         // the home-screen widgets: keep them up to date, and open what a tap on one asks for (WidgetBridge.swift)
         .modifier(WidgetSync(place: place, link: widgetLink, open: openFromWidget))
@@ -216,6 +217,24 @@ struct MainView: View {
         .onChange(of: tour.active) { _, on in
             if on { tab = .home }
         }
+    }
+
+    /// what the last update brought (a moment to arrive first, and never over the tour or a game you've been called to)
+    private func sayWhatsNew() async {
+        let wait: Double = Launch.whatsNew ? 0.1 : 1.4
+        try? await Task.sleep(for: .seconds(wait))
+        guard Launch.whatsNew || place.ready else { return }
+        guard !tour.active, game == nil, !escape, sheet == nil else { return }
+        let now: Double = Values.nowMs()
+        let made: Double = place.space?.createdMs ?? now
+        let days: Double = (now - made) / 86_400_000
+        guard WhatsNew.due(age: days) else { return }
+        withAnimation(.easeOut(duration: 0.25)) { whatsNew = true }
+    }
+
+    private func closeWhatsNew() {
+        WhatsNew.seen()
+        withAnimation(.easeOut(duration: 0.2)) { whatsNew = false }
     }
 
     /// to the game your person's at, from wherever you are

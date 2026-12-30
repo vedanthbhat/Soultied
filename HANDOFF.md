@@ -22,6 +22,7 @@ Vedanth's list: joysticks; levels with a purpose; a pop-up when your person goes
 - **After dark**: Hot is a second deck beside Flirty, not instead of it; sweet cards taken out of Hot, bolder ones in (never explicit). `deckHot.ts` is the website's too.
 - **What's new** (`WhatsNew.swift`): five pictures, once, after an update; not for a place less than a day old. **Every update from now on changes `version` and `pages`** (Vedanth).
 - Posters: Tied (the cat) and Ludo (the town) show the new games.
+- **"Unable to type-check this expression in reasonable time"** only happens in Xcode, never in the preview. To look for it here: build the preview with `-Xswiftc -Xfrontend -Xswiftc -warn-long-expression-type-checking=40`, and give sums in a view their own `let x: Double`.
 - Launch flags: `-whatsNew`, `-podium win|lose|draw|team|winstory|teamstory|doodle`, `-escape -quest train|hotel`, `-questFlags a,b`, `-gameCall`.
 - Tested: 187 tests with the website's fixtures; the climber gets to every door; 300 Ludo games end; the website type-checks and builds. Not tested: a real iPhone, two real phones, Instagram's hand-over.
 
